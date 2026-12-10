@@ -37,6 +37,8 @@ enum PrayerKind: String, CaseIterable, Identifiable {
 struct DaySchedule: Equatable {
     let day: Date
     let times: [PrayerKind: Date]
+    /// Start of the last third of the night that follows this day.
+    let lastThird: Date?
 
     subscript(kind: PrayerKind) -> Date { times[kind]! }
 
@@ -49,12 +51,44 @@ struct DaySchedule: Equatable {
             .fajr: p.fajr, .sunrise: p.sunrise, .dhuhr: p.dhuhr,
             .asr: p.asr, .maghrib: p.maghrib, .isha: p.isha,
         ]
+        self.lastThird = SunnahTimes(from: p)?.lastThirdOfTheNight
+    }
+
+    /// Time of a marker on the sun path. The last third shown is the one before this day's Fajr.
+    func time(_ m: Marker) -> Date? {
+        switch m {
+        case .lastThird: lastThird.map { $0.addingTimeInterval(-86_400) }
+        case .prayer(let k): self[k]
+        }
+    }
+
+    /// The prayer window containing `t` (Sunrise counts as its own window, like Fajr's end).
+    func window(at t: Date) -> (kind: PrayerKind, start: Date, end: Date) {
+        let order = PrayerKind.allCases
+        if t < self[.fajr] {
+            return (.isha, self[.isha].addingTimeInterval(-86_400), self[.fajr])
+        }
+        for (i, k) in order.enumerated().reversed() where self[k] <= t {
+            let end = i + 1 < order.count ? self[order[i + 1]] : self[.fajr].addingTimeInterval(86_400)
+            return (k, self[k], end)
+        }
+        return (.isha, self[.isha], self[.fajr].addingTimeInterval(86_400))
     }
 }
 
-/// Time-of-day phase, which drives the colour palette.
-enum SkyPhase: String {
-    case night, fajr, morning, dhuhr, asr, maghrib
+/// Points the scrubbing sun can snap to.
+enum Marker: Hashable {
+    case lastThird
+    case prayer(PrayerKind)
+
+    static let all: [Marker] = [.lastThird] + PrayerKind.allCases.map { .prayer($0) }
+
+    var title: String {
+        switch self {
+        case .lastThird: "Last third of the night"
+        case .prayer(let k): k.title
+        }
+    }
 }
 
 /// Calculation method choice. `.auto` picks the authority most used in the user's country.

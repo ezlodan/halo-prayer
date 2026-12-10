@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Closed state: small wings either side of the notch. Next prayer on the left, countdown on the right.
+/// Closed state: next prayer on the left wing, countdown on the right, and a glowing
+/// progress line in a thin strip under the notch.
 struct CollapsedView: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var state: NotchState
@@ -8,53 +9,69 @@ struct CollapsedView: View {
 
     var body: some View {
         let next = store.nextPrayer
-        HStack(spacing: 0) {
-            HStack(spacing: 7) {
-                PhaseOrb(color: palette.accent, pulsing: store.isApproaching, size: 8)
-                Text(next?.kind.title ?? (store.hasLocation ? "—" : "Locating"))
+        let accent = palette.accentColor
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    Image(systemName: next?.kind.symbol ?? "location")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(accent)
+                        .shadow(color: accent.opacity(0.9), radius: 4)
+                        .symbolEffect(.pulse, options: .repeating, isActive: store.isApproaching)
+                    Text(next?.kind.title ?? "Locating")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.92))
+                }
+                .frame(width: NotchState.wing)
+
+                Color.clear.frame(width: state.notchSize.width)
+
+                Text(next.map { store.countdown(to: $0.time, compact: true) } ?? "")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.92))
-                    .contentTransition(.opacity)
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(.snappy, value: store.now)
+                    .frame(width: NotchState.wing)
             }
-            .frame(width: NotchState.wing, alignment: .center)
+            .frame(height: state.notchSize.height)
 
-            Color.clear.frame(width: state.notchSize.width)
-
-            Text(next.map { store.countdown(to: $0.time, compact: true) } ?? "")
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(palette.accent)
-                .contentTransition(.numericText(countsDown: true))
-                .animation(.snappy, value: store.now)
-                .frame(width: NotchState.wing, alignment: .center)
+            GlowBar(progress: store.window(at: store.now)?.progress ?? 0, color: accent, height: 2)
+                .padding(.horizontal, 16)
+                .frame(height: NotchState.chin, alignment: .top)
         }
-        .frame(height: state.notchSize.height)
-        .animation(.easeInOut(duration: 1.2), value: palette)
     }
 }
 
-/// A glowing dot tinted by the time of day. Breathes in the last ten minutes before a prayer.
-struct PhaseOrb: View {
+/// A thin progress line with a bright, blooming head.
+struct GlowBar: View {
+    let progress: Double
     let color: Color
-    let pulsing: Bool
-    var size: CGFloat = 8
+    var height: CGFloat = 3
+    var trackOpacity: Double = 0.12
 
     var body: some View {
-        ZStack {
-            if pulsing {
+        GeometryReader { g in
+            let w = max(height, g.size.width * progress)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(trackOpacity))
+                Capsule()
+                    .fill(LinearGradient(colors: [color.opacity(0.55), color, .white],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(width: w)
+                    .shadow(color: color.opacity(0.9), radius: 3)
+                    .shadow(color: color.opacity(0.6), radius: 8)
                 Circle()
-                    .stroke(color.opacity(0.7), lineWidth: 1)
-                    .frame(width: size, height: size)
-                    .phaseAnimator([false, true]) { v, on in
-                        v.scaleEffect(on ? 2.4 : 1).opacity(on ? 0 : 0.9)
-                    } animation: { on in on ? .easeOut(duration: 1.4) : .linear(duration: 0.01) }
+                    .fill(.white)
+                    .frame(width: height * 2, height: height * 2)
+                    .shadow(color: .white, radius: 2)
+                    .shadow(color: color, radius: 6)
+                    .offset(x: w - height)
             }
-            Circle()
-                .fill(color)
-                .frame(width: size, height: size)
-                .shadow(color: color.opacity(0.9), radius: 4)
-                .shadow(color: color.opacity(0.5), radius: 9)
+            .frame(height: height)
+            .frame(maxHeight: .infinity, alignment: .center)
+            .animation(.easeInOut(duration: 0.6), value: progress)
         }
-        .frame(width: size * 2.6, height: size * 2.6)
+        .frame(height: height * 2)
     }
 }
