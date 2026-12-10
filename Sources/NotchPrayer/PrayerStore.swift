@@ -180,17 +180,44 @@ final class PrayerStore: ObservableObject {
         return PrayerKind.prayers.last { today[$0] <= now } ?? .isha
     }
 
-    var phase: SkyPhase {
-        guard let d = today else { return .night }
-        switch now {
-        case ..<d[.fajr]: return .night
-        case ..<d[.sunrise]: return .fajr
-        case ..<d[.dhuhr]: return .morning
-        case ..<d[.asr]: return .dhuhr
-        case ..<d[.maghrib]: return .asr
-        case ..<d[.isha]: return .maghrib
-        default: return .night
-        }
+    /// Colours for any moment, blended continuously between key palettes anchored to the day's times.
+    func palette(at t: Date) -> Palette {
+        guard let d = today else { return .isha }
+        let noon = d[.dhuhr]
+        let midMorning = d[.sunrise].addingTimeInterval(d[.dhuhr].timeIntervalSince(d[.sunrise]) * 0.45)
+        let keyed: [(Date, Palette)] = [
+            (d[.fajr], Palette.fajr), (d[.sunrise], Palette.sunrise), (midMorning, Palette.morning),
+            (d[.dhuhr], Palette.dhuhr), (d[.asr], Palette.asr), (d[.maghrib], Palette.maghrib),
+            (d[.isha], Palette.isha),
+        ]
+        var anchors: [(Double, Palette)] = keyed.map { (SunPath.fraction($0.0, noon: noon), $0.1) }
+        if let lt = d.time(.lastThird) { anchors.append((SunPath.fraction(lt, noon: noon), .deepNight)) }
+        anchors.sort { $0.0 < $1.0 }
+
+        let f = SunPath.fraction(t, noon: noon)
+        let n = anchors.count
+        let after = anchors.firstIndex { $0.0 > f } ?? 0
+        let a = anchors[(after - 1 + n) % n], b = anchors[after]
+        var span = b.0 - a.0; if span <= 0 { span += 1 }
+        var pos = f - a.0; if pos < 0 { pos += 1 }
+        let x = min(1, max(0, pos / span))
+        return a.1.mix(b.1, x * x * (3 - 2 * x))
+    }
+
+    /// Progress (0…1) through the prayer window containing `t`.
+    func window(at t: Date) -> (kind: PrayerKind, start: Date, end: Date, progress: Double)? {
+        guard let d = today else { return nil }
+        let w = d.window(at: t)
+        let p = t.timeIntervalSince(w.start) / max(1, w.end.timeIntervalSince(w.start))
+        return (w.kind, w.start, w.end, min(1, max(0, p)))
+    }
+
+    func countdownLong(to date: Date) -> String {
+        let s = max(0, Int(date.timeIntervalSince(now)))
+        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
+        if h > 0 { return "\(h) hr, \(m) min left" }
+        if m > 0 { return "\(m) min, \(sec) sec left" }
+        return "\(sec) sec left"
     }
 
     /// True in the last ten minutes before a prayer.

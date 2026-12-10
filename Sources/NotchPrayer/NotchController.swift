@@ -13,13 +13,84 @@ final class NotchState: ObservableObject {
     var isExpanded: Bool { isHovering || isArrival }
 
     static let wing: CGFloat = 86
+    /// Strip below the notch that carries the progress line.
+    static let chin: CGFloat = 7
 
     var collapsedSize: CGSize {
-        CGSize(width: notchSize.width + Self.wing * 2, height: notchSize.height)
+        CGSize(width: notchSize.width + Self.wing * 2, height: notchSize.height + Self.chin)
     }
 
     var expandedSize: CGSize {
-        CGSize(width: max(540, notchSize.width + Self.wing * 2 + 60), height: notchSize.height + 258)
+        CGSize(width: max(432, notchSize.width + Self.wing * 2 + 20), height: notchSize.height + 186)
+    }
+}
+
+/// The time the sun is showing. Follows the cursor along the path while hovering the sky,
+/// glides back to "now" on release, snaps to prayers with haptics.
+@MainActor
+final class ScrubModel: ObservableObject {
+    /// nil means "now".
+    @Published private(set) var time: Date?
+    @Published private(set) var snapped: Marker?
+    @Published private(set) var isActive = false
+    /// The sky's frame in canvas coordinates, reported by the view.
+    var sceneFrame: CGRect = .zero
+
+    private var lastHour: Int?
+    private var lastAbove: Bool?
+
+    func update(pointer: CGPoint?, store: PrayerStore) {
+        guard let d = store.today, sceneFrame.width > 0 else { reset(); return }
+        let noon = d[.dhuhr]
+        var target: Date?
+        var snap: Marker?
+
+        if let p = pointer, sceneFrame.insetBy(dx: -8, dy: -18).contains(p) {
+            var f = Double((p.x - sceneFrame.minX) / sceneFrame.width)
+            f = min(0.999, max(0.001, f))
+            // Magnetic snap to the nearest marker.
+            var best = 0.013
+            for m in Marker.all {
+                guard let t = d.time(m) else { continue }
+                let mf = SunPath.fraction(t, noon: noon)
+                if abs(mf - f) < best { best = abs(mf - f); snap = m; f = mf }
+            }
+            target = SunPath.date(fraction: f, noon: noon)
+        }
+
+        if isActive != (target != nil) { isActive = target != nil }
+        if snap != snapped {
+            withAnimation(Motion.pop) { snapped = snap }
+            if snap != nil { Haptics.snap() }
+        }
+
+        // Ease towards the target (fluid follow), or back to now on release.
+        let goal = target ?? store.now
+        let current = time ?? store.now
+        let k = target != nil ? (snap != nil ? 0.45 : 0.3) : 0.16
+        let next = current.addingTimeInterval(goal.timeIntervalSince(current) * k)
+        if target == nil && abs(goal.timeIntervalSince(next)) < 120 {
+            if time != nil { time = nil }
+            lastHour = nil; lastAbove = nil
+            return
+        }
+        time = next
+
+        guard target != nil else { return }
+        // Haptic texture: a tick per hour of the day, a heavier knock when crossing the horizon.
+        let hour = Int(SunPath.fraction(next, noon: noon) * 24)
+        if let lastHour, hour != lastHour, snap == nil { Haptics.tick() }
+        lastHour = hour
+        let above = next >= d[.sunrise] && next < d[.maghrib]
+        if let lastAbove, above != lastAbove { Haptics.horizon() }
+        lastAbove = above
+    }
+
+    func reset() {
+        if time != nil { time = nil }
+        if snapped != nil { snapped = nil }
+        if isActive { isActive = false }
+        lastHour = nil; lastAbove = nil
     }
 }
 
@@ -63,6 +134,7 @@ final class NotchController {
     let store: PrayerStore
     let state = NotchState()
     let pointer = PointerModel()
+    let scrub = ScrubModel()
 
     private var panel: NotchPanel!
     private var screenFrame: NSRect = .zero
@@ -81,6 +153,7 @@ final class NotchController {
             .environmentObject(store)
             .environmentObject(state)
             .environmentObject(pointer)
+            .environmentObject(scrub)
         let host = FirstMouseHostingView(rootView: root)
         host.frame = NSRect(origin: .zero, size: Self.canvas)
         panel.contentView = host
@@ -96,7 +169,7 @@ final class NotchController {
             }
             .store(in: &bag)
 
-        let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        let t = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.trackPointer() }
         }
         RunLoop.main.add(t, forMode: .common)
@@ -154,6 +227,11 @@ final class NotchController {
         } else if pointer.location != nil {
             pointer.location = nil
         }
+        if state.isExpanded {
+            scrub.update(pointer: pointer.location, store: store)
+        } else {
+            scrub.reset()
+        }
 
         if inside {
             closeWork?.cancel(); closeWork = nil
@@ -176,7 +254,7 @@ final class NotchController {
         openWork = nil; closeWork = nil
         guard state.isHovering != on else { return }
         withAnimation(on ? Motion.open : Motion.close) { state.isHovering = on }
-        if on { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        if on { Haptics.open() }
         syncMouseEvents()
     }
 
