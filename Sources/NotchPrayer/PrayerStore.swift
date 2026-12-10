@@ -2,6 +2,14 @@ import Foundation
 import CoreLocation
 import Adhan
 
+struct SavedPlace: Codable, Equatable, Identifiable {
+    let name: String
+    let latitude: Double
+    let longitude: Double
+    let country: String?
+    var id: String { name }
+}
+
 /// Owns location, settings and today's schedule, and ticks once a second.
 @MainActor
 final class PrayerStore: ObservableObject {
@@ -13,6 +21,8 @@ final class PrayerStore: ObservableObject {
     @Published private(set) var locationDenied = false
     /// Set for a few seconds when a prayer time arrives.
     @Published private(set) var arrival: PrayerKind?
+    /// Cities picked by hand, most recent first.
+    @Published private(set) var recentPlaces: [SavedPlace] = []
 
     @Published var method: MethodChoice {
         didSet { defaults.set(method.rawValue, forKey: Keys.method); recompute() }
@@ -33,7 +43,7 @@ final class PrayerStore: ObservableObject {
 
     private enum Keys {
         static let method = "method", madhab = "madhab", lat = "lat", lon = "lon"
-        static let place = "place", country = "country", manual = "manualLocation"
+        static let place = "place", country = "country", manual = "manualLocation", recents = "recentPlaces"
     }
 
     init() {
@@ -45,6 +55,10 @@ final class PrayerStore: ObservableObject {
         placeName = defaults.string(forKey: Keys.place) ?? "Locating…"
         countryCode = defaults.string(forKey: Keys.country)
         isManualLocation = defaults.bool(forKey: Keys.manual)
+        if let data = defaults.data(forKey: Keys.recents),
+           let list = try? JSONDecoder().decode([SavedPlace].self, from: data) {
+            recentPlaces = list
+        }
     }
 
     // MARK: Lifecycle
@@ -109,12 +123,28 @@ final class PrayerStore: ObservableObject {
                 guard let self, let mark = marks?.first, let loc = mark.location else { completion(false); return }
                 self.isManualLocation = true
                 self.defaults.set(true, forKey: Keys.manual)
-                self.apply(coordinate: loc.coordinate,
-                           name: mark.locality ?? mark.name ?? query,
-                           country: mark.isoCountryCode)
+                let name = mark.locality ?? mark.name ?? query
+                self.apply(coordinate: loc.coordinate, name: name, country: mark.isoCountryCode)
+                self.remember(SavedPlace(name: name, latitude: loc.coordinate.latitude,
+                                         longitude: loc.coordinate.longitude, country: mark.isoCountryCode))
                 completion(true)
             }
         }
+    }
+
+    func select(_ place: SavedPlace) {
+        isManualLocation = true
+        defaults.set(true, forKey: Keys.manual)
+        apply(coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
+              name: place.name, country: place.country)
+        remember(place)
+    }
+
+    private func remember(_ place: SavedPlace) {
+        var list = recentPlaces.filter { $0.name != place.name }
+        list.insert(place, at: 0)
+        recentPlaces = Array(list.prefix(5))
+        if let data = try? JSONEncoder().encode(recentPlaces) { defaults.set(data, forKey: Keys.recents) }
     }
 
     private func didLocate(_ loc: CLLocation) {
@@ -254,5 +284,17 @@ final class PrayerStore: ObservableObject {
         f.locale = Locale(identifier: "en")
         f.setLocalizedDateFormatFromTemplate("d MMMM")
         return f.string(from: now)
+    }
+}
+
+// MARK: - Moon
+
+enum MoonPhase {
+    /// 0 = new, 0.5 = full, from a reference new moon and the mean synodic month.
+    static func fraction(at date: Date) -> Double {
+        let reference = Date(timeIntervalSince1970: 947_182_440) // 2000-01-06 18:14 UTC
+        let synodic = 29.530588853 * 86_400
+        let f = date.timeIntervalSince(reference) / synodic
+        return f - floor(f)
     }
 }

@@ -9,6 +9,7 @@ struct SunPath {
     private let v0: Double
 
     static let day: TimeInterval = 86_400
+    static let horizonRatio: CGFloat = 0.64
 
     static func fraction(_ date: Date, noon: Date) -> Double {
         let f = date.timeIntervalSince(noon) / day + 0.5
@@ -22,9 +23,9 @@ struct SunPath {
     init(size: CGSize, schedule: DaySchedule) {
         self.size = size
         noon = schedule[.dhuhr]
-        horizonY = size.height * 0.5
+        horizonY = size.height * Self.horizonRatio
         v0 = cos(2 * .pi * schedule[.sunrise].timeIntervalSince(noon) / Self.day)
-        let top: CGFloat = 18, bottom: CGFloat = 10
+        let top: CGFloat = 16, bottom: CGFloat = 8
         amp = min((horizonY - top) / CGFloat(max(0.05, 1 - v0)),
                   (size.height - bottom - horizonY) / CGFloat(max(0.05, 1 + v0)))
     }
@@ -49,7 +50,8 @@ struct SunPath {
     }
 }
 
-/// The sun path: horizon, dashed arc, one glowing sun that follows the cursor.
+/// The sun path over a small procedural landscape: horizon, dashed arc, one sun that
+/// becomes the moon below the horizon.
 struct SkyScene: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var scrub: ScrubModel
@@ -57,6 +59,8 @@ struct SkyScene: View {
 
     let schedule: DaySchedule
     let palette: Palette
+    /// How far the ground should continue below the scene (under the cards).
+    var groundBelow: CGFloat = 90
 
     var body: some View {
         let t = scrub.time ?? store.now
@@ -65,34 +69,38 @@ struct SkyScene: View {
             let sun = path.point(t)
             let above = sun.y < path.horizonY
             let high = contrast == .increased
+            let rise: CGFloat = 40
 
             ZStack(alignment: .topLeading) {
+                Landscape(palette: palette, seed: daySeed, horizon: rise)
+                    .frame(width: geo.size.width + 40, height: rise + (geo.size.height - path.horizonY) + groundBelow)
+                    .offset(x: -20, y: path.horizonY - rise)
+
                 PathLines(path: path, schedule: schedule, accent: palette.accentColor, highContrast: high)
 
-                // Hijri date sits just under the horizon, like a caption for the day.
-                Text(store.hijriLabel)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(high ? 0.9 : 0.62))
-                    .position(x: geo.size.width / 2, y: path.horizonY + 13)
-
-                // Hairline from the horizon down to a sun that has set.
+                // Hairline from the horizon down to the moon.
                 if !above {
                     Rectangle()
-                        .fill(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.1)],
+                        .fill(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)],
                                              startPoint: .top, endPoint: .bottom))
                         .frame(width: 1, height: max(0, sun.y - path.horizonY))
                         .position(x: sun.x, y: (sun.y + path.horizonY) / 2)
                 }
 
-                SunLabel(text: label(t), snapped: scrub.snapped != nil, accent: palette.accentColor)
-                    .position(x: min(max(sun.x, 44), geo.size.width - 44), y: max(10, sun.y - 20))
+                SunLabel(text: label(t), snapped: scrub.snapped != nil, visible: scrub.isActive)
+                    .position(x: min(max(sun.x, 50), geo.size.width - 50), y: max(9, sun.y - 19))
 
-                SunOrb(above: above, palette: palette, scrubbing: scrub.isActive, snapped: scrub.snapped != nil)
+                CelestialOrb(above: above, palette: palette, moonPhase: MoonPhase.fraction(at: t),
+                             grabbed: scrub.isActive, snapped: scrub.snapped != nil)
                     .position(sun)
             }
             .onAppear { scrub.sceneFrame = geo.frame(in: .named("canvas")) }
             .onChange(of: geo.frame(in: .named("canvas"))) { _, f in scrub.sceneFrame = f }
         }
+    }
+
+    private var daySeed: UInt64 {
+        UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400)))
     }
 
     private func label(_ t: Date) -> String {
@@ -104,7 +112,7 @@ struct SkyScene: View {
     }
 }
 
-/// Horizon line, dashed arc, sunrise tick and the last-third-of-the-night band.
+/// Horizon line, dashed arc and a subtle band for the last third of the night.
 struct PathLines: View {
     let path: SunPath
     let schedule: DaySchedule
@@ -113,160 +121,226 @@ struct PathLines: View {
 
     var body: some View {
         Canvas { ctx, size in
-            let lineAlpha = highContrast ? 0.85 : 0.5
+            let lineAlpha = highContrast ? 0.9 : 0.42
             var horizon = Path()
             horizon.move(to: CGPoint(x: 0, y: path.horizonY))
             horizon.addLine(to: CGPoint(x: size.width, y: path.horizonY))
-            ctx.stroke(horizon, with: .color(.white.opacity(lineAlpha * 0.7)), lineWidth: 0.75)
+            ctx.stroke(horizon, with: .color(.white.opacity(lineAlpha * 0.8)), lineWidth: 0.75)
 
-            let dashed = StrokeStyle(lineWidth: highContrast ? 1.6 : 1.2, lineCap: .round, dash: [3, 4])
+            let dashed = StrokeStyle(lineWidth: highContrast ? 1.5 : 1.1, lineCap: .round, dash: [2.5, 4])
             let full = path.curve()
             ctx.drawLayer { above in
                 above.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: path.horizonY)))
-                above.stroke(full, with: .color(.white.opacity(lineAlpha + 0.15)), style: dashed)
+                above.stroke(full, with: .color(.white.opacity(lineAlpha + 0.2)), style: dashed)
             }
             ctx.drawLayer { below in
                 below.clip(to: Path(CGRect(x: 0, y: path.horizonY, width: size.width, height: size.height)))
-                below.stroke(full, with: .color(.white.opacity(lineAlpha * 0.6)), style: dashed)
+                below.stroke(full, with: .color(.white.opacity(lineAlpha * 0.7)), style: dashed)
             }
 
-            // Last third of the night: a soft glowing band along the arc up to Fajr.
             if let lt = schedule.time(.lastThird) {
                 let a = path.fraction(lt), b = path.fraction(schedule[.fajr])
-                // The band may wrap past midnight at the edges of the path.
                 let spans: [(Double, Double)] = a < b ? [(a, b)] : [(a, 1), (0, b)]
-                do {
-                    ctx.drawLayer { l in
-                        l.addFilter(.shadow(color: accent.opacity(0.9), radius: 5))
-                        for (s, e) in spans {
-                            l.stroke(path.curve(from: s, to: e, steps: 40), with: .color(accent.opacity(0.85)),
-                                     style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
-                        }
-                    }
-                    let start = path.point(fraction: a)
-                    ctx.fill(Path(ellipseIn: CGRect(x: start.x - 2, y: start.y - 2, width: 4, height: 4)),
-                             with: .color(accent))
+                for (s, e) in spans {
+                    ctx.stroke(path.curve(from: s, to: e, steps: 40),
+                               with: .color(accent.opacity(highContrast ? 1 : 0.55)),
+                               style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 }
             }
 
-            // Sunrise: a small upright tick on the horizon.
+            // Sunrise tick on the horizon.
             let sr = path.point(schedule[.sunrise])
             var tick = Path()
-            tick.move(to: CGPoint(x: sr.x, y: path.horizonY - 4))
-            tick.addLine(to: CGPoint(x: sr.x, y: path.horizonY + 4))
-            ctx.stroke(tick, with: .color(.white.opacity(highContrast ? 1 : 0.8)),
-                       style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            tick.move(to: CGPoint(x: sr.x, y: path.horizonY - 3.5))
+            tick.addLine(to: CGPoint(x: sr.x, y: path.horizonY + 3.5))
+            ctx.stroke(tick, with: .color(.white.opacity(highContrast ? 1 : 0.7)),
+                       style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
         }
         .allowsHitTesting(false)
     }
 }
 
+/// Time above the sun while you hold it. Becomes a glass pill when it snaps to a marker.
 struct SunLabel: View {
     let text: String
     let snapped: Bool
-    let accent: Color
+    let visible: Bool
 
     var body: some View {
         Text(snapped ? text.uppercased() : text)
-            .font(.system(size: 9.5, weight: snapped ? .bold : .medium, design: .monospaced))
-            .tracking(snapped ? 0.6 : 0)
-            .foregroundStyle(.white.opacity(snapped ? 1 : 0.75))
+            .font(.system(size: 9.5, weight: snapped ? .semibold : .medium, design: .monospaced))
+            .tracking(snapped ? 0.5 : 0)
+            .foregroundStyle(.white.opacity(snapped ? 1 : 0.8))
             .padding(.horizontal, snapped ? 8 : 0)
             .padding(.vertical, snapped ? 3 : 0)
             .background {
-                if snapped {
-                    GlassCapsule(tint: accent)
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
-                }
+                if snapped { GlassCapsule().transition(.opacity) }
             }
             .fixedSize()
+            .opacity(visible ? 1 : 0)
             .animation(Motion.pop, value: snapped)
+            .animation(Motion.snappy, value: visible)
             .allowsHitTesting(false)
     }
 }
 
-/// The single sun. Glows by day, becomes a ring below the horizon, gets a prism halo while scrubbing.
-struct SunOrb: View {
+/// The one body in the sky: a solid glowing sun by day, today's moon by night.
+struct CelestialOrb: View {
     let above: Bool
     let palette: Palette
-    let scrubbing: Bool
+    let moonPhase: Double
+    let grabbed: Bool
     let snapped: Bool
 
     var body: some View {
         let glow = palette.glowColor
         ZStack {
-            if scrubbing {
-                Circle()
-                    .strokeBorder(AngularGradient(colors: Prism.colors, center: .center), lineWidth: 2)
-                    .frame(width: 26, height: 26)
-                    .blur(radius: 1.2)
-                    .opacity(0.8)
-                    .rotationEffect(.degrees(snapped ? 180 : 0))
-                    .transition(.scale(scale: 0.4).combined(with: .opacity))
-            }
             if above {
                 Circle()
-                    .fill(RadialGradient(colors: [.white, glow], center: .center, startRadius: 1, endRadius: 8))
+                    .fill(Color(hex: 0xFFF8E7))
                     .frame(width: 13, height: 13)
-                    .shadow(color: .white.opacity(0.9), radius: 3)
-                    .shadow(color: glow, radius: 12)
-                    .shadow(color: glow.opacity(0.6), radius: 26)
+                    .shadow(color: .white.opacity(0.85), radius: 2.5)
+                    .shadow(color: glow.opacity(0.9), radius: grabbed ? 14 : 10)
+                    .shadow(color: glow.opacity(0.45), radius: grabbed ? 30 : 22)
+                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
             } else {
-                Circle()
-                    .fill(Color.black.opacity(0.35))
-                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                    .frame(width: 12, height: 12)
-                    .shadow(color: glow.opacity(0.8), radius: 8)
+                MoonDisc(phase: moonPhase)
+                    .frame(width: 14, height: 14)
+                    .shadow(color: Color(hex: 0xDDE4FF).opacity(0.55), radius: grabbed ? 10 : 7)
+                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
             }
         }
-        .scaleEffect(snapped ? 1.3 : (scrubbing ? 1.12 : 1))
+        .scaleEffect(snapped ? 1.22 : (grabbed ? 1.12 : 1))
+        .animation(Motion.flip, value: above)
         .animation(Motion.pop, value: snapped)
-        .animation(Motion.snappy, value: scrubbing)
+        .animation(Motion.snappy, value: grabbed)
         .allowsHitTesting(false)
+    }
+}
+
+/// A moon drawn in its real phase (0 new, 0.5 full), lit from the right while waxing.
+struct MoonDisc: View {
+    let phase: Double
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Color(hex: 0x2A2E44))
+            MoonLitShape(phase: phase)
+                .fill(RadialGradient(colors: [Color(hex: 0xFBFAF3), Color(hex: 0xC9CCD8)],
+                                     center: .init(x: 0.42, y: 0.38), startRadius: 0, endRadius: 9))
+            Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
+        }
+    }
+}
+
+struct MoonLitShape: Shape {
+    var phase: Double
+
+    func path(in rect: CGRect) -> Path {
+        let r = min(rect.width, rect.height) / 2
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let k = cos(2 * .pi * phase)       // 1 new → -1 full
+        let side: CGFloat = phase < 0.5 ? 1 : -1
+        let n = 40
+        var p = Path()
+        // Bright limb, top to bottom.
+        for i in 0...n {
+            let a = -Double.pi / 2 + Double.pi * Double(i) / Double(n)
+            let pt = CGPoint(x: c.x + side * r * CGFloat(cos(a)), y: c.y + r * CGFloat(sin(a)))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        // Terminator, bottom back to top.
+        for i in 0...n {
+            let a = Double.pi / 2 - Double.pi * Double(i) / Double(n)
+            p.addLine(to: CGPoint(x: c.x + side * r * CGFloat(k * cos(a)), y: c.y + r * CGFloat(sin(a))))
+        }
+        p.closeSubpath()
+        return p
     }
 }
 
 // MARK: - Background
 
-/// Full-bleed sky for the open notch: black at the notch, then the time-of-day gradient,
-/// stars or dust, and soft layered hills at the bottom.
+/// Sky for the open notch: black at the notch blending into the time-of-day gradient, with a
+/// dark scrim behind the text and stars at night.
 struct SkyBackground: View {
     let palette: Palette
     let notchHeight: CGFloat
     let reduceTransparency: Bool
+    let highContrast: Bool
 
     var body: some View {
         GeometryReader { g in
-            let start = min(0.45, (notchHeight * 0.9) / max(1, g.size.height))
-            ZStack(alignment: .bottom) {
+            let start = min(0.4, (notchHeight * 0.9) / max(1, g.size.height))
+            ZStack(alignment: .top) {
                 LinearGradient(stops: [
                     .init(color: .black, location: 0),
-                    .init(color: palette.top, location: start + 0.12),
-                    .init(color: palette.bottom, location: 1),
+                    .init(color: palette.top, location: start + 0.18),
+                    .init(color: palette.bottom, location: 0.72),
                 ], startPoint: .top, endPoint: .bottom)
 
-                // Bloom of light rising from the horizon.
-                RadialGradient(colors: [palette.glowColor.opacity(0.45), .clear],
-                               center: .bottom, startRadius: 4, endRadius: g.size.width * 0.6)
-                    .blendMode(.screen)
+                RadialGradient(colors: [palette.glowColor.opacity(0.18), .clear],
+                               center: UnitPoint(x: 0.5, y: 0.7), startRadius: 4, endRadius: g.size.width * 0.55)
 
                 if !reduceTransparency {
-                    Atmosphere(palette: palette)
+                    Stars(amount: palette.stars)
                 }
 
-                Hills(palette: palette)
-                    .frame(height: 46)
-                    .opacity(0.75)
+                // Legibility scrim behind the header text.
+                LinearGradient(colors: [.black.opacity(highContrast ? 0.6 : 0.35), .clear],
+                               startPoint: .top, endPoint: .center)
             }
         }
     }
 }
 
-enum Prism {
-    static let colors: [Color] = [
-        Color(hex: 0xFF6A88), Color(hex: 0xFFB86B), Color(hex: 0xFFF27A), Color(hex: 0x7DFFB3),
-        Color(hex: 0x6BD5FF), Color(hex: 0x9C7BFF), Color(hex: 0xFF6A88),
-    ]
+/// Faint twinkling stars.
+struct Stars: View {
+    let amount: Double
+
+    private struct Speck { let x: Double; let y: Double; let r: Double; let phase: Double; let speed: Double }
+
+    private static let specks: [Speck] = {
+        var rng = SeededRandom(seed: 0x9E3779B97F4A7C15)
+        return (0..<44).map { _ in
+            Speck(x: rng.next(), y: rng.next(), r: 0.45 + rng.next() * 0.9,
+                  phase: rng.next() * .pi * 2, speed: 0.4 + rng.next() * 1.2)
+        }
+    }()
+
+    var body: some View {
+        if amount > 0.01 {
+            TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { tl in
+                let t = tl.date.timeIntervalSinceReferenceDate
+                Canvas { ctx, size in
+                    for s in Self.specks {
+                        let twinkle = 0.6 + 0.4 * sin(t * s.speed + s.phase)
+                        let rect = CGRect(x: s.x * size.width, y: 0.08 * size.height + s.y * size.height * 0.5,
+                                          width: s.r * 2, height: s.r * 2)
+                        ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.75 * amount * twinkle)))
+                    }
+                }
+            }
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+struct SeededRandom {
+    private var state: UInt64
+    init(seed: UInt64) {
+        // splitmix64 so neighbouring seeds (consecutive days) give unrelated sequences.
+        var z = seed &+ 0x9E3779B97F4A7C15
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        state = z ^ (z >> 31)
+    }
+    mutating func next() -> Double {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return Double(state >> 11) / Double(1 << 53)
+    }
+    mutating func range(_ a: Double, _ b: Double) -> Double { a + (b - a) * next() }
+    mutating func chance(_ p: Double) -> Bool { next() < p }
 }
 
 extension Color {
@@ -276,96 +350,5 @@ extension Color {
                   green: Double((hex >> 8) & 0xFF) / 255,
                   blue: Double(hex & 0xFF) / 255,
                   opacity: opacity)
-    }
-}
-
-/// Soft drifting hill layers with atmospheric haze, far to near.
-struct Hills: View {
-    let palette: Palette
-
-    private struct Layer { let rise: CGFloat; let amp: CGFloat; let f1: Double; let f2: Double; let seed: Double; let speed: Double }
-    private let layers: [Layer] = [
-        Layer(rise: 0.75, amp: 7, f1: 0.016, f2: 0.043, seed: 1.3, speed: 0.015),
-        Layer(rise: 0.58, amp: 7, f1: 0.022, f2: 0.051, seed: 4.1, speed: 0.03),
-        Layer(rise: 0.4, amp: 6, f1: 0.029, f2: 0.067, seed: 7.7, speed: 0.05),
-        Layer(rise: 0.22, amp: 5, f1: 0.036, f2: 0.081, seed: 2.9, speed: 0.08),
-    ]
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tl in
-            let t = tl.date.timeIntervalSinceReferenceDate
-            Canvas { ctx, size in
-                for (i, l) in layers.enumerated() {
-                    let base = size.height * (1 - l.rise)
-                    let phase = t * l.speed
-                    var p = Path()
-                    p.move(to: CGPoint(x: 0, y: size.height))
-                    var x: CGFloat = 0
-                    while x <= size.width + 4 {
-                        let xd = Double(x)
-                        let y = base - l.amp * CGFloat(0.6 * sin(xd * l.f1 + l.seed + phase)
-                                                       + 0.4 * sin(xd * l.f2 + l.seed * 2 + phase * 1.6))
-                        p.addLine(to: CGPoint(x: x, y: y))
-                        x += 4
-                    }
-                    p.addLine(to: CGPoint(x: size.width, y: size.height))
-                    p.closeSubpath()
-                    let c = palette.hills[min(i, palette.hills.count - 1)]
-                    // Far layers fade into haze, near layers are solid: depth without detail.
-                    let hazeAmount = 0.55 - Double(i) * 0.17
-                    let top = c.mix(palette.haze, max(0, hazeAmount)).color
-                    ctx.fill(p, with: .linearGradient(Gradient(colors: [top, c.color]),
-                                                       startPoint: CGPoint(x: 0, y: base - l.amp),
-                                                       endPoint: CGPoint(x: 0, y: size.height)))
-                }
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-/// Twinkling stars at night and slow floating dust in daylight.
-struct Atmosphere: View {
-    let palette: Palette
-
-    private struct Speck { let x: Double; let y: Double; let r: Double; let phase: Double; let speed: Double }
-
-    private static let specks: [Speck] = {
-        var seed: UInt64 = 0x9E3779B97F4A7C15
-        func rnd() -> Double {
-            seed = seed &* 6364136223846793005 &+ 1442695040888963407
-            return Double(seed >> 11) / Double(1 << 53)
-        }
-        return (0..<50).map { _ in
-            Speck(x: rnd(), y: rnd(), r: 0.5 + rnd() * 1.1, phase: rnd() * .pi * 2, speed: 0.6 + rnd() * 1.8)
-        }
-    }()
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tl in
-            let t = tl.date.timeIntervalSinceReferenceDate
-            Canvas { ctx, size in
-                if palette.stars > 0.01 {
-                    for s in Self.specks {
-                        let twinkle = 0.55 + 0.45 * sin(t * s.speed + s.phase)
-                        let rect = CGRect(x: s.x * size.width, y: 0.12 * size.height + s.y * size.height * 0.6,
-                                          width: s.r * 2, height: s.r * 2)
-                        ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(palette.stars * twinkle)))
-                    }
-                }
-                if palette.dust > 0.01 {
-                    let glow = palette.glowColor
-                    for s in Self.specks.prefix(20) {
-                        let y = (s.y - t * 0.012 * s.speed).truncatingRemainder(dividingBy: 1)
-                        let yy = (y < 0 ? y + 1 : y) * size.height
-                        let x = s.x * size.width + 6 * sin(t * 0.5 + s.phase)
-                        let a = palette.dust * (0.4 + 0.6 * sin(t * 0.8 + s.phase).magnitude)
-                        let rect = CGRect(x: x, y: yy, width: s.r * 1.6, height: s.r * 1.6)
-                        ctx.fill(Path(ellipseIn: rect), with: .color(glow.opacity(a)))
-                    }
-                }
-            }
-        }
-        .allowsHitTesting(false)
     }
 }
