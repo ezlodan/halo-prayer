@@ -1,10 +1,11 @@
 import SwiftUI
 import Adhan
 
-/// A capsule of Liquid Glass on macOS 26+, so it follows the system's Clear / Tinted choice.
-/// Falls back to a solid, high-contrast capsule when Increase Contrast or Reduce Transparency is on,
-/// and to a material on older systems.
-struct GlassCapsule: View {
+/// Liquid Glass on macOS 26+, so it follows the system's Clear / Tinted choice.
+/// Falls back to a solid, high-contrast surface when Increase Contrast or Reduce Transparency
+/// is on, and to a material on older systems.
+struct GlassSurface<S: InsettableShape>: View {
+    let shape: S
     var tint: Color? = nil
     var interactive = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -12,51 +13,63 @@ struct GlassCapsule: View {
 
     var body: some View {
         if contrast == .increased || reduceTransparency {
-            Capsule()
-                .fill(Color.black.opacity(0.8))
-                .overlay(Capsule().fill((tint ?? .clear).opacity(0.35)))
-                .overlay(Capsule().strokeBorder(.white.opacity(contrast == .increased ? 0.95 : 0.3), lineWidth: 1))
+            shape
+                .fill(Color.black.opacity(0.82))
+                .overlay(shape.fill((tint ?? .clear).opacity(0.3)))
+                .overlay(shape.strokeBorder(.white.opacity(contrast == .increased ? 0.95 : 0.3), lineWidth: 1))
         } else if #available(macOS 26.0, *) {
-            let glass = Glass.regular.tint(tint?.opacity(0.4))
+            let glass = Glass.regular.tint(tint?.opacity(0.35))
             Color.clear
-                .glassEffect(interactive ? glass.interactive() : glass, in: Capsule())
+                .glassEffect(interactive ? glass.interactive() : glass, in: shape)
         } else {
-            Capsule()
+            shape
                 .fill(.ultraThinMaterial)
-                .overlay(Capsule().fill((tint ?? .white).opacity(0.14)))
-                .overlay(Capsule().strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.08)],
+                .overlay(shape.fill((tint ?? .white).opacity(0.1)))
+                .overlay(shape.strokeBorder(
+                    LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.06)],
                                    startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
         }
     }
 }
 
-/// One button for the Asr madhab. Hover flips it over to show the other option; click switches.
+struct GlassCapsule: View {
+    var tint: Color? = nil
+    var interactive = false
+    var body: some View { GlassSurface(shape: Capsule(), tint: tint, interactive: interactive) }
+}
+
+/// One button for the Asr madhab. Hovering rolls the label to the other option with a soft
+/// slide; clicking switches.
 struct MadhabFlip: View {
     @EnvironmentObject var store: PrayerStore
     let accent: Color
     @ViewState private var hovering = false
     @ViewState private var justSwitched = false
 
-    private var flipped: Bool { hovering && !justSwitched }
-
+    private var showOther: Bool { hovering && !justSwitched }
     private func name(_ m: Madhab) -> String { m == .hanafi ? "Hanafi" : "Shafiʿi" }
 
     var body: some View {
         let current = store.madhab
         let other: Madhab = current == .shafi ? .hanafi : .shafi
+        let text = showOther ? "Switch to \(name(other))" : "Asr · \(name(current))"
 
         ZStack {
-            face(icon: "sun.min", text: "Asr · \(name(current))", tint: nil)
-                .opacity(flipped ? 0 : 1)
-            face(icon: "arrow.triangle.2.circlepath", text: name(other), tint: accent)
-                .rotation3DEffect(.degrees(180), axis: (x: 1, y: 0, z: 0))
-                .opacity(flipped ? 1 : 0)
+            Text(text)
+                .id(text)
+                .transition(.asymmetric(
+                    insertion: .offset(y: 7).combined(with: .opacity),
+                    removal: .offset(y: -7).combined(with: .opacity)))
         }
-        .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
-        .scaleEffect(hovering ? 1.06 : 1)
-        .animation(.spring(response: 0.45, dampingFraction: 0.68), value: flipped)
-        .animation(Motion.snappy, value: hovering)
+        .font(.system(size: 11, weight: .semibold, design: .rounded))
+        .foregroundStyle(.white)
+        .frame(height: 14)
+        .clipped()
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(GlassCapsule(tint: showOther ? accent : nil, interactive: true))
+        .fixedSize()
+        .animation(Motion.flip, value: text)
         .contentShape(Capsule())
         .pointerHover { inside in
             hovering = inside
@@ -67,18 +80,6 @@ struct MadhabFlip: View {
             justSwitched = true
             Haptics.confirm()
         }
-        .help("Asr time. Shafiʿi, Maliki and Hanbali use a shadow of 1×, Hanafi uses 2×. Click to switch.")
-    }
-
-    private func face(icon: String, text: String, tint: Color?) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon).font(.system(size: 9.5, weight: .semibold))
-            Text(text).font(.system(size: 11, weight: .semibold, design: .rounded))
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(GlassCapsule(tint: tint, interactive: true))
-        .fixedSize()
+        .help("Asr time. Shafiʿi, Maliki and Hanbali use a shadow of 1×, Hanafi uses 2×.")
     }
 }

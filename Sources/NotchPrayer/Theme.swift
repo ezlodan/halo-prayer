@@ -44,46 +44,47 @@ struct Palette: Equatable {
     }
 
     // MARK: Key palettes
+    // Deep, muted dusk tones (Alto-like) so white text always stays legible.
 
     static let deepNight = Palette(
-        skyTop: RGB(0x070820), skyBottom: RGB(0x2C2368), glow: RGB(0xC9B8FF), accent: RGB(0xC2A6FF),
-        hills: [RGB(0x3A3176), RGB(0x2A235C), RGB(0x1C1844), RGB(0x0F0D29)],
-        haze: RGB(0x4B3F8F), stars: 1, dust: 0)
+        skyTop: RGB(0x05061A), skyBottom: RGB(0x1E1B45), glow: RGB(0x9C8FD9), accent: RGB(0xB3A8EC),
+        hills: [RGB(0x2A2556), RGB(0x1F1B45), RGB(0x161334), RGB(0x0D0B22)],
+        haze: RGB(0x37306A), stars: 0.9, dust: 0)
 
     static let fajr = Palette(
-        skyTop: RGB(0x2A1F66), skyBottom: RGB(0xF2849F), glow: RGB(0xFFC0D0), accent: RGB(0xFF97BC),
-        hills: [RGB(0x8A4E96), RGB(0x6A3B82), RGB(0x4A2A69), RGB(0x2C1A47)],
-        haze: RGB(0xD878A6), stars: 0.45, dust: 0)
+        skyTop: RGB(0x1A1840), skyBottom: RGB(0x6E4469), glow: RGB(0xE6A3B8), accent: RGB(0xEBB0C6),
+        hills: [RGB(0x4E3466), RGB(0x3D2856), RGB(0x2C1D44), RGB(0x1C1230)],
+        haze: RGB(0x6E4675), stars: 0.4, dust: 0)
 
     static let sunrise = Palette(
-        skyTop: RGB(0x5E4FA6), skyBottom: RGB(0xFFAE7E), glow: RGB(0xFFE2A6), accent: RGB(0xFFB070),
-        hills: [RGB(0xD07C86), RGB(0xA4587A), RGB(0x733E67), RGB(0x47264B)],
-        haze: RGB(0xFFA88E), stars: 0, dust: 0.25)
+        skyTop: RGB(0x2B2A57), skyBottom: RGB(0x9E6560), glow: RGB(0xF5C59A), accent: RGB(0xF2BE95),
+        hills: [RGB(0x6E4456), RGB(0x553449), RGB(0x3D263B), RGB(0x27182A)],
+        haze: RGB(0x8A5862), stars: 0, dust: 0)
 
     static let morning = Palette(
-        skyTop: RGB(0x3FAFC6), skyBottom: RGB(0xE6F3CF), glow: RGB(0xFFF7D2), accent: RGB(0x6EEBC6),
-        hills: [RGB(0x8DCBAF), RGB(0x5BA88F), RGB(0x387F6E), RGB(0x1F574C)],
-        haze: RGB(0xBFE6D3), stars: 0, dust: 0.4)
+        skyTop: RGB(0x245866), skyBottom: RGB(0x6F9488), glow: RGB(0xF3EBC9), accent: RGB(0xAEE0CF),
+        hills: [RGB(0x43706A), RGB(0x335A55), RGB(0x244441), RGB(0x162E2C)],
+        haze: RGB(0x5E8780), stars: 0, dust: 0)
 
     static let dhuhr = Palette(
-        skyTop: RGB(0x3BAA92), skyBottom: RGB(0xDDF1C8), glow: RGB(0xFFFBDC), accent: RGB(0x5FF5C4),
-        hills: [RGB(0x7CC2A1), RGB(0x489E82), RGB(0x2A7762), RGB(0x154F42)],
-        haze: RGB(0xC4E8C9), stars: 0, dust: 0.45)
+        skyTop: RGB(0x205B60), skyBottom: RGB(0x72978A), glow: RGB(0xF6F0D0), accent: RGB(0xB2E6D3),
+        hills: [RGB(0x3F7065), RGB(0x2F5A51), RGB(0x21443D), RGB(0x142E29)],
+        haze: RGB(0x5E8A7F), stars: 0, dust: 0)
 
     static let asr = Palette(
-        skyTop: RGB(0xE5662A), skyBottom: RGB(0xFFD15E), glow: RGB(0xFFF182), accent: RGB(0xFFC23D),
-        hills: [RGB(0xDC8A38), RGB(0xB86428), RGB(0x8C451C), RGB(0x5C2A12)],
-        haze: RGB(0xFFB65A), stars: 0, dust: 0.55)
+        skyTop: RGB(0x5E3520), skyBottom: RGB(0xA8774A), glow: RGB(0xF5D78E), accent: RGB(0xF2CD86),
+        hills: [RGB(0x7A4E2E), RGB(0x613D24), RGB(0x472C1B), RGB(0x2E1C12)],
+        haze: RGB(0x8E6040), stars: 0, dust: 0)
 
     static let maghrib = Palette(
-        skyTop: RGB(0x4E2378), skyBottom: RGB(0xFF5F3A), glow: RGB(0xFFAA66), accent: RGB(0xFF7752),
-        hills: [RGB(0xB8465C), RGB(0x8E3152), RGB(0x5F2045), RGB(0x38122F)],
-        haze: RGB(0xF0606A), stars: 0.25, dust: 0.2)
+        skyTop: RGB(0x26163C), skyBottom: RGB(0x86403A), glow: RGB(0xEFA06C), accent: RGB(0xF2A684),
+        hills: [RGB(0x5A2838), RGB(0x451F30), RGB(0x321726), RGB(0x200E19)],
+        haze: RGB(0x6E3440), stars: 0.2, dust: 0)
 
     static let isha = Palette(
-        skyTop: RGB(0x0A0E2E), skyBottom: RGB(0x343C8C), glow: RGB(0xB5C2FF), accent: RGB(0x9FB2FF),
-        hills: [RGB(0x3B4183), RGB(0x2B2F66), RGB(0x1D204B), RGB(0x111332)],
-        haze: RGB(0x4E58A8), stars: 1, dust: 0)
+        skyTop: RGB(0x060919), skyBottom: RGB(0x1A2149), glow: RGB(0x9FB0EE), accent: RGB(0xB2BEF2),
+        hills: [RGB(0x222851), RGB(0x191E42), RGB(0x121632), RGB(0x0B0E22)],
+        haze: RGB(0x2D3566), stars: 1, dust: 0)
 }
 
 extension Palette {
@@ -93,9 +94,11 @@ extension Palette {
     var accentColor: Color { accent.color }
 }
 
+/// Everything eases in and out; no bouncy overshoot.
 enum Motion {
-    static let open = Animation.spring(response: 0.42, dampingFraction: 0.78)
-    static let close = Animation.spring(response: 0.36, dampingFraction: 0.9)
-    static let snappy = Animation.spring(response: 0.3, dampingFraction: 0.72)
-    static let pop = Animation.spring(response: 0.25, dampingFraction: 0.5)
+    static let open = Animation.timingCurve(0.32, 0.0, 0.18, 1.0, duration: 0.5)
+    static let close = Animation.timingCurve(0.4, 0.0, 0.2, 1.0, duration: 0.38)
+    static let snappy = Animation.easeInOut(duration: 0.28)
+    static let pop = Animation.easeInOut(duration: 0.32)
+    static let flip = Animation.timingCurve(0.45, 0.0, 0.2, 1.0, duration: 0.42)
 }

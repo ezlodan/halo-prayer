@@ -22,7 +22,8 @@ struct NotchRootView: View {
                 shape.fill(Color.black)
                 if expanded {
                     SkyBackground(palette: palette, notchHeight: state.notchSize.height,
-                                  reduceTransparency: reduceTransparency)
+                                  reduceTransparency: reduceTransparency,
+                                  highContrast: contrast == .increased)
                         .padding(.horizontal, flare)
                         .clipShape(shape)
                         .transition(.opacity.animation(.easeInOut(duration: 0.35)))
@@ -31,34 +32,30 @@ struct NotchRootView: View {
             .frame(width: size.width + flare * 2, height: size.height)
             .overlay {
                 if expanded {
-                    // A prism edge, or a plain bright edge when Increase Contrast is on.
+                    // A quiet light edge along the bottom of the open notch.
                     shape
-                        .stroke(contrast == .increased
-                                ? AnyShapeStyle(Color.white.opacity(0.8))
-                                : AnyShapeStyle(AngularGradient(colors: Prism.colors, center: .bottom)),
-                                lineWidth: contrast == .increased ? 1.5 : 1)
-                        .opacity(contrast == .increased ? 1 : 0.45)
-                        .blur(radius: contrast == .increased ? 0 : 0.4)
+                        .stroke(Color.white.opacity(contrast == .increased ? 0.8 : 0.14),
+                                lineWidth: contrast == .increased ? 1.5 : 0.75)
                         .mask(LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .center))
                         .transition(.opacity)
                 }
             }
-            .shadow(color: glow.opacity(expanded ? 0.45 : (store.isApproaching ? 0.3 : 0.12)),
-                    radius: expanded ? 30 : 10, y: expanded ? 12 : 3)
+            .shadow(color: glow.opacity(expanded ? 0.22 : (store.isApproaching ? 0.2 : 0.08)),
+                    radius: expanded ? 24 : 8, y: expanded ? 10 : 3)
 
             ZStack(alignment: .top) {
                 if expanded {
                     ExpandedView(palette: palette)
                         .transition(AnyTransition.asymmetric(
-                            insertion: AnyTransition(.blurReplace).combined(with: .offset(y: -10))
-                                .animation(Motion.open.delay(0.05)),
-                            removal: .opacity.animation(.easeOut(duration: 0.12))))
+                            insertion: AnyTransition.opacity.combined(with: .offset(y: -6))
+                                .animation(Motion.open.delay(0.08)),
+                            removal: .opacity.animation(.easeInOut(duration: 0.16))))
                 } else {
                     CollapsedView(palette: palette)
                         .transition(AnyTransition.asymmetric(
                             insertion: AnyTransition.opacity.combined(with: .scale(scale: 0.92))
-                                .animation(Motion.close.delay(0.1)),
-                            removal: .opacity.animation(.easeOut(duration: 0.1))))
+                                .animation(Motion.close.delay(0.12)),
+                            removal: .opacity.animation(.easeInOut(duration: 0.14))))
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)

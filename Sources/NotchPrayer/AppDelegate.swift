@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         notch = NotchController(store: store)
         notch.show()
+        notch.state.showLocationMenu = { [weak self] in self?.popLocationMenu() }
         store.start()
         setUpStatusItem()
 
@@ -88,6 +89,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Notch Prayer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
+    }
+
+    // MARK: Location menu (from the notch)
+
+    private func popLocationMenu() {
+        let menu = NSMenu()
+        let current = NSMenuItem(title: "Current Location", action: #selector(useCurrentLocation), keyEquivalent: "")
+        current.target = self
+        current.image = NSImage(systemSymbolName: "location.fill", accessibilityDescription: nil)
+        current.state = store.isManualLocation ? .off : .on
+        menu.addItem(current)
+
+        if !store.recentPlaces.isEmpty {
+            menu.addItem(.separator())
+            let header = NSMenuItem(title: "Recent", action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            menu.addItem(header)
+            for place in store.recentPlaces {
+                let item = NSMenuItem(title: place.name, action: #selector(pickRecent(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = place.name
+                item.state = store.isManualLocation && store.placeName == place.name ? .on : .off
+                menu.addItem(item)
+            }
+        }
+
+        menu.addItem(.separator())
+        let search = NSMenuItem(title: "Choose City…", action: #selector(setCity), keyEquivalent: "")
+        search.target = self
+        search.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
+        menu.addItem(search)
+
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    @objc private func pickRecent(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String,
+              let place = store.recentPlaces.first(where: { $0.name == name }) else { return }
+        store.select(place)
     }
 
     @objc private func pickMethod(_ sender: NSMenuItem) {

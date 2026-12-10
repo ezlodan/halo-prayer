@@ -1,42 +1,39 @@
 import SwiftUI
 
-/// Open state, kept deliberately quiet: where you are and the madhab beside the notch,
-/// one big prayer name with a progress bar, and the sun's path.
+/// Open state: where you are and the madhab beside the notch, the current prayer with the
+/// time left in it, the sun's path over today's landscape, and a row of prayer cards.
 struct ExpandedView: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var state: NotchState
     @EnvironmentObject var scrub: ScrubModel
     @Environment(\.colorSchemeContrast) private var contrast
     let palette: Palette
+    @ViewState private var locationHover = false
 
     var body: some View {
         let high = contrast == .increased
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                HStack(spacing: 4) {
-                    Image(systemName: "location.fill").font(.system(size: 8.5, weight: .semibold))
-                    Text(store.placeName).lineLimit(1).truncationMode(.tail)
-                }
-                .font(.system(size: 11, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(high ? 0.95 : 0.6))
-                .frame(maxWidth: .infinity, alignment: .leading)
-
+                locationButton(high: high)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Color.clear.frame(width: state.notchSize.width)
-
                 MadhabFlip(accent: palette.accentColor)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .frame(height: state.notchSize.height)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
 
             if let today = store.today {
-                hero
+                hero(high: high)
                     .padding(.horizontal, 22)
                     .padding(.top, 8)
                 SkyScene(schedule: today, palette: palette)
-                    .frame(height: 104)
-                    .padding(.horizontal, 10)
-                    .padding(.top, 6)
+                    .frame(height: 108)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 4)
+                PrayerCards(schedule: today, accent: palette.accentColor)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
             } else {
                 EmptyLocationView().frame(maxHeight: .infinity)
             }
@@ -44,43 +41,55 @@ struct ExpandedView: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    private var hero: some View {
+    private func locationButton(high: Bool) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "location.fill").font(.system(size: 8.5, weight: .semibold))
+            Text(store.placeName).lineLimit(1).truncationMode(.tail)
+            Image(systemName: "chevron.down").font(.system(size: 7.5, weight: .bold))
+                .opacity(locationHover ? 0.9 : 0.4)
+        }
+        .font(.system(size: 11, weight: .medium, design: .rounded))
+        .foregroundStyle(.white.opacity(high || locationHover ? 0.95 : 0.65))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background { if locationHover { GlassCapsule().transition(.opacity) } }
+        .animation(Motion.snappy, value: locationHover)
+        .contentShape(Capsule())
+        .pointerHover { locationHover = $0 }
+        .onTapGesture { state.showLocationMenu?() }
+        .help("Change location")
+    }
+
+    private func hero(high: Bool) -> some View {
         let t = scrub.time ?? store.now
         let window = store.window(at: t)
         let accent = palette.accentColor
-        let title: String
-        let symbol: String
-        if scrub.snapped == .lastThird {
-            title = "Last third"; symbol = "sparkles"
-        } else {
-            title = window?.kind.title ?? ""; symbol = window?.kind.symbol ?? "sun.max"
-        }
-        return VStack(alignment: .leading, spacing: 10) {
+        let title = scrub.snapped == .lastThird ? "Last third" : (window?.kind.title ?? "")
+        let symbol = scrub.snapped == .lastThird ? "moon.stars" : (window?.kind.symbol ?? "sun.max")
+        return VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(accent)
-                    .shadow(color: accent.opacity(0.9), radius: 6)
                     .contentTransition(.symbolEffect(.replace))
                 Text(title)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(.system(size: 23, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
-                    .shadow(color: palette.glowColor.opacity(0.5), radius: 10)
                     .contentTransition(.opacity)
                 Spacer(minLength: 8)
-                Text(trailing(t))
+                Text(trailing(t, window: window))
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(.white.opacity(contrast == .increased ? 0.95 : 0.62))
+                    .foregroundStyle(.white.opacity(high ? 0.95 : 0.7))
                     .contentTransition(.numericText())
             }
-            .animation(.snappy, value: title)
+            .animation(Motion.snappy, value: title)
 
-            GlowBar(progress: window?.progress ?? 0, color: accent, height: 3, trackOpacity: 0.2)
+            GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 3, trackOpacity: 0.16)
         }
     }
 
-    private func trailing(_ t: Date) -> String {
+    private func trailing(_ t: Date, window: (kind: PrayerKind, start: Date, end: Date, progress: Double)?) -> String {
         if scrub.isActive {
             let s = Int(t.timeIntervalSince(store.now)), a = abs(s)
             if a < 60 { return "now" }
@@ -88,9 +97,79 @@ struct ExpandedView: View {
             let body = h > 0 ? "\(h) hr \(m) min" : "\(m) min"
             return s > 0 ? "in \(body)" : "\(body) ago"
         }
-        guard let next = store.nextPrayer else { return "" }
         if let a = store.arrival { return "\(a.title) has begun" }
-        return "\(next.kind.title) in \(store.countdown(to: next.time, compact: false))"
+        guard let window else { return "" }
+        return "\(store.countdown(to: window.end, compact: false)) left"
+    }
+}
+
+/// Every time of the day in one slim row: last third, the five prayers and sunrise.
+struct PrayerCards: View {
+    @EnvironmentObject var store: PrayerStore
+    let schedule: DaySchedule
+    let accent: Color
+    @ViewState private var hovered: Marker?
+
+    var body: some View {
+        let current = currentMarker
+        HStack(spacing: 5) {
+            ForEach(Marker.all, id: \.self) { m in
+                card(m, isCurrent: m == current)
+                    .pointerHover { inside in
+                        withAnimation(Motion.snappy) {
+                            if inside { hovered = m } else if hovered == m { hovered = nil }
+                        }
+                    }
+            }
+        }
+    }
+
+    /// The last third shown is the next one to come.
+    private func time(_ m: Marker) -> Date? {
+        if m == .lastThird, store.now >= schedule[.isha] { return schedule.lastThird }
+        return schedule.time(m)
+    }
+
+    private var currentMarker: Marker? {
+        let now = store.now
+        if let lt = schedule.time(.lastThird), now >= lt, now < schedule[.fajr] { return .lastThird }
+        return store.window(at: now).map { .prayer($0.kind) }
+    }
+
+    private func card(_ m: Marker, isCurrent: Bool) -> some View {
+        let isHovered = hovered == m
+        let short: String
+        let symbol: String
+        switch m {
+        case .lastThird: short = "Last ⅓"; symbol = "moon.stars.fill"
+        case .prayer(let k): short = k.title; symbol = k.symbol
+        }
+        return VStack(spacing: 3) {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(isCurrent ? accent : .white.opacity(0.65))
+            Text(short)
+                .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(isCurrent ? 1 : 0.75))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(time(m).map { store.timeString($0) } ?? "–")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 11, style: .continuous),
+                                 tint: isCurrent ? accent : nil))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(accent.opacity(isCurrent ? 0.6 : 0), lineWidth: 1)
+        )
+        .offset(y: isHovered ? -2 : 0)
+        .scaleEffect(isHovered ? 1.04 : 1)
     }
 }
 
@@ -106,7 +185,7 @@ struct EmptyLocationView: View {
             Text(store.locationDenied ? "Location is off" : "Finding your location…")
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
-            Text("Set a city from the moon icon in the menu bar.")
+            Text("Click the location in the top left to pick a city.")
                 .font(.system(size: 11.5, design: .rounded))
                 .foregroundStyle(.white.opacity(0.6))
         }

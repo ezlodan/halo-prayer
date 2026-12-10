@@ -21,12 +21,15 @@ final class NotchState: ObservableObject {
     }
 
     var expandedSize: CGSize {
-        CGSize(width: max(432, notchSize.width + Self.wing * 2 + 20), height: notchSize.height + 186)
+        CGSize(width: max(432, notchSize.width + Self.wing * 2 + 20), height: notchSize.height + 240)
     }
+
+    /// Set by the app delegate: pops the location menu at the pointer.
+    var showLocationMenu: (() -> Void)?
 }
 
-/// The time the sun is showing. Follows the cursor along the path while hovering the sky,
-/// glides back to "now" on release, snaps to prayers with haptics.
+/// The time the sun is showing. You grab the sun by hovering it; it then follows the
+/// cursor along the path until the cursor leaves the sky, and glides back to "now".
 @MainActor
 final class ScrubModel: ObservableObject {
     /// nil means "now".
@@ -39,17 +42,37 @@ final class ScrubModel: ObservableObject {
     private var lastHour: Int?
     private var lastAbove: Bool?
 
+    static let grabRadius: CGFloat = 15
+
     func update(pointer: CGPoint?, store: PrayerStore) {
         guard let d = store.today, sceneFrame.width > 0 else { reset(); return }
         let noon = d[.dhuhr]
+        let path = SunPath(size: sceneFrame.size, schedule: d)
+        let shown = time ?? store.now
+
+        // Grab: the pointer must touch the sun itself. Release: leaving the sky.
+        var grabbed = isActive
+        if let p = pointer {
+            if !grabbed {
+                let sun = path.point(shown)
+                let sunInCanvas = CGPoint(x: sceneFrame.minX + sun.x, y: sceneFrame.minY + sun.y)
+                if hypot(p.x - sunInCanvas.x, p.y - sunInCanvas.y) <= Self.grabRadius {
+                    grabbed = true
+                    Haptics.grab()
+                }
+            } else if !sceneFrame.insetBy(dx: -10, dy: -14).contains(p) {
+                grabbed = false
+            }
+        } else {
+            grabbed = false
+        }
+
         var target: Date?
         var snap: Marker?
-
-        if let p = pointer, sceneFrame.insetBy(dx: -8, dy: -18).contains(p) {
+        if grabbed, let p = pointer {
             var f = Double((p.x - sceneFrame.minX) / sceneFrame.width)
             f = min(0.999, max(0.001, f))
-            // Magnetic snap to the nearest marker.
-            var best = 0.013
+            var best = 0.011
             for m in Marker.all {
                 guard let t = d.time(m) else { continue }
                 let mf = SunPath.fraction(t, noon: noon)
@@ -58,17 +81,18 @@ final class ScrubModel: ObservableObject {
             target = SunPath.date(fraction: f, noon: noon)
         }
 
-        if isActive != (target != nil) { isActive = target != nil }
+        if isActive != grabbed {
+            withAnimation(Motion.snappy) { isActive = grabbed }
+        }
         if snap != snapped {
             withAnimation(Motion.pop) { snapped = snap }
             if snap != nil { Haptics.snap() }
         }
 
-        // Ease towards the target (fluid follow), or back to now on release.
+        // Ease towards the cursor, or back to now on release.
         let goal = target ?? store.now
-        let current = time ?? store.now
-        let k = target != nil ? (snap != nil ? 0.45 : 0.3) : 0.16
-        let next = current.addingTimeInterval(goal.timeIntervalSince(current) * k)
+        let k = target != nil ? (snap != nil ? 0.4 : 0.26) : 0.12
+        let next = shown.addingTimeInterval(goal.timeIntervalSince(shown) * k)
         if target == nil && abs(goal.timeIntervalSince(next)) < 120 {
             if time != nil { time = nil }
             lastHour = nil; lastAbove = nil
@@ -77,7 +101,6 @@ final class ScrubModel: ObservableObject {
         time = next
 
         guard target != nil else { return }
-        // Haptic texture: a tick per hour of the day, a heavier knock when crossing the horizon.
         let hour = Int(SunPath.fraction(next, noon: noon) * 24)
         if let lastHour, hour != lastHour, snap == nil { Haptics.tick() }
         lastHour = hour
@@ -238,14 +261,14 @@ final class NotchController {
             if !state.isHovering && openWork == nil {
                 let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.setHovering(true) } }
                 openWork = w
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: w)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: w)
             }
         } else {
             openWork?.cancel(); openWork = nil
             if state.isHovering && closeWork == nil {
                 let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.setHovering(false) } }
                 closeWork = w
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: w)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
             }
         }
     }

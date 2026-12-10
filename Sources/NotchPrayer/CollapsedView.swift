@@ -8,17 +8,17 @@ struct CollapsedView: View {
     let palette: Palette
 
     var body: some View {
-        let next = store.nextPrayer
+        // The current prayer, the time left in it, and a bar that empties as it runs out.
+        let window = store.window(at: store.now)
         let accent = palette.accentColor
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 HStack(spacing: 6) {
-                    Image(systemName: next?.kind.symbol ?? "location")
+                    Image(systemName: window?.kind.symbol ?? "location")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(accent)
-                        .shadow(color: accent.opacity(0.9), radius: 4)
-                        .symbolEffect(.pulse, options: .repeating, isActive: store.isApproaching)
-                    Text(next?.kind.title ?? "Locating")
+                        .shadow(color: accent.opacity(0.7), radius: 3)
+                    Text(window?.kind.title ?? "Locating")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.92))
                 }
@@ -26,17 +26,17 @@ struct CollapsedView: View {
 
                 Color.clear.frame(width: state.notchSize.width)
 
-                Text(next.map { store.countdown(to: $0.time, compact: true) } ?? "")
+                Text(window.map { store.countdown(to: $0.end, compact: true) } ?? "")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.92))
                     .contentTransition(.numericText(countsDown: true))
-                    .animation(.snappy, value: store.now)
+                    .animation(Motion.snappy, value: store.now)
                     .frame(width: NotchState.wing)
             }
             .frame(height: state.notchSize.height)
 
-            GlowBar(progress: store.window(at: store.now)?.progress ?? 0, color: accent, height: 2)
+            GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 2)
                 .padding(.horizontal, 16)
                 .frame(height: NotchState.chin, alignment: .top)
         }
@@ -70,7 +70,7 @@ struct GlowBar: View {
             }
             .frame(height: height)
             .frame(maxHeight: .infinity, alignment: .center)
-            .animation(.easeInOut(duration: 0.6), value: progress)
+            .animation(.easeInOut(duration: 0.8), value: progress)
         }
         .frame(height: height * 2)
     }
