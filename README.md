@@ -1,0 +1,30 @@
+# Notch Prayer
+
+A macOS notch app for the five daily prayers. Minimal when closed, expressive when you hover.
+
+- **Closed:** small wings either side of the notch show the next prayer and a live countdown. A dot tinted for the time of day breathes in the last ten minutes.
+- **Hover:** the notch springs open into a live sky. The sun travels a day-long arc (Dhuhr at the peak, horizon at sunrise and sunset), with all five prayers marked on it, drifting layered hills, dust by day and stars by night.
+- **Colour by time of day:** Fajr indigo to rose, morning and Dhuhr teal, Asr gold, Maghrib ember, Isha starry navy.
+- **Madhab switch:** flip Asr between Shafiʿi (1× shadow) and Hanafi (2×) right in the card.
+- **When a prayer arrives** the notch opens for a few seconds with a soft glow.
+
+## Requirements
+
+- macOS 14 Sonoma or later
+- Xcode 16 or later (for Swift 6 toolchain used by the Adhan package)
+
+## Build and run
+
+```sh
+./build.sh run
+```
+
+This builds a release binary with Swift Package Manager, wraps it into `build/Notch Prayer.app`, ad-hoc signs it and launches it. Settings live in the moon icon in the menu bar.
+
+## Prayer times
+
+Calculated on-device with [adhan-swift](https://github.com/batoulapps/adhan-swift) (high-precision astronomical equations from Jean Meeus).
+
+- **Method:** “Automatic” picks the authority most used in your country (ISNA in North America, Umm al-Qura in Saudi Arabia, Egyptian, Karachi, Diyanet, MUIS, etc.; Muslim World League elsewhere). Any method can be chosen by hand.
+- **High latitudes:** the recommended high-latitude rule is applied automatically.
+- **Location:** Location Services, with a “Set City…” fallback.
