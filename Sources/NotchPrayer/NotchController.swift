@@ -24,7 +24,7 @@ final class NotchState: ObservableObject {
     }
 
     var expandedSize: CGSize {
-        CGSize(width: max(432, notchSize.width + Self.wing * 2 + 20), height: notchSize.height + 240)
+        CGSize(width: max(432, notchSize.width + Self.wing * 2 + 20), height: notchSize.height + 252)
     }
 
     /// Set by the app delegate: pops the location menu at the pointer.
@@ -33,6 +33,11 @@ final class NotchState: ObservableObject {
     /// Default style: from the horizon down, the open notch fades into Liquid Glass.
     @Published var glassFade = UserDefaults.standard.object(forKey: "style.glassFade") as? Bool ?? true {
         didSet { UserDefaults.standard.set(glassFade, forKey: "style.glassFade") }
+    }
+
+    /// Scenery: the city in depth (default) or the city on the water.
+    @Published var waterfront = UserDefaults.standard.bool(forKey: "style.waterfront") {
+        didSet { UserDefaults.standard.set(waterfront, forKey: "style.waterfront") }
     }
 
     /// Minimal style: when closed, no text or time, only a progress line tracing the notch.

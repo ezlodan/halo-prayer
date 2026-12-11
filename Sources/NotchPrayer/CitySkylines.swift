@@ -4,7 +4,7 @@ import SwiftUI
 /// shapes, enough to read at notch size. Anywhere else gets a generated skyline.
 enum City: String, CaseIterable {
     case chicago, newYork, london, paris, dubai, toronto, seattle, sanFrancisco
-    case kualaLumpur, makkah, madinah, istanbul, cairo, riyadh
+    case kualaLumpur, makkah, madinah, istanbul, cairo, riyadh, stLouis
 
     var center: (lat: Double, lon: Double) {
         switch self {
@@ -22,6 +22,7 @@ enum City: String, CaseIterable {
         case .istanbul: (41.01, 28.98)
         case .cairo: (30.04, 31.24)
         case .riyadh: (24.71, 46.68)
+        case .stLouis: (38.63, -90.20)
         }
     }
 
@@ -102,12 +103,90 @@ enum CitySkyline {
             cairoTower(&d, w * 0.3, g); citadelMosque(&d, w * 0.6, g, rng: &rng)
         case .riyadh:
             kingdomCentre(&d, w * 0.45, g); faisaliah(&d, w * 0.6, g)
+        case .stLouis:
+            gatewayArch(&d, w * 0.5, g)
         case nil:
-            // Somewhere else: a generated mosque that changes daily among the city.
-            Skyline.mosque(&d.path, cx: w * CGFloat(rng.range(0.25, 0.75)), ground: g,
-                           scale: CGFloat(rng.range(0.85, 1.1)), rng: &rng, lights: &sink)
+            // Somewhere else: a generated mosque that changes daily, in the middle of the city.
+            Skyline.mosque(&d.path, cx: w * CGFloat(rng.range(0.4, 0.6)), ground: g,
+                           scale: CGFloat(rng.range(0.85, 1.05)), rng: &rng, lights: &sink)
+        }
+
+        // Every city has its mosques: one placed away from the landmarks, and a lone minaret
+        // on the other side. Cities whose landmarks are already mosques skip this.
+        let mosqueCities: [City] = [.makkah, .madinah, .istanbul, .cairo]
+        if !(city.map { mosqueCities.contains($0) } ?? false) {
+            let left = rng.chance(0.5)
+            let mx = w * CGFloat(left ? rng.range(0.12, 0.2) : rng.range(0.8, 0.88))
+            Skyline.mosque(&d.path, cx: mx, ground: g, scale: CGFloat(rng.range(0.6, 0.75)), rng: &rng, lights: &sink)
+            let tx = w * CGFloat(left ? rng.range(0.84, 0.92) : rng.range(0.08, 0.16))
+            Skyline.minaret(&d.path, x: tx, ground: g, height: CGFloat(rng.range(24, 32)), width: 2.6, rng: &rng)
         }
         return d
+    }
+
+    /// The far city, lost in haze: narrow towers, the odd dome and minaret. Different daily.
+    static func backdrop(rng: inout SeededRandom, width w: CGFloat, ground g: CGFloat) -> SkylineDrawing {
+        var d = SkylineDrawing()
+        var x: CGFloat = CGFloat(rng.range(0, 6))
+        while x < w {
+            let bw = CGFloat(rng.range(4, 9))
+            let nearness = 1 - min(1, abs(x - w * 0.5) / (w * 0.55))
+            let h = CGFloat(rng.range(8, 14 + 26 * nearness))
+            if rng.chance(0.15) {
+                Skyline.dome(&d.path, cx: x + 5, base: g - CGFloat(rng.range(4, 8)), r: CGFloat(rng.range(4, 6)))
+                d.box(x + 5, g, w: 10, h: 6, windows: false)
+                x += 12
+                continue
+            }
+            if rng.chance(0.08) {
+                Skyline.minaret(&d.path, x: x + 1.5, ground: g, height: CGFloat(rng.range(20, 30)), width: 2, rng: &rng)
+                x += 5
+                continue
+            }
+            if rng.chance(0.8) { d.box(x + bw / 2, g, w: bw, h: h) }
+            x += bw + CGFloat(rng.range(0, 2))
+        }
+        return d
+    }
+
+    /// The near rooftops: low and dark, with a small dome or two. Chicago gets the Bean.
+    static func foreground(city: City?, rng: inout SeededRandom, width w: CGFloat, ground g: CGFloat) -> SkylineDrawing {
+        var d = SkylineDrawing()
+        let beanX: CGFloat? = city == .chicago ? w * 0.42 : nil
+        var x: CGFloat = -2
+        while x < w + 4 {
+            if let bx = beanX, abs(x - bx) < 14 { x += 3; continue }
+            let bw = CGFloat(rng.range(8, 20))
+            let h = CGFloat(rng.range(2, 7))
+            if rng.chance(0.07) {
+                Skyline.dome(&d.path, cx: x + 6, base: g - h, r: CGFloat(rng.range(3, 4.5)))
+            }
+            if rng.chance(0.75) { d.box(x + bw / 2, g, w: bw, h: h, windows: false) }
+            x += bw
+        }
+        if let bx = beanX {
+            // Cloud Gate: a low, wide, rounded bean resting on the plaza.
+            d.path.addRoundedRect(in: CGRect(x: bx - 6, y: g - 4.5, width: 12, height: 5),
+                                  cornerSize: CGSize(width: 5.5, height: 2.6))
+        }
+        return d
+    }
+
+    // MARK: St. Louis
+
+    private static func gatewayArch(_ d: inout SkylineDrawing, _ x: CGFloat, _ g: CGFloat) {
+        // A catenary as tall as it is wide, drawn as a tapering stroke.
+        let h: CGFloat = 46, half: CGFloat = 23
+        var arch = Path()
+        let steps = 40
+        for i in 0...steps {
+            let u = CGFloat(i) / CGFloat(steps) * 2 - 1          // -1 ... 1
+            let a: CGFloat = 2.2
+            let y = (cosh(a * u) - 1) / (cosh(a) - 1)             // 0 at top, 1 at feet
+            let pt = CGPoint(x: x + u * half, y: g - h + y * h)
+            if i == 0 { arch.move(to: pt) } else { arch.addLine(to: pt) }
+        }
+        d.path.addPath(arch.strokedPath(StrokeStyle(lineWidth: 1.8, lineCap: .butt, lineJoin: .round)))
     }
 
     // MARK: Filler

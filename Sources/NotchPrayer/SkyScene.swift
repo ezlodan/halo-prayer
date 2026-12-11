@@ -54,6 +54,7 @@ struct SunPath {
 /// becomes the moon below the horizon.
 struct SkyScene: View {
     @EnvironmentObject var store: PrayerStore
+    @EnvironmentObject var state: NotchState
     @EnvironmentObject var scrub: ScrubModel
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -71,16 +72,16 @@ struct SkyScene: View {
             let sun = path.point(t)
             let above = sun.y < path.horizonY
             let high = contrast == .increased
-            let rise: CGFloat = 40
+            let rise: CGFloat = 62   // headroom so tall landmarks aren't cut off
 
             ZStack(alignment: .topLeading) {
                 Landscape(palette: palette, seed: daySeed, horizon: rise, city: store.city,
-                          orbX: sun.x + 20, orbAbove: above)
+                          orbX: sun.x + 20, orbAbove: above, waterfront: state.waterfront)
                     .frame(width: geo.size.width + 40, height: rise + (geo.size.height - path.horizonY) + groundBelow)
                     .mask(LinearGradient(stops: glassFade
-                                         ? [.init(color: .white, location: 0), .init(color: .white, location: 0.24),
-                                            .init(color: .white.opacity(0.35), location: 0.4),
-                                            .init(color: .clear, location: 0.6)]
+                                         ? [.init(color: .white, location: 0), .init(color: .white, location: 0.35),
+                                            .init(color: .white.opacity(0.3), location: 0.47),
+                                            .init(color: .clear, location: 0.58)]
                                          : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
                                          startPoint: .top, endPoint: .bottom))
                     .offset(x: -20, y: path.horizonY - rise)
