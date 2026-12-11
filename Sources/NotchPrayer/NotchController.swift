@@ -191,6 +191,7 @@ final class NotchController {
     let state = NotchState()
     let pointer = PointerModel()
     let scrub = ScrubModel()
+    let backdrop = GlassBackdrop()
 
     private var panel: NotchPanel!
     private var screenFrame: NSRect = .zero
@@ -210,6 +211,7 @@ final class NotchController {
             .environmentObject(state)
             .environmentObject(pointer)
             .environmentObject(scrub)
+            .environmentObject(backdrop)
         let host = FirstMouseHostingView(rootView: root)
         host.frame = NSRect(origin: .zero, size: Self.canvas)
         panel.contentView = host
@@ -230,6 +232,13 @@ final class NotchController {
         }
         RunLoop.main.add(t, forMode: .common)
         pollTimer = t
+    }
+
+    /// `--preview-open`: hold the notch open, going through the same path as a real arrival so
+    /// mouse events and the glass backdrop follow.
+    func holdOpen() {
+        withAnimation(Motion.open) { state.isArrival = true }
+        syncMouseEvents()
     }
 
     private func arrivalChanged(_ on: Bool) {
@@ -316,5 +325,19 @@ final class NotchController {
 
     private func syncMouseEvents() {
         panel?.ignoresMouseEvents = !state.isExpanded
+        updateBackdrop()
+    }
+
+    /// The custom glass only captures the screen while the notch is open in the glass style.
+    private func updateBackdrop() {
+        let useSystem = UserDefaults.standard.string(forKey: "glassBackend") == "system"
+        guard state.isExpanded, state.glassFade, !useSystem, let screen = targetScreen() else {
+            backdrop.stop(); return
+        }
+        let size = state.expandedSize
+        let w = size.width + 14 * 2
+        let rect = NSRect(x: screenFrame.midX - w / 2, y: screenFrame.maxY - size.height,
+                          width: w, height: size.height)
+        backdrop.start(rect: rect, screen: screen, flare: 14, bottomRadius: 30)
     }
 }

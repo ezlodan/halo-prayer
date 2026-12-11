@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if CommandLine.arguments.contains("--preview-open") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 MainActor.assumeIsolated {
-                    withAnimation(Motion.open) { self?.notch.state.isArrival = true }
+                    self?.notch.holdOpen()
                 }
             }
         }
