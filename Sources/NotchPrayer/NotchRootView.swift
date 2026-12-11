@@ -126,11 +126,60 @@ struct NotchGlow: View {
 /// glass can't do in a transparent panel, so the bottom of the notch is genuinely see-through.
 /// Tinted with the scene's own colour so the skyline carries on into the glass.
 struct GlassNotchBase: View {
+    @EnvironmentObject var backdrop: GlassBackdrop
+    @EnvironmentObject var state: NotchState
     let shape: NotchShape
     let tint: RGB
 
     var body: some View {
-        SystemGlass(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, tint: tint)
+        if let image = backdrop.image {
+            RefractedGlass(image: image, shape: shape, tint: tint.color,
+                           full: CGSize(width: state.expandedSize.width + 28, height: state.expandedSize.height))
+        } else {
+            SystemGlass(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, tint: tint)
+        }
+    }
+}
+
+/// The custom glass: the live, lens-bent view of what's behind the notch (see GlassBackdrop),
+/// with the scene's colour washed in toward the bottom and light catching the rim.
+struct RefractedGlass: View {
+    let image: CGImage
+    let shape: NotchShape
+    let tint: Color
+    /// The fully open notch's size, which is what the capture covers.
+    let full: CGSize
+
+    var body: some View {
+        // Fills whatever size the (animating) notch is, with the capture pinned to the top centre.
+        Color.clear.overlay(alignment: .top) {
+          ZStack(alignment: .top) {
+            Image(decorative: image, scale: CGFloat(image.width) / max(1, full.width))
+                .resizable()
+                .frame(width: full.width, height: full.height)
+            // The scene's colour carries on into the glass, a little deeper toward the rim.
+            LinearGradient(stops: [
+                .init(color: tint.opacity(0.10), location: 0.4),
+                .init(color: tint.opacity(0.2), location: 0.75),
+                .init(color: tint.opacity(0.3), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+            .frame(width: full.width, height: full.height)
+          }
+        }
+        .clipShape(shape)
+        .overlay {
+            // Specular rim along the lower edge, brightest at the bends.
+            shape.stroke(LinearGradient(colors: [.white.opacity(0.05), .white.opacity(0.6), .white.opacity(0.18),
+                                                 .white.opacity(0.6), .white.opacity(0.05)],
+                                        startPoint: .leading, endPoint: .trailing), lineWidth: 1)
+                .mask(LinearGradient(colors: [.clear, .white], startPoint: UnitPoint(x: 0.5, y: 0.45), endPoint: .bottom))
+            // Light gathering inside the thick edge.
+            shape.stroke(.white.opacity(0.22), lineWidth: 5)
+                .blur(radius: 4)
+                .clipShape(shape)
+                .mask(LinearGradient(colors: [.clear, .white], startPoint: UnitPoint(x: 0.5, y: 0.5), endPoint: .bottom))
+        }
+        .allowsHitTesting(false)
     }
 }
 
