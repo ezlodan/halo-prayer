@@ -157,13 +157,16 @@ struct RefractedGlass: View {
             Image(decorative: image, scale: CGFloat(image.width) / max(1, full.width))
                 .resizable()
                 .frame(width: full.width, height: full.height)
-            // The scene's colour carries on into the glass, a little deeper toward the rim.
+            // Frosted glass catches a little light; the clear part below is just tinted.
             LinearGradient(stops: [
-                .init(color: tint.opacity(0.10), location: 0.4),
-                .init(color: tint.opacity(0.2), location: 0.75),
-                .init(color: tint.opacity(0.3), location: 1),
+                .init(color: .white.opacity(0.07), location: 0.45),
+                .init(color: .white.opacity(0.05), location: 0.62),
+                .init(color: .white.opacity(0), location: 0.76),
             ], startPoint: .top, endPoint: .bottom)
             .frame(width: full.width, height: full.height)
+            // The scene's colour carries on into the glass, evenly.
+            tint.opacity(0.16)
+                .frame(width: full.width, height: full.height)
           }
         }
         .clipShape(shape)

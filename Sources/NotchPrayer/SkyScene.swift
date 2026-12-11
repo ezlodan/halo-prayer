@@ -81,9 +81,8 @@ struct SkyScene: View {
                     .frame(width: geo.size.width + 40, height: rise + (geo.size.height - path.horizonY) + groundBelow)
                     .mask(LinearGradient(stops: glassFade
                                          ? [.init(color: .white, location: 0), .init(color: .white, location: 0.36),
-                                            .init(color: .white.opacity(0.4), location: 0.48),
-                                            .init(color: .white.opacity(0.14), location: 0.65),
-                                            .init(color: .white.opacity(0.08), location: 1)]
+                                            .init(color: .white.opacity(0.35), location: 0.46),
+                                            .init(color: .clear, location: 0.56)]
                                          : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
                                          startPoint: .top, endPoint: .bottom))
                     .offset(x: -20, y: path.horizonY - rise)

@@ -1,4 +1,5 @@
 import AppKit
+import Accelerate
 import Combine
 import CoreMedia
 import CoreVideo
@@ -131,18 +132,38 @@ final class RefractionProcessor: @unchecked Sendable {
     private var offR: [Int] = [], offG: [Int] = [], offB: [Int] = []
     private var offRowBytes = -1
     private var out: [UInt8] = []
+    private var blurred: [UInt8] = []
+    /// Per row: how frosted it is (1 = fully frosted, 0 = clear). Solid sky sits on top of the
+    /// frosted rows; the bottom quarter is clear.
+    private var frost: [Float] = []
+
+    /// Where the frost is full, where it has cleared (fractions of the open notch's height),
+    /// and how soft it is (blur radius in points).
+    static let frostFullUntil: CGFloat = 0.6
+    static let clearFrom: CGFloat = 0.76
+    static let frostRadius: CGFloat = 10
+    private var kernel = 1
 
     /// Width of the bending band along the edge, and how far (in points) the rim reaches in.
-    static let band: CGFloat = 24
-    static let strength: CGFloat = 9
+    static let band: CGFloat = 16
+    static let strength: CGFloat = 4
     /// Red bends a touch more than green, blue a touch less: a faint fringe, not a rainbow.
-    static let fringe: Double = 0.03
+    static let fringe: Double = 0.01
 
     func configure(width w: Int, height h: Int, scale: CGFloat, flare: CGFloat, bottomRadius: CGFloat) {
         lock.lock(); defer { lock.unlock() }
         guard w != width || h != height || bandDst.isEmpty else { return }
         width = w; height = h
         out = .init(repeating: 255, count: w * h * 4)
+        blurred = out
+        frost = (0..<h).map { y in
+            let f = (CGFloat(y) + 0.5) / CGFloat(h)
+            if f <= Self.frostFullUntil { return 1 }
+            if f >= Self.clearFrom { return 0 }
+            let t = Float((f - Self.frostFullUntil) / (Self.clearFrom - Self.frostFullUntil))
+            return 1 - t * t * (3 - 2 * t)   // smoothstep: no visible seam
+        }
+        kernel = Int(Self.frostRadius * scale) * 2 + 1
         bandDst = []; srcR = []; srcG = []; srcB = []; offRowBytes = -1
 
         let s = Double(scale)
@@ -218,6 +239,27 @@ final class RefractionProcessor: @unchecked Sendable {
                     dst[d + 3] = 255
                 }
             }}}}
+            // Frost: blur the whole frame once, then mix it in row by row.
+            blurred.withUnsafeMutableBufferPointer { b in
+                guard let bp = b.baseAddress else { return }
+                var srcBuf = vImage_Buffer(data: dst, height: vImagePixelCount(height), width: vImagePixelCount(w), rowBytes: w * 4)
+                var dstBuf = vImage_Buffer(data: bp, height: vImagePixelCount(height), width: vImagePixelCount(w), rowBytes: w * 4)
+                let k = UInt32(kernel)
+                _ = vImageTentConvolve_ARGB8888(&srcBuf, &dstBuf, nil, 0, 0, k, k, nil, vImage_Flags(kvImageEdgeExtend))
+                for y in 0..<height {
+                    let f = frost[y]
+                    guard f > 0 else { continue }
+                    let row = y * w * 4
+                    if f >= 1 {
+                        memcpy(dst + row, bp + row, w * 4)
+                    } else {
+                        let a = UInt16(f * 256), ia = 256 - a
+                        for i in row..<(row + w * 4) {
+                            dst[i] = UInt8((UInt16(bp[i]) * a + UInt16(dst[i]) * ia) >> 8)
+                        }
+                    }
+                }
+            }
         }
         let data = Data(out) as CFData
         guard let provider = CGDataProvider(data: data) else { return nil }
