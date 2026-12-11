@@ -343,10 +343,11 @@ final class NotchController {
         updateBackdrop()
     }
 
-    /// The custom glass only captures the screen while the notch is open in the glass style.
+    /// The custom refracting glass is off by default: it needs Screen Recording and costs
+    /// ~18% CPU while open. Opt in with `defaults write com.weeklybuild.notchprayer glassBackend refract`.
     func updateBackdrop() {
-        let useSystem = UserDefaults.standard.string(forKey: "glassBackend") == "system"
-        guard state.isExpanded, state.glassFade, !useSystem, let screen = targetScreen() else {
+        let refract = UserDefaults.standard.string(forKey: "glassBackend") == "refract"
+        guard state.isExpanded, state.glassFade, refract, let screen = targetScreen() else {
             backdrop.stop(); return
         }
         let size = state.expandedSize
