@@ -89,13 +89,17 @@ struct SkyScene: View {
 
                 PathLines(path: path, schedule: schedule, accent: palette.accentColor, highContrast: high)
 
+                // Sun and moon hand over continuously around the horizon instead of swapping
+                // views (the swap faded both out at once, so the orb went see-through).
+                let rise = smoothstep(-5, 5, path.horizonY - sun.y)   // 0 = moon, 1 = sun
                 // Hairline from the horizon down to the moon.
-                if !above {
+                if rise < 1 {
                     Rectangle()
                         .fill(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)],
                                              startPoint: .top, endPoint: .bottom))
                         .frame(width: 1, height: max(0, sun.y - path.horizonY))
                         .position(x: sun.x, y: (sun.y + path.horizonY) / 2)
+                        .opacity(1 - rise)
                 }
 
                 // Kept fully inside the window, however wide the label gets (e.g. "LAST THIRD · 3:41 AM").
@@ -104,7 +108,7 @@ struct SkyScene: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = $0 }
                     .position(x: min(max(sun.x, half), max(half, geo.size.width - half)), y: max(9, sun.y - 19))
 
-                CelestialOrb(above: above, palette: palette, moonPhase: MoonPhase.fraction(at: t),
+                CelestialOrb(rise: rise, palette: palette, moonPhase: MoonPhase.fraction(at: t),
                              grabbed: scrub.isActive, snapped: scrub.snapped != nil)
                     .position(sun)
             }
@@ -211,7 +215,9 @@ struct SunLabel: View {
 
 /// The one body in the sky: a solid glowing sun by day, today's moon by night.
 struct CelestialOrb: View {
-    let above: Bool
+    /// 0 = fully moon, 1 = fully sun; in between both are drawn, overlapping, so the orb never
+    /// thins out.
+    let rise: Double
     let palette: Palette
     let moonPhase: Double
     let grabbed: Bool
@@ -219,28 +225,31 @@ struct CelestialOrb: View {
 
     var body: some View {
         let glow = palette.glowColor
+        let sun = min(1, rise * 2), moon = min(1, (1 - rise) * 2)
         ZStack {
-            if above {
-                Circle()
-                    .fill(Color(hex: 0xFFF8E7))
-                    .frame(width: 13, height: 13)
-                    .shadow(color: .white.opacity(0.85), radius: 2.5)
-                    .shadow(color: glow.opacity(0.9), radius: grabbed ? 14 : 10)
-                    .shadow(color: glow.opacity(0.45), radius: grabbed ? 30 : 22)
-                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
-            } else {
-                MoonDisc(phase: moonPhase)
-                    .frame(width: 14, height: 14)
-                    .shadow(color: Color(hex: 0xDDE4FF).opacity(0.55), radius: grabbed ? 10 : 7)
-                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
-            }
+            MoonDisc(phase: moonPhase)
+                .frame(width: 14, height: 14)
+                .shadow(color: Color(hex: 0xDDE4FF).opacity(0.55), radius: grabbed ? 10 : 7)
+                .opacity(moon)
+            Circle()
+                .fill(Color(hex: 0xFFF8E7))
+                .frame(width: 13, height: 13)
+                .shadow(color: .white.opacity(0.85), radius: 2.5)
+                .shadow(color: glow.opacity(0.9), radius: grabbed ? 14 : 10)
+                .shadow(color: glow.opacity(0.45), radius: grabbed ? 30 : 22)
+                .opacity(sun)
         }
         .scaleEffect(snapped ? 1.22 : (grabbed ? 1.12 : 1))
-        .animation(Motion.flip, value: above)
         .animation(Motion.pop, value: snapped)
         .animation(Motion.snappy, value: grabbed)
         .allowsHitTesting(false)
     }
+}
+
+/// Hermite smoothstep: 0 below `a`, 1 above `b`, eased in between.
+func smoothstep(_ a: CGFloat, _ b: CGFloat, _ x: CGFloat) -> Double {
+    let t = min(1, max(0, (x - a) / (b - a)))
+    return Double(t * t * (3 - 2 * t))
 }
 
 /// A moon drawn in its real phase (0 new, 0.5 full), lit from the right while waxing.

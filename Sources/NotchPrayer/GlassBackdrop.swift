@@ -70,7 +70,7 @@ final class GlassBackdrop: NSObject, ObservableObject {
                 config.height = Int(rect.height * scale)
                 config.pixelFormat = kCVPixelFormatType_32BGRA
                 config.showsCursor = false
-                config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
+                config.minimumFrameInterval = CMTime(value: 1, timescale: 24)
                 config.queueDepth = 3
                 config.colorSpaceName = CGColorSpace.sRGB
                 let s = SCStream(filter: filter, configuration: config, delegate: nil)

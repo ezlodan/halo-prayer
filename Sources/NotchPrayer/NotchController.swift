@@ -227,9 +227,21 @@ final class NotchController {
             }
             .store(in: &bag)
 
-        let t = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+        setPollRate(fast: false)
+    }
+
+    /// The pointer is polled 60 times a second only when it matters (notch open, sun gliding
+    /// back, or the pointer close to the notch); otherwise 8 times a second, which still
+    /// catches an approach long before the 0.12 s open delay is up. Saves most idle wakeups.
+    private var pollIsFast = true
+    private func setPollRate(fast: Bool) {
+        guard fast != pollIsFast || pollTimer == nil else { return }
+        pollIsFast = fast
+        pollTimer?.invalidate()
+        let t = Timer(timeInterval: fast ? 1.0 / 60.0 : 1.0 / 8.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.trackPointer() }
         }
+        t.tolerance = fast ? 0.002 : 0.03
         RunLoop.main.add(t, forMode: .common)
         pollTimer = t
     }
@@ -283,7 +295,10 @@ final class NotchController {
 
     private func trackPointer() {
         let mouse = NSEvent.mouseLocation
-        let inside = hotRect().contains(mouse)
+        let hot = hotRect()
+        let inside = hot.contains(mouse)
+        let near = hot.insetBy(dx: -90, dy: -70).contains(mouse)
+        setPollRate(fast: near || state.isExpanded || scrub.time != nil || openWork != nil || closeWork != nil)
 
         if state.isExpanded {
             let p = CGPoint(x: mouse.x - (screenFrame.midX - Self.canvas.width / 2),
@@ -294,7 +309,7 @@ final class NotchController {
         }
         if state.isExpanded {
             scrub.update(pointer: pointer.location, store: store)
-        } else {
+        } else if scrub.time != nil || scrub.isActive {
             scrub.reset()
         }
 
