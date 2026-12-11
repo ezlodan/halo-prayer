@@ -19,6 +19,8 @@ struct NotchRootView: View {
         let palette = store.palette(at: scrub.time ?? store.now)
         let shape = NotchShape(topRadius: flare, bottomRadius: radius)
         let glassFade = expanded && state.glassFade && !reduceTransparency && !high
+        let _ = GlassDebug.log(expanded: expanded, style: state.glassFade,
+                               reduceTransparency: reduceTransparency, highContrast: high)
         let outer = CGSize(width: size.width + flare * 2, height: size.height)
 
         ZStack(alignment: .top) {
@@ -50,9 +52,8 @@ struct NotchRootView: View {
                 // From the horizon down, the sky dissolves into the glass beneath.
                 .mask(LinearGradient(stops: glassFade
                                      ? [.init(color: .white, location: 0), .init(color: .white, location: 0.46),
-                                        .init(color: .white.opacity(0.4), location: 0.56),
-                                        .init(color: .white.opacity(0.06), location: 0.66),
-                                        .init(color: .clear, location: 0.72)]
+                                        .init(color: .white.opacity(0.35), location: 0.54),
+                                        .init(color: .clear, location: 0.64)]
                                      : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
                                      startPoint: .top, endPoint: .bottom))
             }
@@ -142,37 +143,61 @@ struct SystemGlass: NSViewRepresentable {
 
     func updateNSView(_ view: GlassHostView, context: Context) {
         view.shape = NotchShape(topRadius: topRadius, bottomRadius: bottomRadius)
-        view.setTint(NSColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: 0.38))
+        view.setTint(NSColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: 0.22))
     }
 }
 
-/// Hosts the system glass and masks it to the notch outline (re-masked on every layout, so it
-/// follows the open/close animation frame by frame).
+/// `--glass-debug`: prints why the glass is or isn't drawn, and what kind of glass it is.
+enum GlassDebug {
+    static let on = CommandLine.arguments.contains("--glass-debug")
+    @MainActor private static var last = ""
+    @MainActor static func log(expanded: Bool, style: Bool, reduceTransparency: Bool, highContrast: Bool) {
+        guard on else { return }
+        let line = "glass: expanded=\(expanded) style=\(style) reduceTransparency=\(reduceTransparency) increaseContrast=\(highContrast)"
+        if line != last { last = line; print(line); fflush(stdout) }
+    }
+}
+
+/// Hosts the system glass under the bottom of the open notch.
+///
+/// No CALayer mask here on purpose: a mask (or group opacity) makes Core Animation render the
+/// glass offscreen, and an offscreen backdrop can't see past the window, so it comes out as a
+/// flat, opaque tint. Instead the glass is a plain rounded rectangle sized to the notch body
+/// (inside the top flares) and covering only the lower part; its rounded top corners sit
+/// behind the opaque sky, so the visible edge is the notch's own bottom outline.
+///
+/// `defaults write com.weeklybuild.notchprayer glassBackend classic` swaps in the older
+/// NSVisualEffectView (behind-window blur) for comparison.
 final class GlassHostView: NSView {
     var shape = NotchShape(topRadius: 14, bottomRadius: 30) { didSet { needsLayout = true } }
+    /// Fraction of the height, from the bottom, the glass covers. The sky is opaque down to
+    /// 46% from the top, so starting at 40% keeps the glass's top corners hidden.
+    private let coverage: CGFloat = 0.6
     private let effect: NSView
-    private let maskLayer = CAShapeLayer()
 
     override init(frame: NSRect) {
-        if #available(macOS 26.0, *) {
+        let classic = UserDefaults.standard.string(forKey: "glassBackend") == "classic"
+        if #available(macOS 26.0, *), !classic {
             let glass = NSGlassEffectView()
             glass.style = .clear
-            glass.cornerRadius = 0
             effect = glass
         } else {
             let v = NSVisualEffectView()
             v.blendingMode = .behindWindow
             v.material = .hudWindow
             v.state = .active
+            v.wantsLayer = true
             effect = v
         }
         super.init(frame: frame)
-        wantsLayer = true
+        // No layer-level effects on this view or the glass: see the note above.
         addSubview(effect)
-        layer?.mask = maskLayer
+        if GlassDebug.on { print("glass view: \(type(of: effect))"); fflush(stdout) }
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    override var isOpaque: Bool { false }
 
     func setTint(_ color: NSColor) {
         if #available(macOS 26.0, *), let glass = effect as? NSGlassEffectView {
@@ -182,12 +207,21 @@ final class GlassHostView: NSView {
 
     override func layout() {
         super.layout()
-        effect.frame = bounds
-        // NotchShape draws top-down; AppKit layers are bottom-up.
-        var flip = CGAffineTransform(translationX: 0, y: bounds.height).scaledBy(x: 1, y: -1)
-        let path = shape.path(in: bounds).cgPath
-        maskLayer.frame = bounds
-        maskLayer.path = path.copy(using: &flip)
+        let t = shape.topRadius
+        let r = min(shape.bottomRadius, bounds.height * coverage / 2)
+        let rect = NSRect(x: t, y: 0, width: max(0, bounds.width - t * 2), height: bounds.height * coverage)
+        effect.frame = rect
+        if #available(macOS 26.0, *), let glass = effect as? NSGlassEffectView {
+            glass.cornerRadius = r
+        } else if let v = effect as? NSVisualEffectView {
+            v.layer?.cornerRadius = r
+            v.layer?.cornerCurve = .continuous
+            v.layer?.masksToBounds = true
+        }
+        if GlassDebug.on {
+            print("glass frame: \(rect.integral) in \(bounds.size) radius=\(r) window.isOpaque=\(window?.isOpaque ?? true)")
+            fflush(stdout)
+        }
     }
 }
 
