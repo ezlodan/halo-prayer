@@ -64,6 +64,7 @@ struct SkyScene: View {
     var groundBelow: CGFloat = 90
     /// Experimental style: let the ground fade out so the glass below shows through.
     var glassFade = false
+    @ViewState private var labelWidth: CGFloat = 100
 
     var body: some View {
         let t = scrub.time ?? store.now
@@ -79,9 +80,10 @@ struct SkyScene: View {
                           orbX: sun.x + 20, orbAbove: above, waterfront: state.waterfront)
                     .frame(width: geo.size.width + 40, height: rise + (geo.size.height - path.horizonY) + groundBelow)
                     .mask(LinearGradient(stops: glassFade
-                                         ? [.init(color: .white, location: 0), .init(color: .white, location: 0.35),
-                                            .init(color: .white.opacity(0.3), location: 0.47),
-                                            .init(color: .clear, location: 0.58)]
+                                         ? [.init(color: .white, location: 0), .init(color: .white, location: 0.36),
+                                            .init(color: .white.opacity(0.55), location: 0.5),
+                                            .init(color: .white.opacity(0.3), location: 0.75),
+                                            .init(color: .white.opacity(0.18), location: 1)]
                                          : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
                                          startPoint: .top, endPoint: .bottom))
                     .offset(x: -20, y: path.horizonY - rise)
@@ -97,8 +99,11 @@ struct SkyScene: View {
                         .position(x: sun.x, y: (sun.y + path.horizonY) / 2)
                 }
 
+                // Kept fully inside the window, however wide the label gets (e.g. "LAST THIRD · 3:41 AM").
+                let half = labelWidth / 2 + 2
                 SunLabel(text: label(t), snapped: scrub.snapped != nil, visible: scrub.isActive)
-                    .position(x: min(max(sun.x, 50), geo.size.width - 50), y: max(9, sun.y - 19))
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = $0 }
+                    .position(x: min(max(sun.x, half), max(half, geo.size.width - half)), y: max(9, sun.y - 19))
 
                 CelestialOrb(above: above, palette: palette, moonPhase: MoonPhase.fraction(at: t),
                              grabbed: scrub.isActive, snapped: scrub.snapped != nil)

@@ -15,6 +15,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.start()
         setUpStatusItem()
 
+        // `--preview-open`: hold the notch open (for checking the design or taking screenshots).
+        if CommandLine.arguments.contains("--preview-open") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                MainActor.assumeIsolated {
+                    withAnimation(Motion.open) { self?.notch.state.isArrival = true }
+                }
+            }
+        }
+
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }

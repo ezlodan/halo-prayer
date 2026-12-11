@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct NotchRootView: View {
@@ -32,7 +33,7 @@ struct NotchRootView: View {
 
             ZStack {
                 if glassFade {
-                    GlassNotchBase(shape: shape, tint: palette.skyBottom.mix(palette.accent, 0.3).color)
+                    GlassNotchBase(shape: shape, tint: palette.hills[1].mix(palette.skyBottom, 0.45))
                         .transition(Motion.layer)
                 }
                 ZStack {
@@ -119,18 +120,74 @@ struct NotchGlow: View {
     }
 }
 
-/// Clear Liquid Glass under the glass-fade style.
+/// Real system Liquid Glass under the glass-fade style. AppKit's NSGlassEffectView blends
+/// with whatever is behind the window (the desktop, other apps), which SwiftUI's in-window
+/// glass can't do in a transparent panel, so the bottom of the notch is genuinely see-through.
+/// Tinted with the scene's own colour so the skyline carries on into the glass.
 struct GlassNotchBase: View {
     let shape: NotchShape
-    let tint: Color
+    let tint: RGB
 
     var body: some View {
+        SystemGlass(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, tint: tint)
+    }
+}
+
+struct SystemGlass: NSViewRepresentable {
+    var topRadius: CGFloat
+    var bottomRadius: CGFloat
+    var tint: RGB
+
+    func makeNSView(context: Context) -> GlassHostView { GlassHostView() }
+
+    func updateNSView(_ view: GlassHostView, context: Context) {
+        view.shape = NotchShape(topRadius: topRadius, bottomRadius: bottomRadius)
+        view.setTint(NSColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: 0.38))
+    }
+}
+
+/// Hosts the system glass and masks it to the notch outline (re-masked on every layout, so it
+/// follows the open/close animation frame by frame).
+final class GlassHostView: NSView {
+    var shape = NotchShape(topRadius: 14, bottomRadius: 30) { didSet { needsLayout = true } }
+    private let effect: NSView
+    private let maskLayer = CAShapeLayer()
+
+    override init(frame: NSRect) {
         if #available(macOS 26.0, *) {
-            // Clear Liquid Glass (refraction, no frost), tinted by the time of day.
-            Color.clear.glassEffect(Glass.clear.tint(tint.opacity(0.14)), in: shape)
+            let glass = NSGlassEffectView()
+            glass.style = .clear
+            glass.cornerRadius = 0
+            effect = glass
         } else {
-            shape.fill(.ultraThinMaterial)
+            let v = NSVisualEffectView()
+            v.blendingMode = .behindWindow
+            v.material = .hudWindow
+            v.state = .active
+            effect = v
         }
+        super.init(frame: frame)
+        wantsLayer = true
+        addSubview(effect)
+        layer?.mask = maskLayer
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func setTint(_ color: NSColor) {
+        if #available(macOS 26.0, *), let glass = effect as? NSGlassEffectView {
+            glass.tintColor = color
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        effect.frame = bounds
+        // NotchShape draws top-down; AppKit layers are bottom-up.
+        var flip = CGAffineTransform(translationX: 0, y: bounds.height).scaledBy(x: 1, y: -1)
+        let path = shape.path(in: bounds).cgPath
+        maskLayer.frame = bounds
+        maskLayer.path = path.copy(using: &flip)
     }
 }
 
