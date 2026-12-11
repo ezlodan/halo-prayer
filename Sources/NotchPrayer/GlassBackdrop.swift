@@ -142,6 +142,8 @@ final class RefractionProcessor: @unchecked Sendable {
     static let frostFullUntil: CGFloat = 0.6
     static let clearFrom: CGFloat = 0.76
     static let frostRadius: CGFloat = 10
+    /// Above this the sky is fully opaque, so nothing needs blurring there.
+    static let hiddenUntil: CGFloat = 0.4
     private var kernel = 1
 
     /// Width of the bending band along the edge, and how far (in points) the rim reaches in.
@@ -158,6 +160,7 @@ final class RefractionProcessor: @unchecked Sendable {
         blurred = out
         frost = (0..<h).map { y in
             let f = (CGFloat(y) + 0.5) / CGFloat(h)
+            if f < Self.hiddenUntil { return 0 }   // under the solid sky: never seen, skip the work
             if f <= Self.frostFullUntil { return 1 }
             if f >= Self.clearFrom { return 0 }
             let t = Float((f - Self.frostFullUntil) / (Self.clearFrom - Self.frostFullUntil))
@@ -242,8 +245,14 @@ final class RefractionProcessor: @unchecked Sendable {
             // Frost: blur the whole frame once, then mix it in row by row.
             blurred.withUnsafeMutableBufferPointer { b in
                 guard let bp = b.baseAddress else { return }
-                var srcBuf = vImage_Buffer(data: dst, height: vImagePixelCount(height), width: vImagePixelCount(w), rowBytes: w * 4)
-                var dstBuf = vImage_Buffer(data: bp, height: vImagePixelCount(height), width: vImagePixelCount(w), rowBytes: w * 4)
+                // Only the rows that show frost (plus a kernel's worth of margin) get blurred.
+                guard let first = frost.firstIndex(where: { $0 > 0 }),
+                      let last = frost.lastIndex(where: { $0 > 0 }) else { return }
+                let y0 = max(0, first - kernel / 2), y1 = min(height, last + 1 + kernel / 2)
+                var srcBuf = vImage_Buffer(data: dst + y0 * w * 4, height: vImagePixelCount(y1 - y0),
+                                           width: vImagePixelCount(w), rowBytes: w * 4)
+                var dstBuf = vImage_Buffer(data: bp + y0 * w * 4, height: vImagePixelCount(y1 - y0),
+                                           width: vImagePixelCount(w), rowBytes: w * 4)
                 let k = UInt32(kernel)
                 _ = vImageTentConvolve_ARGB8888(&srcBuf, &dstBuf, nil, 0, 0, k, k, nil, vImage_Flags(kvImageEdgeExtend))
                 for y in 0..<height {
