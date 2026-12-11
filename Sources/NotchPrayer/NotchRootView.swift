@@ -26,7 +26,7 @@ struct NotchRootView: View {
             // with the window instead of trailing it.
             NotchGlow(shape: shape, size: outer, color: palette.glowColor,
                       radius: expanded ? 26 : 8, drop: expanded ? 10 : 3,
-                      opacity: expanded ? 0.34 : (store.isApproaching ? 0.3 : (minimal ? 0.1 : 0.14)))
+                      opacity: expanded ? 0.34 : (store.isApproaching ? 0.15 : (minimal ? 0.05 : 0.07)))
 
             ZStack {
                 if glassFade {

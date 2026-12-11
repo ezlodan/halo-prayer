@@ -38,7 +38,7 @@ struct CollapsedView: View {
 
             // Sits low in the strip and glows downward, so none of its light is lost
             // behind the hardware notch above it.
-            GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 2, drop: 1.5)
+            GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 2, drop: 1.5, bloom: 0.85)
                 .padding(.horizontal, 18)
                 .padding(.bottom, 1)
                 .frame(height: NotchState.chin, alignment: .bottom)
@@ -56,6 +56,8 @@ struct GlowBar: View {
     var animated = true
     /// Pushes the glow below the line instead of evenly around it.
     var drop: CGFloat = 0
+    /// Strength of the wide outer glow (0 = none).
+    var bloom: Double = 0
     @ViewState private var shown: Double = -1
 
     var body: some View {
@@ -69,6 +71,8 @@ struct GlowBar: View {
                                          startPoint: .leading, endPoint: .trailing))
                     .frame(width: w)
                     .shadow(color: color.opacity(0.6), radius: drop > 0 ? 3 : 4, y: drop)
+                    // A wider, softer bloom so the line reads as lit, not just coloured.
+                    .shadow(color: color.opacity(bloom), radius: 9, y: drop * 2)
                 Circle()
                     .fill(.white)
                     .frame(width: height * 2, height: height * 2)
@@ -112,7 +116,8 @@ struct MinimalCollapsedView: View {
                 NotchTrace(bottomRadius: 10, mirrored: mirrored)
                     .trim(from: 0, to: value)
                     .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .shadow(color: accent.opacity(store.isApproaching ? 0.9 : 0.6), radius: 3, y: 1)
+                    .shadow(color: accent.opacity(store.isApproaching ? 0.95 : 0.75), radius: 3, y: 1)
+                    .shadow(color: accent.opacity(0.85), radius: 9, y: 3)
             }
         }
         .padding(.horizontal, inset)
