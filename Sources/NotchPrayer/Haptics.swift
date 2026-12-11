@@ -66,29 +66,25 @@ enum Haptics {
         }
     }
 
-    /// Detent while dragging the sun, once per hour of the day crossed.
-    static func tick() { play(3, fallback: .generic, minGap: 0.03) }
+    /// Detent while dragging the sun, every half hour of the day: firm but short.
+    static func tick() { play(4, fallback: .generic, minGap: 0.045) }
 
     /// Picking the sun up.
     static func grab() { play(5, fallback: .alignment, minGap: 0) }
 
-    /// Landing on a prayer, sunrise or the last third: a firm double knock.
-    static func snap() {
-        play(6, fallback: .levelChange, minGap: 0)
-        later(0.07, 4, .alignment)
-    }
+    /// Landing on a prayer, sunrise, midnight or the last third: one solid click.
+    static func snap() { play(6, fallback: .levelChange, minGap: 0.06) }
 
-    /// The sun crossing the horizon and becoming the moon (or back).
+    /// The sun crossing the horizon and becoming the moon (or back): a click and an echo.
     static func horizon() {
         play(6, fallback: .levelChange, minGap: 0)
-        later(0.08, 6, .levelChange)
-        later(0.16, 3, .alignment)
+        later(0.11, 4, .alignment)
     }
 
     static func flip() { play(4, fallback: .alignment) }
     static func open() { play(3, fallback: .alignment) }
     static func confirm() {
         play(6, fallback: .levelChange, minGap: 0)
-        later(0.09, 3, .generic)
+        later(0.1, 3, .generic)
     }
 }

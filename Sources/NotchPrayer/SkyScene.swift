@@ -61,6 +61,8 @@ struct SkyScene: View {
     let palette: Palette
     /// How far the ground should continue below the scene (under the cards).
     var groundBelow: CGFloat = 90
+    /// Experimental style: let the ground fade out so the glass below shows through.
+    var glassFade = false
 
     var body: some View {
         let t = scrub.time ?? store.now
@@ -72,8 +74,13 @@ struct SkyScene: View {
             let rise: CGFloat = 40
 
             ZStack(alignment: .topLeading) {
-                Landscape(palette: palette, seed: daySeed, horizon: rise)
+                Landscape(palette: palette, seed: daySeed, horizon: rise, city: store.city)
                     .frame(width: geo.size.width + 40, height: rise + (geo.size.height - path.horizonY) + groundBelow)
+                    .mask(LinearGradient(stops: glassFade
+                                         ? [.init(color: .white, location: 0), .init(color: .white, location: 0.25),
+                                            .init(color: .clear, location: 1)]
+                                         : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
+                                         startPoint: .top, endPoint: .bottom))
                     .offset(x: -20, y: path.horizonY - rise)
 
                 PathLines(path: path, schedule: schedule, accent: palette.accentColor, highContrast: high)
@@ -127,15 +134,16 @@ struct PathLines: View {
             horizon.addLine(to: CGPoint(x: size.width, y: path.horizonY))
             ctx.stroke(horizon, with: .color(.white.opacity(lineAlpha * 0.8)), lineWidth: 0.75)
 
-            let dashed = StrokeStyle(lineWidth: highContrast ? 1.5 : 1.1, lineCap: .round, dash: [2.5, 4])
+            // A faint, solid arc: brighter in the sky, dimmer below the horizon.
+            let line = StrokeStyle(lineWidth: highContrast ? 1.4 : 1, lineCap: .round)
             let full = path.curve()
             ctx.drawLayer { above in
                 above.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: path.horizonY)))
-                above.stroke(full, with: .color(.white.opacity(lineAlpha + 0.2)), style: dashed)
+                above.stroke(full, with: .color(.white.opacity(highContrast ? 0.9 : 0.38)), style: line)
             }
             ctx.drawLayer { below in
                 below.clip(to: Path(CGRect(x: 0, y: path.horizonY, width: size.width, height: size.height)))
-                below.stroke(full, with: .color(.white.opacity(lineAlpha * 0.7)), style: dashed)
+                below.stroke(full, with: .color(.white.opacity(highContrast ? 0.6 : 0.2)), style: line)
             }
 
             if let lt = schedule.time(.lastThird) {
@@ -146,6 +154,16 @@ struct PathLines: View {
                                with: .color(accent.opacity(highContrast ? 1 : 0.55)),
                                style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 }
+            }
+
+            // Midnight: a small faint tick across the arc (Isha's preferred time ends here).
+            if let m = schedule.midnight {
+                let pt = path.point(m)
+                var mt = Path()
+                mt.move(to: CGPoint(x: pt.x, y: pt.y - 3))
+                mt.addLine(to: CGPoint(x: pt.x, y: pt.y + 3))
+                ctx.stroke(mt, with: .color(.white.opacity(highContrast ? 0.9 : 0.4)),
+                           style: StrokeStyle(lineWidth: 1, lineCap: .round))
             }
 
             // Sunrise tick on the horizon.

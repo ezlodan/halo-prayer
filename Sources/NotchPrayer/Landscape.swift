@@ -9,6 +9,7 @@ struct Landscape: View {
     let palette: Palette
     let seed: UInt64
     let horizon: CGFloat
+    let city: City?
 
     var body: some View {
         Canvas { ctx, size in
@@ -45,17 +46,26 @@ struct Landscape: View {
             mid.closeSubpath()
             ctx.fill(mid, with: .color(midColor))
 
-            var lights: [CGPoint] = []
-            let skyline = Skyline.build(rng: &rng, width: w, ground: groundY, lights: &lights)
-            ctx.fill(skyline, with: .color(midColor))
+            let skyline = CitySkyline.build(city: city, rng: &rng, width: w, ground: groundY)
+            ctx.fill(skyline.path, with: .color(midColor))
 
-            // Warm window and lantern lights at night.
-            if palette.stars > 0.15 {
-                let lamp = Color(hex: 0xFFD08A).opacity(min(1, palette.stars) * 0.85)
-                for p in lights {
-                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - 0.9, y: p.y - 0.9, width: 1.8, height: 1.8)),
-                             with: .color(lamp))
+            // Windows light up at night: a sparse, seeded grid on each building.
+            let night = min(1, max(0, (palette.stars - 0.15) / 0.6))
+            if night > 0 {
+                var windows = Path()
+                var wr = SeededRandom(seed: seed &+ 77)
+                for body in skyline.bodies {
+                    var y = body.minY + 2.2
+                    while y < body.maxY - 3 {
+                        var x = body.minX + 1.4
+                        while x < body.maxX - 1.6 {
+                            if wr.chance(0.22) { windows.addRect(CGRect(x: x, y: y, width: 1, height: 1.3)) }
+                            x += 2.4
+                        }
+                        y += 3
+                    }
                 }
+                ctx.fill(windows, with: .color(Color(hex: 0xFFD08A).opacity(0.85 * night)))
             }
 
             // 3. Near dunes, then solid ground under the cards.
@@ -115,7 +125,7 @@ enum Skyline {
         return p
     }
 
-    private static func mosque(_ p: inout Path, cx: CGFloat, ground: CGFloat, scale s: CGFloat,
+    static func mosque(_ p: inout Path, cx: CGFloat, ground: CGFloat, scale s: CGFloat,
                                rng: inout SeededRandom, lights: inout [CGPoint]) {
         let hallW = CGFloat(rng.range(34, 52)) * s
         let hallH = CGFloat(rng.range(9, 13)) * s
@@ -155,7 +165,7 @@ enum Skyline {
         }
     }
 
-    private static func minaret(_ p: inout Path, x: CGFloat, ground: CGFloat, height h: CGFloat, width w: CGFloat,
+    static func minaret(_ p: inout Path, x: CGFloat, ground: CGFloat, height h: CGFloat, width w: CGFloat,
                                 rng: inout SeededRandom) {
         let top = ground - h
         p.addRect(CGRect(x: x - w / 2, y: top, width: w, height: h + 2))
@@ -176,7 +186,7 @@ enum Skyline {
         }
     }
 
-    private static func dome(_ p: inout Path, cx: CGFloat, base: CGFloat, r: CGFloat) {
+    static func dome(_ p: inout Path, cx: CGFloat, base: CGFloat, r: CGFloat) {
         var d = Path()
         d.move(to: CGPoint(x: cx - r, y: base + 0.5))
         d.addArc(center: CGPoint(x: cx, y: base + 0.5), radius: r,
@@ -185,7 +195,7 @@ enum Skyline {
         p.addPath(d)
     }
 
-    private static func onion(_ p: inout Path, cx: CGFloat, base: CGFloat, r: CGFloat) {
+    static func onion(_ p: inout Path, cx: CGFloat, base: CGFloat, r: CGFloat) {
         var d = Path()
         d.move(to: CGPoint(x: cx - r * 0.85, y: base + 0.5))
         d.addCurve(to: CGPoint(x: cx, y: base - r * 1.3),

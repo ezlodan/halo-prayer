@@ -210,27 +210,33 @@ final class PrayerStore: ObservableObject {
         return PrayerKind.prayers.last { today[$0] <= now } ?? .isha
     }
 
-    /// Colours for any moment, blended continuously between key palettes anchored to the day's times.
+    /// The well-known city we're in, if any (for the skyline).
+    var city: City? { hasLocation ? City.near(latitude: latitude, longitude: longitude) : nil }
+
+    /// Colours for any moment. Each prayer holds its own palette for most of its window and
+    /// only blends into the next one in the half hour or so before it begins.
     func palette(at t: Date) -> Palette {
         guard let d = today else { return .isha }
         let noon = d[.dhuhr]
-        let midMorning = d[.sunrise].addingTimeInterval(d[.dhuhr].timeIntervalSince(d[.sunrise]) * 0.45)
-        let keyed: [(Date, Palette)] = [
-            (d[.fajr], Palette.fajr), (d[.sunrise], Palette.sunrise), (midMorning, Palette.morning),
+        var keyed: [(Date, Palette)] = [
+            (d[.fajr], Palette.fajr), (d[.sunrise], Palette.sunrise),
+            (d[.sunrise].addingTimeInterval(50 * 60), Palette.morning),
             (d[.dhuhr], Palette.dhuhr), (d[.asr], Palette.asr), (d[.maghrib], Palette.maghrib),
             (d[.isha], Palette.isha),
         ]
-        var anchors: [(Double, Palette)] = keyed.map { (SunPath.fraction($0.0, noon: noon), $0.1) }
-        if let lt = d.time(.lastThird) { anchors.append((SunPath.fraction(lt, noon: noon), .deepNight)) }
-        anchors.sort { $0.0 < $1.0 }
+        if let lt = d.time(.lastThird) { keyed.append((lt, Palette.deepNight)) }
+        var keys = keyed.map { (SunPath.fraction($0.0, noon: noon), $0.1) }
+        keys.sort { $0.0 < $1.0 }
 
         let f = SunPath.fraction(t, noon: noon)
-        let n = anchors.count
-        let after = anchors.firstIndex { $0.0 > f } ?? 0
-        let a = anchors[(after - 1 + n) % n], b = anchors[after]
+        let n = keys.count
+        let after = keys.firstIndex { $0.0 > f } ?? 0
+        let a = keys[(after - 1 + n) % n], b = keys[after]
         var span = b.0 - a.0; if span <= 0 { span += 1 }
         var pos = f - a.0; if pos < 0 { pos += 1 }
-        let x = min(1, max(0, pos / span))
+        let blend = min(0.028, span * 0.6)          // ≈ 40 minutes at most
+        guard pos > span - blend else { return a.1 }
+        let x = min(1, max(0, (pos - (span - blend)) / blend))
         return a.1.mix(b.1, x * x * (3 - 2 * x))
     }
 
@@ -271,6 +277,16 @@ final class PrayerStore: ObservableObject {
     }()
 
     func timeString(_ d: Date) -> String { Self.timeFormatter.string(from: d) }
+
+    /// Compact time without AM/PM, for the cards.
+    nonisolated(unsafe) static let shortFormatter: DateFormatter = {
+        let f = DateFormatter()
+        let uses12h = (DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
+        f.dateFormat = uses12h ? "h:mm" : "HH:mm"
+        return f
+    }()
+
+    func shortTimeString(_ d: Date) -> String { Self.shortFormatter.string(from: d) }
 
     var gregorianLabel: String {
         let f = DateFormatter()
