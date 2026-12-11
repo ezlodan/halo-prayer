@@ -32,7 +32,7 @@ struct ExpandedView: View {
                     .frame(height: 108)
                     .padding(.horizontal, 12)
                     .padding(.top, 4)
-                PrayerCards(schedule: today, accent: palette.accentColor, clear: glassFade)
+                PrayerCards(schedule: today, accent: palette.accentColor)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             } else {
@@ -117,7 +117,6 @@ struct PrayerCards: View {
     @EnvironmentObject var scrub: ScrubModel
     let schedule: DaySchedule
     let accent: Color
-    var clear = false
     @ViewState private var hovered: Marker?
 
     var body: some View {
@@ -175,10 +174,8 @@ struct PrayerCards: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 7)
-        // Over clear glass the text needs a soft shadow to stay readable on any background.
-        .shadow(color: .black.opacity(clear ? 0.6 : 0), radius: 2.5)
         .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 11, style: .continuous),
-                                 tint: isCurrent ? accent : nil, clear: clear))
+                                 tint: isCurrent ? accent : nil))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(accent.opacity(isCurrent ? 0.6 : 0), lineWidth: 1)
