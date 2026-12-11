@@ -8,6 +8,7 @@ struct ExpandedView: View {
     @EnvironmentObject var scrub: ScrubModel
     @Environment(\.colorSchemeContrast) private var contrast
     let palette: Palette
+    var glassFade = false
     @ViewState private var locationHover = false
 
     var body: some View {
@@ -27,7 +28,7 @@ struct ExpandedView: View {
                 hero(high: high)
                     .padding(.horizontal, 22)
                     .padding(.top, 8)
-                SkyScene(schedule: today, palette: palette)
+                SkyScene(schedule: today, palette: palette, glassFade: glassFade)
                     .frame(height: 108)
                     .padding(.horizontal, 12)
                     .padding(.top, 4)
@@ -64,7 +65,13 @@ struct ExpandedView: View {
         let t = scrub.time ?? store.now
         let window = store.window(at: t)
         let accent = palette.accentColor
-        let title = scrub.snapped == .lastThird ? "Last third" : (window?.kind.title ?? "")
+        let title: String = {
+            switch scrub.snapped {
+            case .lastThird: return "Last third"
+            case .midnight: return "Midnight"
+            default: return window?.kind.windowTitle ?? ""
+            }
+        }()
         let symbol = scrub.snapped == .lastThird ? "moon.stars" : (window?.kind.symbol ?? "sun.max")
         return VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -85,7 +92,8 @@ struct ExpandedView: View {
             }
             .animation(Motion.snappy, value: title)
 
-            GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 3, trackOpacity: 0.16)
+            GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 3, trackOpacity: 0.16,
+                    animated: !scrub.isActive && scrub.time == nil)
         }
     }
 
@@ -106,19 +114,22 @@ struct ExpandedView: View {
 /// Every time of the day in one slim row: last third, the five prayers and sunrise.
 struct PrayerCards: View {
     @EnvironmentObject var store: PrayerStore
+    @EnvironmentObject var scrub: ScrubModel
     let schedule: DaySchedule
     let accent: Color
     @ViewState private var hovered: Marker?
 
     var body: some View {
         let current = currentMarker
-        HStack(spacing: 5) {
-            ForEach(Marker.all, id: \.self) { m in
+        HStack(spacing: 4) {
+            ForEach(Marker.cards, id: \.self) { m in
                 card(m, isCurrent: m == current)
                     .pointerHover { inside in
                         withAnimation(Motion.snappy) {
                             if inside { hovered = m } else if hovered == m { hovered = nil }
                         }
+                        // Hovering a card sends the sun to that moment.
+                        if inside { scrub.pin(m) } else if hovered == nil { scrub.pin(nil) }
                     }
             }
         }
@@ -142,6 +153,7 @@ struct PrayerCards: View {
         let symbol: String
         switch m {
         case .lastThird: short = "Last ⅓"; symbol = "moon.stars.fill"
+        case .midnight: short = "Midnight"; symbol = "moon.fill"
         case .prayer(let k): short = k.title; symbol = k.symbol
         }
         return VStack(spacing: 3) {
@@ -153,7 +165,7 @@ struct PrayerCards: View {
                 .foregroundStyle(.white.opacity(isCurrent ? 1 : 0.75))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            Text(time(m).map { store.timeString($0) } ?? "–")
+            Text(time(m).map { store.shortTimeString($0) } ?? "–")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.white)

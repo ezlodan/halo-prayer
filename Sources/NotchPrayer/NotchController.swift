@@ -26,10 +26,16 @@ final class NotchState: ObservableObject {
 
     /// Set by the app delegate: pops the location menu at the pointer.
     var showLocationMenu: (() -> Void)?
+
+    /// Experimental style: the bottom of the open notch fades into Liquid Glass.
+    @Published var glassFade = UserDefaults.standard.bool(forKey: "glassFade") {
+        didSet { UserDefaults.standard.set(glassFade, forKey: "glassFade") }
+    }
 }
 
-/// The time the sun is showing. You grab the sun by hovering it; it then follows the
+/// The time the sun is showing. Hover the arc (or the sun) to pick it up; it then follows the
 /// cursor along the path until the cursor leaves the sky, and glides back to "now".
+/// Hovering a prayer card moves it to that card's time.
 @MainActor
 final class ScrubModel: ObservableObject {
     /// nil means "now".
@@ -39,10 +45,15 @@ final class ScrubModel: ObservableObject {
     /// The sky's frame in canvas coordinates, reported by the view.
     var sceneFrame: CGRect = .zero
 
-    private var lastHour: Int?
+    private var grabbed = false
+    private var pinned: Marker?
+    private var lastHalfHour: Int?
     private var lastAbove: Bool?
 
-    static let grabRadius: CGFloat = 15
+    /// How close (pt) to the arc or the sun the cursor must come to pick the sun up.
+    static let grabDistance: CGFloat = 9
+
+    func pin(_ m: Marker?) { pinned = m }
 
     func update(pointer: CGPoint?, store: PrayerStore) {
         guard let d = store.today, sceneFrame.width > 0 else { reset(); return }
@@ -50,14 +61,16 @@ final class ScrubModel: ObservableObject {
         let path = SunPath(size: sceneFrame.size, schedule: d)
         let shown = time ?? store.now
 
-        // Grab: the pointer must touch the sun itself. Release: leaving the sky.
-        var grabbed = isActive
         if let p = pointer {
+            let local = CGPoint(x: p.x - sceneFrame.minX, y: p.y - sceneFrame.minY)
             if !grabbed {
+                let fx = min(0.999, max(0.001, Double(local.x / sceneFrame.width)))
+                let onArc = abs(path.point(fraction: fx).y - local.y) <= Self.grabDistance
                 let sun = path.point(shown)
-                let sunInCanvas = CGPoint(x: sceneFrame.minX + sun.x, y: sceneFrame.minY + sun.y)
-                if hypot(p.x - sunInCanvas.x, p.y - sunInCanvas.y) <= Self.grabRadius {
+                let onSun = hypot(local.x - sun.x, local.y - sun.y) <= Self.grabDistance + 5
+                if (onArc || onSun) && sceneFrame.insetBy(dx: -4, dy: -6).contains(p) {
                     grabbed = true
+                    pinned = nil
                     Haptics.grab()
                 }
             } else if !sceneFrame.insetBy(dx: -10, dy: -14).contains(p) {
@@ -65,6 +78,7 @@ final class ScrubModel: ObservableObject {
             }
         } else {
             grabbed = false
+            pinned = nil
         }
 
         var target: Date?
@@ -79,46 +93,52 @@ final class ScrubModel: ObservableObject {
                 if abs(mf - f) < best { best = abs(mf - f); snap = m; f = mf }
             }
             target = SunPath.date(fraction: f, noon: noon)
+        } else if let pinned, let t = d.time(pinned) {
+            target = SunPath.date(fraction: SunPath.fraction(t, noon: noon), noon: noon)
+            snap = pinned
         }
 
-        if isActive != grabbed {
-            withAnimation(Motion.snappy) { isActive = grabbed }
+        let active = target != nil
+        if isActive != active {
+            withAnimation(Motion.snappy) { isActive = active }
         }
         if snap != snapped {
             withAnimation(Motion.pop) { snapped = snap }
             if snap != nil { Haptics.snap() }
         }
 
-        // Ease towards the cursor, or back to now on release.
+        // Ease towards the target, or back to now on release.
         let goal = target ?? store.now
-        let k = target != nil ? (snap != nil ? 0.4 : 0.26) : 0.12
+        let k = target != nil ? (pinned != nil ? 0.16 : (snap != nil ? 0.35 : 0.24)) : 0.11
         let next = shown.addingTimeInterval(goal.timeIntervalSince(shown) * k)
         if target == nil && abs(goal.timeIntervalSince(next)) < 120 {
             if time != nil { time = nil }
-            lastHour = nil; lastAbove = nil
+            lastHalfHour = nil; lastAbove = nil
             return
         }
         time = next
 
-        guard target != nil else { return }
-        let hour = Int(SunPath.fraction(next, noon: noon) * 24)
-        if let lastHour, hour != lastHour, snap == nil { Haptics.tick() }
-        lastHour = hour
+        guard grabbed else { return }
+        // Detents: a tick every half hour of the day, a fuller knock at the horizon.
+        let halfHour = Int(SunPath.fraction(next, noon: noon) * 48)
+        if let lastHalfHour, halfHour != lastHalfHour, snap == nil { Haptics.tick() }
+        lastHalfHour = halfHour
         let above = next >= d[.sunrise] && next < d[.maghrib]
         if let lastAbove, above != lastAbove { Haptics.horizon() }
         lastAbove = above
     }
 
     func reset() {
+        grabbed = false
+        pinned = nil
         if time != nil { time = nil }
         if snapped != nil { snapped = nil }
         if isActive { isActive = false }
-        lastHour = nil; lastAbove = nil
+        lastHalfHour = nil; lastAbove = nil
     }
 }
 
-/// Pointer position in the SwiftUI canvas (top-left origin). Kept separate from
-/// NotchState so 30 Hz updates only re-render the views that track hover.
+/// Pointer position in the SwiftUI canvas (top-left origin), polled by the controller.
 @MainActor
 final class PointerModel: ObservableObject {
     @Published var location: CGPoint?

@@ -79,9 +79,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(city)
 
         menu.addItem(.separator())
-        let preview = NSMenuItem(title: "Preview Prayer-Time Animation", action: #selector(previewArrival), keyEquivalent: "")
-        preview.target = self
-        menu.addItem(preview)
+        let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
+        let styles = NSMenu()
+        for (title, glass) in [("Classic", false), ("Glass Fade (Experiment)", true)] {
+            let item = NSMenuItem(title: title, action: #selector(pickStyle(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = glass ? 1 : 0
+            item.state = notch.state.glassFade == glass ? .on : .off
+            styles.addItem(item)
+        }
+        styleItem.submenu = styles
+        menu.addItem(styleItem)
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -141,7 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func useCurrentLocation() { store.useCurrentLocation() }
 
-    @objc private func previewArrival() { store.previewArrival() }
+    @objc private func pickStyle(_ sender: NSMenuItem) { notch.state.glassFade = sender.tag == 1 }
 
     @objc private func setCity() {
         NSApp.activate(ignoringOtherApps: true)

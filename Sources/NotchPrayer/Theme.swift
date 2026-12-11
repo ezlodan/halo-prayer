@@ -101,4 +101,12 @@ enum Motion {
     static let snappy = Animation.easeInOut(duration: 0.28)
     static let pop = Animation.easeInOut(duration: 0.32)
     static let flip = Animation.timingCurve(0.45, 0.0, 0.2, 1.0, duration: 0.42)
+
+    /// Open/close choreography: the sky, the content and the glow appear together
+    /// and leave together.
+    static let fadeIn = Animation.timingCurve(0.25, 0.0, 0.2, 1.0, duration: 0.42).delay(0.04)
+    static let fadeOut = Animation.timingCurve(0.4, 0.0, 1.0, 1.0, duration: 0.16)
+    static var layer: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(fadeIn), removal: .opacity.animation(fadeOut))
+    }
 }

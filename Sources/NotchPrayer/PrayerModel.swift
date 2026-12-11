@@ -22,6 +22,9 @@ enum PrayerKind: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Name of the time window that starts here. After sunrise it is the time of Duha.
+    var windowTitle: String { self == .sunrise ? "Duha" : title }
+
     var symbol: String {
         switch self {
         case .fajr: "sun.haze.fill"
@@ -39,6 +42,8 @@ struct DaySchedule: Equatable {
     let times: [PrayerKind: Date]
     /// Start of the last third of the night that follows this day.
     let lastThird: Date?
+    /// Islamic midnight (half way from Maghrib to Fajr) of the night that follows this day.
+    let midnight: Date?
 
     subscript(kind: PrayerKind) -> Date { times[kind]! }
 
@@ -51,13 +56,16 @@ struct DaySchedule: Equatable {
             .fajr: p.fajr, .sunrise: p.sunrise, .dhuhr: p.dhuhr,
             .asr: p.asr, .maghrib: p.maghrib, .isha: p.isha,
         ]
-        self.lastThird = SunnahTimes(from: p)?.lastThirdOfTheNight
+        let sunnah = SunnahTimes(from: p)
+        self.lastThird = sunnah?.lastThirdOfTheNight
+        self.midnight = sunnah?.middleOfTheNight
     }
 
     /// Time of a marker on the sun path. The last third shown is the one before this day's Fajr.
     func time(_ m: Marker) -> Date? {
         switch m {
         case .lastThird: lastThird.map { $0.addingTimeInterval(-86_400) }
+        case .midnight: midnight
         case .prayer(let k): self[k]
         }
     }
@@ -79,13 +87,18 @@ struct DaySchedule: Equatable {
 /// Points the scrubbing sun can snap to.
 enum Marker: Hashable {
     case lastThird
+    case midnight
     case prayer(PrayerKind)
 
-    static let all: [Marker] = [.lastThird] + PrayerKind.allCases.map { .prayer($0) }
+    /// The seven cards: last third, Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha.
+    static let cards: [Marker] = [.lastThird] + PrayerKind.allCases.map { .prayer($0) }
+    /// Everything the sun snaps to, including midnight.
+    static let all: [Marker] = cards + [.midnight]
 
     var title: String {
         switch self {
         case .lastThird: "Last third of the night"
+        case .midnight: "Midnight"
         case .prayer(let k): k.title
         }
     }
