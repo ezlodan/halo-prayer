@@ -52,8 +52,9 @@ struct NotchRootView: View {
                 // From the horizon down, the sky dissolves into the glass beneath.
                 .mask(LinearGradient(stops: glassFade
                                      ? [.init(color: .white, location: 0), .init(color: .white, location: 0.46),
-                                        .init(color: .white.opacity(0.35), location: 0.54),
-                                        .init(color: .clear, location: 0.64)]
+                                        .init(color: .white.opacity(0.6), location: 0.56),
+                                        .init(color: .white.opacity(0.22), location: 0.7),
+                                        .init(color: .clear, location: 0.84)]
                                      : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
                                      startPoint: .top, endPoint: .bottom))
             }
@@ -136,7 +137,18 @@ struct GlassNotchBase: View {
             RefractedGlass(image: image, shape: shape, tint: tint.color,
                            full: CGSize(width: state.expandedSize.width + 28, height: state.expandedSize.height))
         } else {
-            SystemGlass(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, tint: tint)
+            ZStack {
+                SystemGlass(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, tint: tint)
+                // The scene's colour carries on down through the frost, so it never settles
+                // into grey: strongest just under the skyline, still clearly tinted at the rim.
+                LinearGradient(stops: [
+                    .init(color: tint.color.opacity(0.62), location: 0.40),
+                    .init(color: tint.color.opacity(0.42), location: 0.70),
+                    .init(color: tint.color.opacity(0.34), location: 1.0),
+                ], startPoint: .top, endPoint: .bottom)
+                .clipShape(shape)
+            }
+            .allowsHitTesting(false)
         }
     }
 }
@@ -210,39 +222,38 @@ enum GlassDebug {
     }
 }
 
-/// Hosts the system glass under the bottom of the open notch.
+/// Hosts the frosted glass under the open notch.
 ///
-/// No CALayer mask here on purpose: a mask (or group opacity) makes Core Animation render the
-/// glass offscreen, and an offscreen backdrop can't see past the window, so it comes out as a
-/// flat, opaque tint. Instead the glass is a plain rounded rectangle sized to the notch body
-/// (inside the top flares) and covering only the lower part; its rounded top corners sit
-/// behind the opaque sky, so the visible edge is the notch's own bottom outline.
+/// Default: NSVisualEffectView blurring what's behind the window (WindowServer does the work,
+/// so it costs the app nothing), cut to the exact notch outline with `maskImage`. That keeps
+/// the corners identical to the notch's own curves; a plain rounded rect never matched them.
+/// `maskImage` is applied by the window server, unlike a CALayer mask, so the blur still sees
+/// past the window.
 ///
-/// `defaults write com.weeklybuild.notchprayer glassBackend classic` swaps in the older
-/// NSVisualEffectView (behind-window blur) for comparison.
+/// `defaults write com.weeklybuild.notchprayer glassBackend liquid` uses Apple's
+/// NSGlassEffectView instead (rounded rect, unmasked, for comparison).
 final class GlassHostView: NSView {
     var shape = NotchShape(topRadius: 14, bottomRadius: 30) { didSet { needsLayout = true } }
-    /// Fraction of the height, from the bottom, the glass covers. The sky is opaque down to
-    /// 46% from the top, so starting at 40% keeps the glass's top corners hidden.
-    private let coverage: CGFloat = 0.6
     private let effect: NSView
+    private var maskedSize: CGSize = .zero
+    private var maskedShape = NotchShape(topRadius: -1, bottomRadius: -1)
+
+    private static var liquid: Bool { UserDefaults.standard.string(forKey: "glassBackend") == "liquid" }
 
     override init(frame: NSRect) {
-        let classic = UserDefaults.standard.string(forKey: "glassBackend") == "classic"
-        if #available(macOS 26.0, *), !classic {
+        if #available(macOS 26.0, *), Self.liquid {
             let glass = NSGlassEffectView()
-            glass.style = .clear
+            glass.style = .regular
             effect = glass
         } else {
             let v = NSVisualEffectView()
             v.blendingMode = .behindWindow
             v.material = .hudWindow
             v.state = .active
-            v.wantsLayer = true
+            v.appearance = NSAppearance(named: .darkAqua)
             effect = v
         }
         super.init(frame: frame)
-        // No layer-level effects on this view or the glass: see the note above.
         addSubview(effect)
         if GlassDebug.on { print("glass view: \(type(of: effect))"); fflush(stdout) }
     }
@@ -259,20 +270,30 @@ final class GlassHostView: NSView {
 
     override func layout() {
         super.layout()
-        let t = shape.topRadius
-        let r = min(shape.bottomRadius, bounds.height * coverage / 2)
-        let rect = NSRect(x: t, y: 0, width: max(0, bounds.width - t * 2), height: bounds.height * coverage)
-        effect.frame = rect
         if #available(macOS 26.0, *), let glass = effect as? NSGlassEffectView {
-            glass.cornerRadius = r
+            let t = shape.topRadius
+            glass.frame = NSRect(x: t, y: 0, width: max(0, bounds.width - t * 2), height: bounds.height)
+            glass.cornerRadius = shape.bottomRadius
         } else if let v = effect as? NSVisualEffectView {
-            v.layer?.cornerRadius = r
-            v.layer?.cornerCurve = .continuous
-            v.layer?.masksToBounds = true
+            v.frame = bounds
+            // Rebuilt only when the size or outline changes (during the open animation).
+            if bounds.size != maskedSize || shape.topRadius != maskedShape.topRadius
+                || shape.bottomRadius != maskedShape.bottomRadius {
+                maskedSize = bounds.size; maskedShape = shape
+                let s = shape, size = bounds.size
+                v.maskImage = size.width > 0 && size.height > 0
+                    ? NSImage(size: size, flipped: true) { rect in
+                        NSColor.black.setFill()
+                        let path = s.path(in: rect).cgPath
+                        guard let cg = NSGraphicsContext.current?.cgContext else { return false }
+                        cg.addPath(path); cg.fillPath()
+                        return true
+                    }
+                    : nil
+            }
         }
         if GlassDebug.on {
-            print("glass frame: \(rect.integral) in \(bounds.size) radius=\(r) window.isOpaque=\(window?.isOpaque ?? true)")
-            fflush(stdout)
+            print("glass frame: \(effect.frame.integral) in \(bounds.size)"); fflush(stdout)
         }
     }
 }
