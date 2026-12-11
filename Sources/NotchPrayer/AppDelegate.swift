@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import ServiceManagement
 
 @MainActor
@@ -81,13 +82,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
         let styles = NSMenu()
-        for (title, glass) in [("Classic", false), ("Glass Fade (Experiment)", true)] {
+        for (title, glass) in [("Glass Fade", true), ("Classic", false)] {
             let item = NSMenuItem(title: title, action: #selector(pickStyle(_:)), keyEquivalent: "")
             item.target = self
             item.tag = glass ? 1 : 0
             item.state = notch.state.glassFade == glass ? .on : .off
             styles.addItem(item)
         }
+        styles.addItem(.separator())
+        let minimal = NSMenuItem(title: "Minimal Notch", action: #selector(toggleMinimal), keyEquivalent: "")
+        minimal.target = self
+        minimal.state = notch.state.minimal ? .on : .off
+        styles.addItem(minimal)
         styleItem.submenu = styles
         menu.addItem(styleItem)
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
@@ -150,6 +156,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func useCurrentLocation() { store.useCurrentLocation() }
 
     @objc private func pickStyle(_ sender: NSMenuItem) { notch.state.glassFade = sender.tag == 1 }
+
+    @objc private func toggleMinimal() {
+        withAnimation(Motion.close) { notch.state.minimal.toggle() }
+    }
 
     @objc private func setCity() {
         NSApp.activate(ignoringOtherApps: true)

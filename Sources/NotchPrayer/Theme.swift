@@ -109,4 +109,9 @@ enum Motion {
     static var layer: AnyTransition {
         .asymmetric(insertion: .opacity.animation(fadeIn), removal: .opacity.animation(fadeOut))
     }
+    /// The closed content waits until the notch has nearly finished shrinking.
+    static var collapsedLayer: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.timingCurve(0.25, 0, 0.2, 1, duration: 0.3).delay(0.2)),
+                    removal: .opacity.animation(fadeOut))
+    }
 }
