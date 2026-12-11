@@ -19,13 +19,6 @@ struct GlassSurface<S: InsettableShape>: View {
                 .fill(Color.black.opacity(0.82))
                 .overlay(shape.fill((tint ?? .clear).opacity(0.3)))
                 .overlay(shape.strokeBorder(.white.opacity(contrast == .increased ? 0.95 : 0.3), lineWidth: 1))
-        } else if clear {
-            // A clear pane: no blur, so whatever is behind stays readable.
-            shape
-                .fill((tint ?? .white).opacity(tint == nil ? 0.07 : 0.16))
-                .overlay(shape.strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.1), .white.opacity(0.3)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.75))
         } else if #available(macOS 26.0, *) {
             let glass = (clear ? Glass.clear : Glass.regular).tint(tint?.opacity(clear ? 0.25 : 0.35))
             Color.clear

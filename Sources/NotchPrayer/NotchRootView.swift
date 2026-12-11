@@ -130,45 +130,7 @@ struct GlassNotchBase: View {
     let tint: RGB
 
     var body: some View {
-        if UserDefaults.standard.string(forKey: "glassBackend") == "system"
-            || UserDefaults.standard.string(forKey: "glassBackend") == "classic" {
-            SystemGlass(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, tint: tint)
-        } else {
-            ClearGlass(shape: shape, tint: tint.color)
-        }
-    }
-}
-
-/// See-through glass: nothing blurs what's behind, so the desktop stays crisp and readable.
-/// The glass is suggested the way light reads on a clear pane: a faint wash of the scene's
-/// colour that deepens toward the bottom, a bright specular rim along the lower edge, and a soft
-/// inner glow where the edge bends. (The system's own glass, even "clear", blurs a window
-/// placed over other apps, so it's kept only as an option: `defaults write
-/// com.weeklybuild.notchprayer glassBackend system`.)
-struct ClearGlass: View {
-    let shape: NotchShape
-    let tint: Color
-
-    var body: some View {
-        ZStack {
-            // Colour wash: the scene carries on into the glass, lightly.
-            shape.fill(LinearGradient(stops: [
-                .init(color: tint.opacity(0.0), location: 0.45),
-                .init(color: tint.opacity(0.16), location: 0.7),
-                .init(color: tint.opacity(0.26), location: 1),
-            ], startPoint: .top, endPoint: .bottom))
-            // Inner glow along the curved edge, like light gathering in the thickness of glass.
-            shape.stroke(tint.opacity(0.55), lineWidth: 6)
-                .blur(radius: 6)
-                .clipShape(shape)
-                .mask(LinearGradient(colors: [.clear, .white], startPoint: UnitPoint(x: 0.5, y: 0.5), endPoint: .bottom))
-            // Specular rim: brightest at the bottom corners, catching the light.
-            shape.stroke(LinearGradient(colors: [.white.opacity(0.0), .white.opacity(0.55), .white.opacity(0.2),
-                                                 .white.opacity(0.55), .white.opacity(0.0)],
-                                        startPoint: .leading, endPoint: .trailing), lineWidth: 1)
-                .mask(LinearGradient(colors: [.clear, .white], startPoint: UnitPoint(x: 0.5, y: 0.5), endPoint: .bottom))
-        }
-        .allowsHitTesting(false)
+        SystemGlass(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, tint: tint)
     }
 }
 
