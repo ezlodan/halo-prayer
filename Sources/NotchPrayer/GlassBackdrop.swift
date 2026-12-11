@@ -115,29 +115,39 @@ private final class FrameSink: NSObject, SCStreamOutput, @unchecked Sendable {
     }
 }
 
-/// The lens. A lookup table, built once per size, says for every output pixel which input pixel
-/// to read for each colour channel; per frame it's a straight gather, cheap on the CPU.
+/// The lens. For the thin band of pixels along the notch's outline, a table built once per
+/// size says which input pixel each colour channel reads; everything else is copied straight
+/// through, row by row. Per frame that's a memcpy plus a small gather, cheap on the CPU.
+///
+/// The bend is monotone on purpose: the sample point never moves inward faster than the pixel
+/// itself (max slope 2·strength/band < 1), so the edge compresses smoothly instead of folding
+/// into mirrored, rainbow bands.
 final class RefractionProcessor: @unchecked Sendable {
     private let lock = NSLock()
     private var width = 0, height = 0
-    private var mapR: [Int32] = [], mapG: [Int32] = [], mapB: [Int32] = []
+    /// Destination pixel indices in the band, and the source pixel each channel reads.
+    private var bandDst: [Int32] = [], srcR: [Int32] = [], srcG: [Int32] = [], srcB: [Int32] = []
+    /// The same sources as byte offsets for the current row stride (rebuilt if it changes).
+    private var offR: [Int] = [], offG: [Int] = [], offB: [Int] = []
+    private var offRowBytes = -1
     private var out: [UInt8] = []
 
-    /// Width of the bending band along the edge, and how far (in points) the very edge reaches in.
-    static let band: CGFloat = 22
-    static let strength: CGFloat = 14
+    /// Width of the bending band along the edge, and how far (in points) the rim reaches in.
+    static let band: CGFloat = 24
+    static let strength: CGFloat = 9
+    /// Red bends a touch more than green, blue a touch less: a faint fringe, not a rainbow.
+    static let fringe: Double = 0.03
 
     func configure(width w: Int, height h: Int, scale: CGFloat, flare: CGFloat, bottomRadius: CGFloat) {
         lock.lock(); defer { lock.unlock() }
-        guard w != width || h != height || mapG.isEmpty else { return }
+        guard w != width || h != height || bandDst.isEmpty else { return }
         width = w; height = h
-        let n = w * h
-        mapR = .init(repeating: 0, count: n); mapG = mapR; mapB = mapR
-        out = .init(repeating: 0, count: n * 4)
+        out = .init(repeating: 255, count: w * h * 4)
+        bandDst = []; srcR = []; srcG = []; srcB = []; offRowBytes = -1
 
         let s = Double(scale)
-        // The notch body: inside the top flares, rounded bottom corners. Top edge is open (it
-        // meets the screen edge), so only the sides and bottom bend light.
+        // The notch body: inside the top flares, rounded bottom corners. Its top meets the
+        // screen edge, so only the sides and bottom bend light.
         let left = Double(flare) * s, right = Double(w) - Double(flare) * s
         let bottom = Double(h), r = Double(bottomRadius) * s
         let band = Double(Self.band) * s, strength = Double(Self.strength) * s
@@ -159,20 +169,17 @@ final class RefractionProcessor: @unchecked Sendable {
                     else if dl < dr { d = dl; nx = -1; ny = 0 }
                     else { d = dr; nx = 1; ny = 0 }
                 }
-                let i = y * w + x
-                guard d > 0, d < band else {
-                    mapR[i] = Int32(i); mapG[i] = Int32(i); mapB[i] = Int32(i)
-                    continue
-                }
-                // Smooth falloff: strongest at the rim, nothing at the inner edge of the band.
+                guard d > 0, d < band else { continue }
+                // Quadratic falloff: strongest at the rim, zero (and flat) at the band's inner edge.
                 let t = 1 - d / band
-                let amount = strength * t * t * t
+                let amount = strength * t * t
                 func sample(_ k: Double) -> Int32 {
                     let sx = min(Double(w - 1), max(0, px - nx * amount * k))
                     let sy = min(Double(h - 1), max(0, py - ny * amount * k))
                     return Int32(Int(sy) * w + Int(sx))
                 }
-                mapR[i] = sample(1.08); mapG[i] = sample(1.0); mapB[i] = sample(0.92)
+                bandDst.append(Int32(y * w + x))
+                srcR.append(sample(1 + Self.fringe)); srcG.append(sample(1)); srcB.append(sample(1 - Self.fringe))
             }
         }
     }
@@ -185,24 +192,33 @@ final class RefractionProcessor: @unchecked Sendable {
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
         let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+        let w = width
+        if rowBytes != offRowBytes {
+            func byteOffsets(_ idx: [Int32]) -> [Int] { idx.map { (Int($0) / w) * rowBytes + (Int($0) % w) * 4 } }
+            offR = byteOffsets(srcR); offG = byteOffsets(srcG); offB = byteOffsets(srcB)
+            offRowBytes = rowBytes
+        }
         let src = base.assumingMemoryBound(to: UInt8.self)
-        let w = width, n = width * height
-        mapR.withUnsafeBufferPointer { mr in
-        mapG.withUnsafeBufferPointer { mg in
-        mapB.withUnsafeBufferPointer { mb in
         out.withUnsafeMutableBufferPointer { o in
-            for i in 0..<n {
-                @inline(__always) func at(_ j: Int32) -> Int {
-                    let j = Int(j); return (j / w) * rowBytes + (j % w) * 4
-                }
-                // BGRA in, BGRA out.
-                let dst = i * 4
-                o[dst] = src[at(mb[i])]
-                o[dst + 1] = src[at(mg[i]) + 1]
-                o[dst + 2] = src[at(mr[i]) + 2]
-                o[dst + 3] = 255
+            guard let dst = o.baseAddress else { return }
+            // Straight copy of every row (BGRA in, BGRA out)...
+            for y in 0..<height {
+                memcpy(dst + y * w * 4, src + y * rowBytes, w * 4)
             }
-        }}}}
+            // ...then the bent rim on top.
+            bandDst.withUnsafeBufferPointer { bd in
+            offR.withUnsafeBufferPointer { r in
+            offG.withUnsafeBufferPointer { g in
+            offB.withUnsafeBufferPointer { b in
+                for k in 0..<bd.count {
+                    let d = Int(bd[k]) * 4
+                    dst[d] = src[b[k]]
+                    dst[d + 1] = src[g[k] + 1]
+                    dst[d + 2] = src[r[k] + 2]
+                    dst[d + 3] = 255
+                }
+            }}}}
+        }
         let data = Data(out) as CFData
         guard let provider = CGDataProvider(data: data) else { return nil }
         return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,

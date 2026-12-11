@@ -329,7 +329,7 @@ final class NotchController {
     }
 
     /// The custom glass only captures the screen while the notch is open in the glass style.
-    private func updateBackdrop() {
+    func updateBackdrop() {
         let useSystem = UserDefaults.standard.string(forKey: "glassBackend") == "system"
         guard state.isExpanded, state.glassFade, !useSystem, let screen = targetScreen() else {
             backdrop.stop(); return
