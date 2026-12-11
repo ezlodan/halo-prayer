@@ -9,16 +9,25 @@ struct NotchRootView: View {
 
     var body: some View {
         let expanded = state.isExpanded
+        let minimal = state.minimal && !expanded
         let size = expanded ? state.expandedSize : state.collapsedSize
-        let flare: CGFloat = expanded ? 14 : 7
-        let radius: CGFloat = expanded ? 30 : 11
+        let flare: CGFloat = expanded ? 14 : (minimal ? 5 : 7)
+        let radius: CGFloat = expanded ? 30 : (minimal ? 12 : 11)
         let high = contrast == .increased
         // While scrubbing, the whole notch takes on the colours of the moment under the cursor.
         let palette = store.palette(at: scrub.time ?? store.now)
         let shape = NotchShape(topRadius: flare, bottomRadius: radius)
         let glassFade = expanded && state.glassFade && !reduceTransparency && !high
+        let outer = CGSize(width: size.width + flare * 2, height: size.height)
 
         ZStack(alignment: .top) {
+            // The soft glow behind the notch. It is the notch's own shape, blurred, laid out in
+            // the same frame and changed in the same animation, so it grows and shrinks exactly
+            // with the window instead of trailing it.
+            NotchGlow(shape: shape, size: outer, color: palette.glowColor,
+                      radius: expanded ? 26 : 8, drop: expanded ? 10 : 3,
+                      opacity: expanded ? 0.34 : (store.isApproaching ? 0.3 : (minimal ? 0.1 : 0.14)))
+
             ZStack {
                 if glassFade {
                     GlassNotchBase(shape: shape)
@@ -34,36 +43,40 @@ struct NotchRootView: View {
                             .transition(Motion.layer)
                     }
                 }
-                // Experimental: from the horizon down, the sky fades into the glass beneath.
+                // From the horizon down, the sky dissolves into the glass beneath.
                 .mask(LinearGradient(stops: glassFade
-                                     ? [.init(color: .white, location: 0), .init(color: .white, location: 0.55),
-                                        .init(color: .white.opacity(0.05), location: 1)]
+                                     ? [.init(color: .white, location: 0), .init(color: .white, location: 0.46),
+                                        .init(color: .white.opacity(0.5), location: 0.58),
+                                        .init(color: .white.opacity(0.1), location: 0.74),
+                                        .init(color: .clear, location: 0.9)]
                                      : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
                                      startPoint: .top, endPoint: .bottom))
             }
-            .frame(width: size.width + flare * 2, height: size.height)
-            // Rim light: a thin glowing line along the bottom edge, like light catching the edge
-            // of the glass. Only the lower part of the outline is lit, so nothing glows "behind"
-            // the hardware notch.
+            .frame(width: outer.width, height: outer.height)
             .overlay {
-                RimLight(shape: shape, color: palette.accentColor,
-                         strength: expanded ? 0.75 : (store.isApproaching ? 0.85 : 0.45),
-                         highContrast: high)
+                if expanded {
+                    // A quiet light edge along the bottom of the open notch.
+                    shape
+                        .stroke(Color.white.opacity(high ? 0.8 : 0.12), lineWidth: high ? 1.5 : 0.75)
+                        .mask(LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .center))
+                        .transition(Motion.layer)
+                }
             }
 
             ZStack(alignment: .top) {
                 if expanded {
                     ExpandedView(palette: palette, glassFade: glassFade)
+                        .clipShape(NotchShape(topRadius: 0, bottomRadius: radius))
                         .transition(Motion.layer)
+                } else if minimal {
+                    MinimalCollapsedView(palette: palette)
+                        .transition(Motion.collapsedLayer)
                 } else {
                     CollapsedView(palette: palette)
-                        .transition(.asymmetric(
-                            insertion: .opacity.animation(.timingCurve(0.25, 0, 0.2, 1, duration: 0.3).delay(0.2)),
-                            removal: .opacity.animation(Motion.fadeOut)))
+                        .transition(Motion.collapsedLayer)
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
-            .clipShape(NotchShape(topRadius: 0, bottomRadius: radius))
         }
         .frame(width: NotchController.canvas.width, height: NotchController.canvas.height, alignment: .top)
         .coordinateSpace(name: "canvas")
@@ -71,31 +84,39 @@ struct NotchRootView: View {
     }
 }
 
-/// The notch's outline lit only along its lower edge.
-struct RimLight: View {
+/// The glow behind the notch: the notch shape filled with the palette's glow colour, blurred,
+/// and cut out where the notch itself sits (so it never tints the see-through glass).
+struct NotchGlow: View {
     let shape: NotchShape
+    let size: CGSize
     let color: Color
-    let strength: Double
-    let highContrast: Bool
+    let radius: CGFloat
+    let drop: CGFloat
+    let opacity: Double
+
+    private let pad: CGFloat = 70
 
     var body: some View {
-        let mask = LinearGradient(stops: [
-            .init(color: .clear, location: 0), .init(color: .clear, location: 0.45),
-            .init(color: .white, location: 0.9),
-        ], startPoint: .top, endPoint: .bottom)
-        ZStack {
-            shape.stroke(color.opacity(highContrast ? 1 : strength), lineWidth: highContrast ? 1.5 : 1)
-            if !highContrast {
-                shape.stroke(color.opacity(strength * 0.6), lineWidth: 2.5).blur(radius: 2.5)
-            }
+        ZStack(alignment: .top) {
+            shape.fill(color)
+                .frame(width: size.width, height: size.height)
+                .offset(y: drop)
+                .blur(radius: radius)
         }
-        .mask(mask)
+        .frame(width: size.width + pad * 2, height: size.height + pad, alignment: .top)
+        .mask {
+            ZStack(alignment: .top) {
+                Rectangle()
+                shape.frame(width: size.width, height: size.height).blendMode(.destinationOut)
+            }
+            .compositingGroup()
+        }
+        .opacity(opacity)
         .allowsHitTesting(false)
-        .animation(.easeInOut(duration: 0.6), value: strength)
     }
 }
 
-/// Real Liquid Glass under the experimental glass-fade style.
+/// Liquid Glass under the glass-fade style.
 struct GlassNotchBase: View {
     let shape: NotchShape
 

@@ -14,10 +14,15 @@ final class NotchState: ObservableObject {
 
     static let wing: CGFloat = 86
     /// Strip below the notch that carries the progress line.
-    static let chin: CGFloat = 7
+    static let chin: CGFloat = 9
+    /// Minimal style: the thin band around the hardware notch that carries the traced bar.
+    static let band: CGFloat = 4
 
     var collapsedSize: CGSize {
-        CGSize(width: notchSize.width + Self.wing * 2, height: notchSize.height + Self.chin)
+        if minimal {
+            return CGSize(width: notchSize.width + Self.band * 2, height: notchSize.height + Self.band)
+        }
+        return CGSize(width: notchSize.width + Self.wing * 2, height: notchSize.height + Self.chin)
     }
 
     var expandedSize: CGSize {
@@ -27,9 +32,14 @@ final class NotchState: ObservableObject {
     /// Set by the app delegate: pops the location menu at the pointer.
     var showLocationMenu: (() -> Void)?
 
-    /// Experimental style: the bottom of the open notch fades into Liquid Glass.
-    @Published var glassFade = UserDefaults.standard.bool(forKey: "glassFade") {
-        didSet { UserDefaults.standard.set(glassFade, forKey: "glassFade") }
+    /// Default style: from the horizon down, the open notch fades into Liquid Glass.
+    @Published var glassFade = UserDefaults.standard.object(forKey: "style.glassFade") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(glassFade, forKey: "style.glassFade") }
+    }
+
+    /// Minimal style: when closed, no text or time, only a progress line tracing the notch.
+    @Published var minimal = UserDefaults.standard.bool(forKey: "style.minimal") {
+        didSet { UserDefaults.standard.set(minimal, forKey: "style.minimal") }
     }
 }
 

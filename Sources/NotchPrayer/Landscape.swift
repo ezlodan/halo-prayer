@@ -16,22 +16,19 @@ struct Landscape: View {
             var rng = SeededRandom(seed: seed)
             let w = size.width
 
-            // 1. Far ridge: low-poly peaks, faded into the haze.
-            let far = palette.hills[0].mix(palette.haze, 0.45).color
-            var ridge = Path()
-            ridge.move(to: CGPoint(x: 0, y: horizon))
-            var x: CGFloat = 0
-            while x < w {
-                let step = CGFloat(rng.range(18, 44))
-                let peak = horizon - CGFloat(rng.range(5, 20))
-                ridge.addLine(to: CGPoint(x: x + step * 0.5, y: peak))
-                ridge.addLine(to: CGPoint(x: x + step, y: horizon - CGFloat(rng.range(0, 6))))
-                x += step
-            }
-            ridge.addLine(to: CGPoint(x: w, y: size.height))
-            ridge.addLine(to: CGPoint(x: 0, y: size.height))
-            ridge.closeSubpath()
-            ctx.fill(ridge, with: .color(far))
+            // 1. Two far ranges of long, soft hills, lost in the haze: atmospheric depth
+            //    instead of noise. Each is a sum of a few slow waves, so the line is calm and
+            //    smooth but still different every day.
+            let farthest = palette.hills[0].mix(palette.haze, 0.7)
+            let far = palette.hills[0].mix(palette.haze, 0.42)
+            ctx.fill(softRange(rng: &rng, width: w, height: size.height, base: horizon - 4, lift: 13),
+                     with: .linearGradient(Gradient(colors: [farthest.color, palette.haze.color]),
+                                           startPoint: CGPoint(x: 0, y: horizon - 18),
+                                           endPoint: CGPoint(x: 0, y: horizon + 10)))
+            ctx.fill(softRange(rng: &rng, width: w, height: size.height, base: horizon + 1, lift: 8),
+                     with: .linearGradient(Gradient(colors: [far.color, far.mix(palette.haze, 0.5).color]),
+                                           startPoint: CGPoint(x: 0, y: horizon - 8),
+                                           endPoint: CGPoint(x: 0, y: horizon + 14)))
 
             // 2. Mid layer: gentle hill carrying today's skyline.
             let midColor = palette.hills[1].mix(palette.haze, 0.18).color
@@ -88,6 +85,29 @@ struct Landscape: View {
         }
         .allowsHitTesting(false)
     }
+
+    /// A smooth hill line: three slow sine waves with seeded phases, sampled finely.
+    private func softRange(rng: inout SeededRandom, width w: CGFloat, height h: CGFloat,
+                           base: CGFloat, lift: CGFloat) -> Path {
+        let waves: [(len: Double, amp: Double, phase: Double)] = [
+            (Double(w) * rng.range(0.9, 1.4), 0.55, rng.range(0, 6.28)),
+            (Double(w) * rng.range(0.4, 0.6), 0.3, rng.range(0, 6.28)),
+            (Double(w) * rng.range(0.18, 0.26), 0.15, rng.range(0, 6.28)),
+        ]
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: h))
+        var x: CGFloat = 0
+        while x <= w + 4 {
+            var v = 0.0
+            for wave in waves { v += wave.amp * (0.5 + 0.5 * sin(Double(x) / wave.len * 2 * .pi + wave.phase)) }
+            p.addLine(to: CGPoint(x: x, y: base - lift * CGFloat(v)))
+            x += 3
+        }
+        p.addLine(to: CGPoint(x: w + 4, y: h))
+        p.closeSubpath()
+        return p
+    }
+
 }
 
 /// Generates a skyline of domes, minarets and low houses. Same seed, same skyline.
