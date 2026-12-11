@@ -172,7 +172,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func useCurrentLocation() { store.useCurrentLocation() }
 
-    @objc private func pickStyle(_ sender: NSMenuItem) { notch.state.glassFade = sender.tag == 1 }
+    @objc private func pickStyle(_ sender: NSMenuItem) {
+        notch.state.glassFade = sender.tag == 1
+        notch.updateBackdrop()
+    }
 
     @objc private func pickScenery(_ sender: NSMenuItem) { notch.state.waterfront = sender.tag == 1 }
 
