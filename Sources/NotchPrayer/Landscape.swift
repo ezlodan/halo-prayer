@@ -56,7 +56,6 @@ struct Landscape: View {
 
     /// City in depth: three layers of architecture, each a step closer and darker.
     private func drawCity(_ ctx: inout GraphicsContext, size: CGSize) {
-        var rng = SeededRandom(seed: seed)
         let w = size.width
         let g = horizon + 2
         let night = min(1, max(0, (palette.stars - 0.15) / 0.6))
@@ -69,15 +68,15 @@ struct Landscape: View {
                                        startPoint: CGPoint(x: 0, y: g), endPoint: CGPoint(x: 0, y: g + 40)))
 
         // 1. Far city in the haze, slightly raised so it shows behind the skyline.
-        var farRng = SeededRandom(seed: seed &+ 911)
-        let far = CitySkyline.backdrop(rng: &farRng, width: w, ground: g - 2)
+        let layers = SkylineCache.layers(seed: seed, city: city, width: w, ground: g)
+        let far = layers.far
         let farColor = palette.hills[0].mix(palette.haze, 0.6)
         ctx.fill(far.path, with: .linearGradient(Gradient(colors: [farColor.color, palette.haze.color]),
                                                   startPoint: CGPoint(x: 0, y: g - 40), endPoint: CGPoint(x: 0, y: g)))
         if night > 0 { ctx.fill(litWindows(far.bodies, seed: seed &+ 31, chance: 0.12), with: .color(lamp.opacity(0.4 * night))) }
 
         // 2. The skyline: landmarks, towers, mosques and minarets.
-        let mid = CitySkyline.build(city: city, rng: &rng, width: w, ground: g)
+        let mid = layers.mid
         let midColor = palette.hills[1].mix(palette.haze, 0.12)
         ctx.fill(mid.path, with: .color(midColor.color))
         if night > 0 { ctx.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night))) }
@@ -89,8 +88,7 @@ struct Landscape: View {
                                        startPoint: CGPoint(x: 0, y: g - 6), endPoint: CGPoint(x: 0, y: g + 8)))
 
         // 3. Near rooftops, darkest, a little lower.
-        var nearRng = SeededRandom(seed: seed &+ 4242)
-        let near = CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9)
+        let near = layers.near
         ctx.fill(near.path, with: .color(palette.hills[2].mix(palette.hills[3], 0.4).color))
         ctx.fill(Path(CGRect(x: 0, y: g + 9, width: w, height: size.height - g - 9)),
                  with: .linearGradient(Gradient(colors: [palette.hills[2].mix(palette.hills[3], 0.4).color, palette.hills[3].color]),
@@ -312,5 +310,28 @@ enum Skyline {
                    control2: CGPoint(x: cx + r * 1.35, y: base - r * 0.7))
         d.closeSubpath()
         p.addPath(d)
+    }
+}
+
+/// Skylines are generated once per day/city/width and reused; the scene redraws often
+/// (scrubbing changes the colours every frame) but the shapes never change within a day.
+enum SkylineCache {
+    struct Layers { let far: SkylineDrawing; let mid: SkylineDrawing; let near: SkylineDrawing }
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var store: [String: Layers] = [:]
+
+    static func layers(seed: UInt64, city: City?, width w: CGFloat, ground g: CGFloat) -> Layers {
+        let key = "\(seed)|\(city?.rawValue ?? "-")|\(Int(w))|\(Int(g))"
+        lock.lock(); defer { lock.unlock() }
+        if let hit = store[key] { return hit }
+        var rng = SeededRandom(seed: seed)
+        var farRng = SeededRandom(seed: seed &+ 911)
+        var nearRng = SeededRandom(seed: seed &+ 4242)
+        let layers = Layers(far: CitySkyline.backdrop(rng: &farRng, width: w, ground: g - 2),
+                            mid: CitySkyline.build(city: city, rng: &rng, width: w, ground: g),
+                            near: CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9))
+        if store.count > 8 { store.removeAll() }
+        store[key] = layers
+        return layers
     }
 }

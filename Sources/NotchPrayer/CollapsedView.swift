@@ -31,7 +31,7 @@ struct CollapsedView: View {
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.92))
                     .contentTransition(.numericText(countsDown: true))
-                    .animation(Motion.snappy, value: store.now)
+                    .animation(Motion.snappy, value: window.map { store.countdown(to: $0.end, compact: true) } ?? "")
                     .frame(width: NotchState.wing)
             }
             .frame(height: state.notchSize.height)
@@ -84,13 +84,21 @@ struct GlowBar: View {
         }
         .frame(height: height * 2)
         .onAppear { shown = progress }
-        .onChange(of: progress) { old, new in
-            if animated && abs(new - old) < 0.02 {
-                withAnimation(.linear(duration: 1)) { shown = new }
-            } else {
-                var t = Transaction(); t.disablesAnimations = true
-                withTransaction(t) { shown = new }
-            }
+        .onChange(of: progress) { _, new in GlowBar.advance(from: shown, to: new, animated: animated) { shown = $0 } }
+    }
+
+    /// The bar moves only when the change is big enough to see (about a pixel), then glides
+    /// there. A prayer window lasts hours, so that's a short glide every several seconds,
+    /// instead of a one-second animation restarting every second, which kept the screen
+    /// redrawing 60 times a second and cost ~11% CPU while closed.
+    static func advance(from shown: Double, to new: Double, animated: Bool, set: (Double) -> Void) {
+        let delta = abs(new - shown)
+        if shown >= 0 && delta < 0.002 { return }
+        if animated && shown >= 0 && delta < 0.02 {
+            withAnimation(.easeInOut(duration: 0.8)) { set(new) }
+        } else {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { set(new) }
         }
     }
 }
@@ -118,14 +126,7 @@ struct MinimalCollapsedView: View {
             .padding(.horizontal, -gap)
             .padding(.bottom, -gap)
             .onAppear { shown = progress }
-            .onChange(of: progress) { old, new in
-                if abs(new - old) < 0.02 {
-                    withAnimation(.linear(duration: 1)) { shown = new }
-                } else {
-                    var t = Transaction(); t.disablesAnimations = true
-                    withTransaction(t) { shown = new }
-                }
-            }
+            .onChange(of: progress) { _, new in GlowBar.advance(from: shown, to: new, animated: true) { shown = $0 } }
             .allowsHitTesting(false)
     }
 }
