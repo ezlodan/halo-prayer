@@ -1,113 +1,127 @@
 import SwiftUI
 
-/// A flat, layered silhouette landscape in the spirit of the Alto inspo: a hazy far ridge,
-/// a mid layer with a procedurally generated mosque skyline that changes every day, and
-/// near dunes that continue down as ground under the cards.
+/// The city on the water: today's skyline standing crisp on the waterline, mirrored in calm
+/// water below. The reflection is softened and broken into slowly drifting ripples, lit
+/// windows smear into the water at night, and the sun or moon lays a column of glints across
+/// it. With the glass fade, the water dissolves into the glass.
 ///
-/// `horizon` is the y (in this view) where the scene's horizon line sits.
+/// `horizon` is the y (in this view) where the waterline sits.
 struct Landscape: View {
     let palette: Palette
     let seed: UInt64
     let horizon: CGFloat
     let city: City?
+    /// The sun's (or moon's) x in this view, and whether it is above the horizon.
+    var orbX: CGFloat? = nil
+    var orbAbove = true
 
     var body: some View {
-        Canvas { ctx, size in
-            var rng = SeededRandom(seed: seed)
-            let w = size.width
-
-            // 1. Two far ranges of long, soft hills, lost in the haze: atmospheric depth
-            //    instead of noise. Each is a sum of a few slow waves, so the line is calm and
-            //    smooth but still different every day.
-            let farthest = palette.hills[0].mix(palette.haze, 0.7)
-            let far = palette.hills[0].mix(palette.haze, 0.42)
-            ctx.fill(softRange(rng: &rng, width: w, height: size.height, base: horizon - 4, lift: 13),
-                     with: .linearGradient(Gradient(colors: [farthest.color, palette.haze.color]),
-                                           startPoint: CGPoint(x: 0, y: horizon - 18),
-                                           endPoint: CGPoint(x: 0, y: horizon + 10)))
-            ctx.fill(softRange(rng: &rng, width: w, height: size.height, base: horizon + 1, lift: 8),
-                     with: .linearGradient(Gradient(colors: [far.color, far.mix(palette.haze, 0.5).color]),
-                                           startPoint: CGPoint(x: 0, y: horizon - 8),
-                                           endPoint: CGPoint(x: 0, y: horizon + 14)))
-
-            // 2. Mid layer: gentle hill carrying today's skyline.
-            let midColor = palette.hills[1].mix(palette.haze, 0.18).color
-            let groundY = horizon + 6
-            var mid = Path()
-            mid.move(to: CGPoint(x: 0, y: groundY + 4))
-            mid.addCurve(to: CGPoint(x: w, y: groundY + 3),
-                         control1: CGPoint(x: w * 0.3, y: groundY - 5),
-                         control2: CGPoint(x: w * 0.7, y: groundY - 3))
-            mid.addLine(to: CGPoint(x: w, y: size.height))
-            mid.addLine(to: CGPoint(x: 0, y: size.height))
-            mid.closeSubpath()
-            ctx.fill(mid, with: .color(midColor))
-
-            let skyline = CitySkyline.build(city: city, rng: &rng, width: w, ground: groundY)
-            ctx.fill(skyline.path, with: .color(midColor))
-
-            // Windows light up at night: a sparse, seeded grid on each building.
-            let night = min(1, max(0, (palette.stars - 0.15) / 0.6))
-            if night > 0 {
-                var windows = Path()
-                var wr = SeededRandom(seed: seed &+ 77)
-                for body in skyline.bodies {
-                    var y = body.minY + 2.2
-                    while y < body.maxY - 3 {
-                        var x = body.minX + 1.4
-                        while x < body.maxX - 1.6 {
-                            if wr.chance(0.22) { windows.addRect(CGRect(x: x, y: y, width: 1, height: 1.3)) }
-                            x += 2.4
-                        }
-                        y += 3
-                    }
-                }
-                ctx.fill(windows, with: .color(Color(hex: 0xFFD08A).opacity(0.85 * night)))
+        TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { tl in
+            let time = tl.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, size in
+                draw(&ctx, size: size, time: time)
             }
-
-            // 3. Near dunes, then solid ground under the cards.
-            let near = palette.hills[2].color
-            var dune = Path()
-            let duneY = horizon + 22
-            dune.move(to: CGPoint(x: 0, y: duneY))
-            dune.addCurve(to: CGPoint(x: w * 0.55, y: duneY + 6),
-                          control1: CGPoint(x: w * 0.18, y: duneY - 10),
-                          control2: CGPoint(x: w * 0.36, y: duneY + 10))
-            dune.addCurve(to: CGPoint(x: w, y: duneY - 4),
-                          control1: CGPoint(x: w * 0.75, y: duneY + 2),
-                          control2: CGPoint(x: w * 0.9, y: duneY - 12))
-            dune.addLine(to: CGPoint(x: w, y: size.height))
-            dune.addLine(to: CGPoint(x: 0, y: size.height))
-            dune.closeSubpath()
-            ctx.fill(dune, with: .linearGradient(Gradient(colors: [near, palette.hills[3].color]),
-                                                  startPoint: CGPoint(x: 0, y: duneY - 10),
-                                                  endPoint: CGPoint(x: 0, y: size.height)))
         }
         .allowsHitTesting(false)
     }
 
-    /// A smooth hill line: three slow sine waves with seeded phases, sampled finely.
-    private func softRange(rng: inout SeededRandom, width w: CGFloat, height h: CGFloat,
-                           base: CGFloat, lift: CGFloat) -> Path {
-        let waves: [(len: Double, amp: Double, phase: Double)] = [
-            (Double(w) * rng.range(0.9, 1.4), 0.55, rng.range(0, 6.28)),
-            (Double(w) * rng.range(0.4, 0.6), 0.3, rng.range(0, 6.28)),
-            (Double(w) * rng.range(0.18, 0.26), 0.15, rng.range(0, 6.28)),
-        ]
-        var p = Path()
-        p.move(to: CGPoint(x: 0, y: h))
-        var x: CGFloat = 0
-        while x <= w + 4 {
-            var v = 0.0
-            for wave in waves { v += wave.amp * (0.5 + 0.5 * sin(Double(x) / wave.len * 2 * .pi + wave.phase)) }
-            p.addLine(to: CGPoint(x: x, y: base - lift * CGFloat(v)))
-            x += 3
-        }
-        p.addLine(to: CGPoint(x: w + 4, y: h))
-        p.closeSubpath()
-        return p
-    }
+    private func draw(_ ctx: inout GraphicsContext, size: CGSize, time: Double) {
+        var rng = SeededRandom(seed: seed)
+        let w = size.width
+        let water = horizon + 1
+        let night = min(1, max(0, (palette.stars - 0.15) / 0.6))
 
+        // Water: the low sky's colour at the waterline, deepening below.
+        let surface = palette.skyBottom.mix(palette.hills[2], 0.45)
+        let deep = palette.hills[3].mix(palette.skyTop, 0.25)
+        ctx.fill(Path(CGRect(x: 0, y: water, width: w, height: size.height - water)),
+                 with: .linearGradient(Gradient(colors: [surface.color, deep.color]),
+                                       startPoint: CGPoint(x: 0, y: water),
+                                       endPoint: CGPoint(x: 0, y: water + 46)))
+
+        let skyline = CitySkyline.build(city: city, rng: &rng, width: w, ground: water)
+        let building = palette.hills[1].mix(palette.haze, 0.12)
+
+        // Lit windows: a sparse, seeded grid on each building (same every frame).
+        var windows = Path()
+        if night > 0 {
+            var wr = SeededRandom(seed: seed &+ 77)
+            for body in skyline.bodies {
+                var y = body.minY + 2.2
+                while y < body.maxY - 3 {
+                    var x = body.minX + 1.4
+                    while x < body.maxX - 1.6 {
+                        if wr.chance(0.22) { windows.addRect(CGRect(x: x, y: y, width: 1, height: 1.3)) }
+                        x += 2.4
+                    }
+                    y += 3
+                }
+            }
+        }
+        let lamp = Color(hex: 0xFFD08A)
+
+        // Reflection: the skyline flipped about the waterline and slightly squashed, then cut
+        // into thin horizontal ripples that drift sideways.
+        let flip = CGAffineTransform(translationX: 0, y: water)
+            .scaledBy(x: 1, y: -0.72)
+            .translatedBy(x: 0, y: -water)
+        ctx.drawLayer { layer in
+            var ripples = Path()
+            var y = water + 0.6
+            var row = 0
+            while y < water + 60 {
+                let depth = (y - water) / 60
+                let shift = CGFloat(sin(time * 0.9 + Double(row) * 0.7)) * (0.6 + 2.2 * depth)
+                let h: CGFloat = max(0.5, 1.4 - depth * 0.6)
+                ripples.addRect(CGRect(x: shift - 4, y: y, width: w + 8, height: h))
+                y += h + 0.5 + depth * 1.4
+                row += 1
+            }
+            layer.clip(to: ripples)
+            layer.addFilter(.blur(radius: 0.5))
+            layer.opacity = 0.55
+            layer.fill(skyline.path.applying(flip), with: .color(building.mix(surface, 0.25).color))
+            if night > 0 {
+                // Each window becomes a short vertical smear of light.
+                var smears = Path()
+                windows.applying(flip).forEach { el in
+                    if case .move(to: let pt) = el { smears.addRect(CGRect(x: pt.x - 0.2, y: pt.y - 2.2, width: 1.4, height: 2.6)) }
+                }
+                layer.fill(smears, with: .color(lamp.opacity(0.7 * night)))
+            }
+        }
+
+        // Glints: the sun (or moon) lays a fading column of light across the water.
+        if let ox = orbX {
+            let color = orbAbove ? palette.glow : RGB(0xDDE4FF)
+            let strength = orbAbove ? 0.6 : 0.35 * max(0.4, night)
+            var glints = Path()
+            var gy = water + 2
+            var i = 0
+            while gy < water + 34 {
+                let depth = (gy - water) / 34
+                let half = (2.5 + 9 * depth) * CGFloat(0.55 + 0.45 * sin(time * 1.6 + Double(i) * 1.3))
+                let dx = CGFloat(sin(time * 0.8 + Double(i))) * 1.5
+                glints.addRect(CGRect(x: ox - half + dx, y: gy, width: half * 2, height: 0.9))
+                gy += 2.2 + depth * 2
+                i += 1
+            }
+            ctx.drawLayer { layer in
+                layer.addFilter(.blur(radius: 0.6))
+                layer.fill(glints, with: .linearGradient(
+                    Gradient(colors: [color.color.opacity(strength), color.color.opacity(0)]),
+                    startPoint: CGPoint(x: 0, y: water), endPoint: CGPoint(x: 0, y: water + 34)))
+            }
+        }
+
+        // A fine bright line where the water meets the sky.
+        ctx.fill(Path(CGRect(x: 0, y: water - 0.25, width: w, height: 0.5)),
+                 with: .color(palette.glowColor.opacity(0.22)))
+
+        // The skyline itself, crisp, with its windows.
+        ctx.fill(skyline.path, with: .color(building.color))
+        if night > 0 { ctx.fill(windows, with: .color(lamp.opacity(0.85 * night))) }
+    }
 }
 
 /// Generates a skyline of domes, minarets and low houses. Same seed, same skyline.
