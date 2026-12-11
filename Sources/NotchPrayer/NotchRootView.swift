@@ -24,13 +24,15 @@ struct NotchRootView: View {
             // The soft glow behind the notch. It is the notch's own shape, blurred, laid out in
             // the same frame and changed in the same animation, so it grows and shrinks exactly
             // with the window instead of trailing it.
-            NotchGlow(shape: shape, size: outer, color: palette.glowColor,
-                      radius: expanded ? 26 : 8, drop: expanded ? 10 : 3,
+            // Tinted from the time of day: the accent leaning toward the low sky, so it sits
+            // with the scene instead of matching it exactly.
+            NotchGlow(shape: shape, size: outer, color: palette.accent.mix(palette.skyBottom, 0.35).color,
+                      radius: expanded ? 13 : 8, drop: expanded ? 5 : 3,
                       opacity: expanded ? 0.34 : (minimal ? 0 : (store.isApproaching ? 0.15 : 0.07)))
 
             ZStack {
                 if glassFade {
-                    GlassNotchBase(shape: shape)
+                    GlassNotchBase(shape: shape, tint: palette.skyBottom.mix(palette.accent, 0.3).color)
                         .transition(Motion.layer)
                 }
                 ZStack {
@@ -47,9 +49,9 @@ struct NotchRootView: View {
                 // From the horizon down, the sky dissolves into the glass beneath.
                 .mask(LinearGradient(stops: glassFade
                                      ? [.init(color: .white, location: 0), .init(color: .white, location: 0.46),
-                                        .init(color: .white.opacity(0.5), location: 0.58),
-                                        .init(color: .white.opacity(0.1), location: 0.74),
-                                        .init(color: .clear, location: 0.9)]
+                                        .init(color: .white.opacity(0.45), location: 0.57),
+                                        .init(color: .white.opacity(0.08), location: 0.7),
+                                        .init(color: .clear, location: 0.8)]
                                      : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
                                      startPoint: .top, endPoint: .bottom))
             }
@@ -117,13 +119,15 @@ struct NotchGlow: View {
     }
 }
 
-/// Liquid Glass under the glass-fade style.
+/// Clear Liquid Glass under the glass-fade style.
 struct GlassNotchBase: View {
     let shape: NotchShape
+    let tint: Color
 
     var body: some View {
         if #available(macOS 26.0, *) {
-            Color.clear.glassEffect(.regular, in: shape)
+            // Clear Liquid Glass (refraction, no frost), tinted by the time of day.
+            Color.clear.glassEffect(Glass.clear.tint(tint.opacity(0.28)), in: shape)
         } else {
             shape.fill(.ultraThinMaterial)
         }
