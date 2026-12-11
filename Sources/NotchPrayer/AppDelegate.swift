@@ -90,6 +90,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             styles.addItem(item)
         }
         styles.addItem(.separator())
+        for (title, water) in [("City Skyline", false), ("Waterfront", true)] {
+            let item = NSMenuItem(title: title, action: #selector(pickScenery(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = water ? 1 : 0
+            item.state = notch.state.waterfront == water ? .on : .off
+            styles.addItem(item)
+        }
+        styles.addItem(.separator())
         let minimal = NSMenuItem(title: "Minimal Notch", action: #selector(toggleMinimal), keyEquivalent: "")
         minimal.target = self
         minimal.state = notch.state.minimal ? .on : .off
@@ -156,6 +164,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func useCurrentLocation() { store.useCurrentLocation() }
 
     @objc private func pickStyle(_ sender: NSMenuItem) { notch.state.glassFade = sender.tag == 1 }
+
+    @objc private func pickScenery(_ sender: NSMenuItem) { notch.state.waterfront = sender.tag == 1 }
 
     @objc private func toggleMinimal() {
         withAnimation(Motion.close) { notch.state.minimal.toggle() }

@@ -1,6 +1,9 @@
 import SwiftUI
 
-/// The city on the water: today's skyline standing crisp on the waterline, mirrored in calm
+/// The scenery under the sun path. By default, the city in depth: a hazy far city, the main
+/// skyline with its landmarks and mosques, and low dark rooftops in front, all on flat
+/// ground. The Waterfront style instead stands the skyline on water:
+/// today's skyline standing crisp on the waterline, mirrored in calm
 /// water below. The reflection is softened and broken into slowly drifting ripples, lit
 /// windows smear into the water at night, and the sun or moon lays a column of glints across
 /// it. With the glass fade, the water dissolves into the glass.
@@ -14,15 +17,84 @@ struct Landscape: View {
     /// The sun's (or moon's) x in this view, and whether it is above the horizon.
     var orbX: CGFloat? = nil
     var orbAbove = true
+    var waterfront = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { tl in
-            let time = tl.date.timeIntervalSinceReferenceDate
-            Canvas { ctx, size in
-                draw(&ctx, size: size, time: time)
+        Group {
+            if waterfront {
+                TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { tl in
+                    let time = tl.date.timeIntervalSinceReferenceDate
+                    Canvas { ctx, size in
+                        draw(&ctx, size: size, time: time)
+                    }
+                }
+            } else {
+                Canvas { ctx, size in
+                    drawCity(&ctx, size: size)
+                }
             }
         }
         .allowsHitTesting(false)
+    }
+
+    private func litWindows(_ bodies: [CGRect], seed: UInt64, chance: Double) -> Path {
+        var windows = Path()
+        var wr = SeededRandom(seed: seed)
+        for body in bodies {
+            var y = body.minY + 2.2
+            while y < body.maxY - 3 {
+                var x = body.minX + 1.4
+                while x < body.maxX - 1.6 {
+                    if wr.chance(chance) { windows.addRect(CGRect(x: x, y: y, width: 1, height: 1.3)) }
+                    x += 2.4
+                }
+                y += 3
+            }
+        }
+        return windows
+    }
+
+    /// City in depth: three layers of architecture, each a step closer and darker.
+    private func drawCity(_ ctx: inout GraphicsContext, size: CGSize) {
+        var rng = SeededRandom(seed: seed)
+        let w = size.width
+        let g = horizon + 2
+        let night = min(1, max(0, (palette.stars - 0.15) / 0.6))
+        let lamp = Color(hex: 0xFFD08A)
+
+        // Ground under everything.
+        let groundTop = palette.hills[1].mix(palette.haze, 0.3)
+        ctx.fill(Path(CGRect(x: 0, y: g, width: w, height: size.height - g)),
+                 with: .linearGradient(Gradient(colors: [groundTop.color, palette.hills[3].color]),
+                                       startPoint: CGPoint(x: 0, y: g), endPoint: CGPoint(x: 0, y: g + 40)))
+
+        // 1. Far city in the haze, slightly raised so it shows behind the skyline.
+        var farRng = SeededRandom(seed: seed &+ 911)
+        let far = CitySkyline.backdrop(rng: &farRng, width: w, ground: g - 2)
+        let farColor = palette.hills[0].mix(palette.haze, 0.6)
+        ctx.fill(far.path, with: .linearGradient(Gradient(colors: [farColor.color, palette.haze.color]),
+                                                  startPoint: CGPoint(x: 0, y: g - 40), endPoint: CGPoint(x: 0, y: g)))
+        if night > 0 { ctx.fill(litWindows(far.bodies, seed: seed &+ 31, chance: 0.12), with: .color(lamp.opacity(0.4 * night))) }
+
+        // 2. The skyline: landmarks, towers, mosques and minarets.
+        let mid = CitySkyline.build(city: city, rng: &rng, width: w, ground: g)
+        let midColor = palette.hills[1].mix(palette.haze, 0.12)
+        ctx.fill(mid.path, with: .color(midColor.color))
+        if night > 0 { ctx.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night))) }
+
+        // A soft band of haze at street level separates the skyline from the rooftops.
+        ctx.fill(Path(CGRect(x: 0, y: g - 6, width: w, height: 14)),
+                 with: .linearGradient(Gradient(colors: [palette.haze.color.opacity(0), palette.haze.color.opacity(0.35),
+                                                         palette.haze.color.opacity(0)]),
+                                       startPoint: CGPoint(x: 0, y: g - 6), endPoint: CGPoint(x: 0, y: g + 8)))
+
+        // 3. Near rooftops, darkest, a little lower.
+        var nearRng = SeededRandom(seed: seed &+ 4242)
+        let near = CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9)
+        ctx.fill(near.path, with: .color(palette.hills[2].mix(palette.hills[3], 0.4).color))
+        ctx.fill(Path(CGRect(x: 0, y: g + 9, width: w, height: size.height - g - 9)),
+                 with: .linearGradient(Gradient(colors: [palette.hills[2].mix(palette.hills[3], 0.4).color, palette.hills[3].color]),
+                                       startPoint: CGPoint(x: 0, y: g + 9), endPoint: CGPoint(x: 0, y: g + 40)))
     }
 
     private func draw(_ ctx: inout GraphicsContext, size: CGSize, time: Double) {

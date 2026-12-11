@@ -49,9 +49,9 @@ struct NotchRootView: View {
                 // From the horizon down, the sky dissolves into the glass beneath.
                 .mask(LinearGradient(stops: glassFade
                                      ? [.init(color: .white, location: 0), .init(color: .white, location: 0.46),
-                                        .init(color: .white.opacity(0.45), location: 0.57),
-                                        .init(color: .white.opacity(0.08), location: 0.7),
-                                        .init(color: .clear, location: 0.8)]
+                                        .init(color: .white.opacity(0.4), location: 0.56),
+                                        .init(color: .white.opacity(0.06), location: 0.66),
+                                        .init(color: .clear, location: 0.72)]
                                      : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
                                      startPoint: .top, endPoint: .bottom))
             }
@@ -127,7 +127,7 @@ struct GlassNotchBase: View {
     var body: some View {
         if #available(macOS 26.0, *) {
             // Clear Liquid Glass (refraction, no frost), tinted by the time of day.
-            Color.clear.glassEffect(Glass.clear.tint(tint.opacity(0.28)), in: shape)
+            Color.clear.glassEffect(Glass.clear.tint(tint.opacity(0.14)), in: shape)
         } else {
             shape.fill(.ultraThinMaterial)
         }
