@@ -176,6 +176,8 @@ struct PrayerCards: View {
         .padding(.vertical, 7)
         .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 11, style: .continuous),
                                  tint: isCurrent ? accent : nil))
+        // Denser than the clear glass around it: a dark body under the cards' own glass.
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.black.opacity(0.22)))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(accent.opacity(isCurrent ? 0.6 : 0), lineWidth: 1)
