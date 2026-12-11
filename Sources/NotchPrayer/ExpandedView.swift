@@ -32,7 +32,7 @@ struct ExpandedView: View {
                     .frame(height: 108)
                     .padding(.horizontal, 12)
                     .padding(.top, 4)
-                PrayerCards(schedule: today, accent: palette.accentColor, glassFade: glassFade)
+                PrayerCards(schedule: today, accent: palette.accentColor)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             } else {
@@ -111,28 +111,18 @@ struct ExpandedView: View {
     }
 }
 
-/// Every time of the day in two slim rows: last third, the five prayers and sunrise.
+/// Every time of the day in one slim row: last third, the five prayers and sunrise.
 struct PrayerCards: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var scrub: ScrubModel
     let schedule: DaySchedule
     let accent: Color
-    var glassFade = false
     @ViewState private var hovered: Marker?
 
     var body: some View {
         let current = currentMarker
-        let cards = Marker.cards
-        // Two rows: the night and morning on top, the afternoon and evening below.
-        VStack(spacing: 4) {
-            row(Array(cards.prefix(4)), current: current)
-            row(Array(cards.dropFirst(4)), current: current)
-        }
-    }
-
-    private func row(_ markers: [Marker], current: Marker?) -> some View {
         HStack(spacing: 4) {
-            ForEach(markers, id: \.self) { m in
+            ForEach(Marker.cards, id: \.self) { m in
                 card(m, isCurrent: m == current)
                     .pointerHover { inside in
                         withAnimation(Motion.snappy) {
@@ -166,32 +156,28 @@ struct PrayerCards: View {
         case .midnight: short = "Midnight"; symbol = "moon.fill"
         case .prayer(let k): short = k.title; symbol = k.symbol
         }
-        return HStack(spacing: 5) {
+        return VStack(spacing: 3) {
             Image(systemName: symbol)
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(isCurrent ? accent : .white.opacity(0.7))
-                .frame(width: 11)
+                .foregroundStyle(isCurrent ? accent : .white.opacity(0.65))
             Text(short)
-                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(isCurrent ? 1 : 0.8))
+                .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(isCurrent ? 1 : 0.75))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            Spacer(minLength: 2)
             Text(time(m).map { store.shortTimeString($0) } ?? "–")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.white)
                 .lineLimit(1)
-                .fixedSize()
+                .minimumScaleFactor(0.75)
         }
-        .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-        .shadow(color: .black.opacity(0.35), radius: 2)
-        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 10, style: .continuous),
-                                 tint: isCurrent ? accent : nil, clear: glassFade))
+        .padding(.vertical, 7)
+        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 11, style: .continuous),
+                                 tint: isCurrent ? accent : nil))
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(accent.opacity(isCurrent ? 0.6 : 0), lineWidth: 1)
         )
         .offset(y: isHovered ? -2 : 0)
