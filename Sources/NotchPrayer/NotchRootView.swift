@@ -11,7 +11,7 @@ struct NotchRootView: View {
         let expanded = state.isExpanded
         let minimal = state.minimal && !expanded
         let size = expanded ? state.expandedSize : state.collapsedSize
-        let flare: CGFloat = expanded ? 14 : (minimal ? 5 : 7)
+        let flare: CGFloat = expanded ? 14 : (minimal ? 0 : 7)
         let radius: CGFloat = expanded ? 30 : (minimal ? 12 : 11)
         let high = contrast == .increased
         // While scrubbing, the whole notch takes on the colours of the moment under the cursor.
@@ -26,7 +26,7 @@ struct NotchRootView: View {
             // with the window instead of trailing it.
             NotchGlow(shape: shape, size: outer, color: palette.glowColor,
                       radius: expanded ? 26 : 8, drop: expanded ? 10 : 3,
-                      opacity: expanded ? 0.34 : (store.isApproaching ? 0.15 : (minimal ? 0.05 : 0.07)))
+                      opacity: expanded ? 0.34 : (minimal ? 0 : (store.isApproaching ? 0.15 : 0.07)))
 
             ZStack {
                 if glassFade {
@@ -34,7 +34,8 @@ struct NotchRootView: View {
                         .transition(Motion.layer)
                 }
                 ZStack {
-                    shape.fill(Color.black)
+                    // In the minimal style the closed notch is just the hardware notch: nothing drawn.
+                    shape.fill(Color.black).opacity(minimal ? 0 : 1)
                     if expanded {
                         SkyBackground(palette: palette, notchHeight: state.notchSize.height,
                                       reduceTransparency: reduceTransparency, highContrast: high)

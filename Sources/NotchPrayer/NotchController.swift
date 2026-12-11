@@ -15,13 +15,11 @@ final class NotchState: ObservableObject {
     static let wing: CGFloat = 86
     /// Strip below the notch that carries the progress line.
     static let chin: CGFloat = 9
-    /// Minimal style: the thin band around the hardware notch that carries the traced bar.
-    static let band: CGFloat = 4
+    /// Minimal style: how far outside the hardware notch the traced line runs.
+    static let traceGap: CGFloat = 1.5
 
     var collapsedSize: CGSize {
-        if minimal {
-            return CGSize(width: notchSize.width + Self.band * 2, height: notchSize.height + Self.band)
-        }
+        if minimal { return notchSize }
         return CGSize(width: notchSize.width + Self.wing * 2, height: notchSize.height + Self.chin)
     }
 

@@ -95,8 +95,9 @@ struct GlowBar: View {
     }
 }
 
-/// Minimal closed state: no text, no time. Just a line that traces the notch's outline and
-/// drains, from both top ends toward the bottom centre, as the current prayer's time runs out.
+/// Minimal closed state: the hardware notch as it is, with only a thin glowing line that
+/// starts at its far left, runs down and around the bottom, and up the right side as the
+/// current prayer's time passes. Only the filled part is drawn, so only it glows.
 struct MinimalCollapsedView: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var state: NotchState
@@ -105,52 +106,46 @@ struct MinimalCollapsedView: View {
 
     var body: some View {
         let window = store.window(at: store.now)
-        let remaining = 1 - (window?.progress ?? 0)
-        let value = shown < 0 ? remaining : shown
+        let progress = window?.progress ?? 0
+        let value = shown < 0 ? progress : shown
         let accent = palette.accentColor
-        let inset = NotchState.band / 2
-        ZStack {
-            ForEach([false, true], id: \.self) { mirrored in
-                NotchTrace(bottomRadius: 10, mirrored: mirrored)
-                    .stroke(.white.opacity(0.1), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                NotchTrace(bottomRadius: 10, mirrored: mirrored)
-                    .trim(from: 0, to: value)
-                    .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .shadow(color: accent.opacity(store.isApproaching ? 0.95 : 0.75), radius: 3, y: 1)
-                    .shadow(color: accent.opacity(0.85), radius: 9, y: 3)
+        let gap = NotchState.traceGap
+        NotchTrace(bottomRadius: 10 + gap)
+            .trim(from: 0, to: value)
+            .stroke(accent, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            .shadow(color: accent.opacity(store.isApproaching ? 0.95 : 0.75), radius: 2.5)
+            .shadow(color: accent.opacity(0.6), radius: 7)
+            .padding(.horizontal, -gap)
+            .padding(.bottom, -gap)
+            .onAppear { shown = progress }
+            .onChange(of: progress) { old, new in
+                if abs(new - old) < 0.02 {
+                    withAnimation(.linear(duration: 1)) { shown = new }
+                } else {
+                    var t = Transaction(); t.disablesAnimations = true
+                    withTransaction(t) { shown = new }
+                }
             }
-        }
-        .padding(.horizontal, inset)
-        .padding(.bottom, inset)
-        .onAppear { shown = remaining }
-        .onChange(of: remaining) { old, new in
-            if abs(new - old) < 0.02 {
-                withAnimation(.linear(duration: 1)) { shown = new }
-            } else {
-                var t = Transaction(); t.disablesAnimations = true
-                withTransaction(t) { shown = new }
-            }
-        }
-        .allowsHitTesting(false)
+            .allowsHitTesting(false)
     }
 }
 
-/// Half of the notch outline, from the bottom centre round the corner and up the side to the
-/// top. Trimmed from 0, the remaining line stays anchored at the bottom centre.
+/// The notch outline as one open line: from the top of the left side, down, round the bottom
+/// corners, and up the right side. Trimmed from 0 it fills left to right.
 struct NotchTrace: Shape {
     var bottomRadius: CGFloat
-    var mirrored: Bool
 
     func path(in rect: CGRect) -> Path {
         let r = min(bottomRadius, rect.height, rect.width / 2)
         var p = Path()
-        p.move(to: CGPoint(x: rect.midX, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
-        p.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - r),
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - r))
+        p.addQuadCurve(to: CGPoint(x: rect.minX + r, y: rect.maxY),
                        control: CGPoint(x: rect.minX, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
-        guard mirrored else { return p }
-        let flip = CGAffineTransform(translationX: rect.midX * 2, y: 0).scaledBy(x: -1, y: 1)
-        return p.applying(flip)
+        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.maxY))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY - r),
+                       control: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        return p
     }
 }
