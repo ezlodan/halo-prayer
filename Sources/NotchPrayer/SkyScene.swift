@@ -74,7 +74,8 @@ struct SkyScene: View {
             let rise: CGFloat = 40
 
             ZStack(alignment: .topLeading) {
-                Landscape(palette: palette, seed: daySeed, horizon: rise, city: store.city)
+                Landscape(palette: palette, seed: daySeed, horizon: rise, city: store.city,
+                          orbX: sun.x + 20, orbAbove: above)
                     .frame(width: geo.size.width + 40, height: rise + (geo.size.height - path.horizonY) + groundBelow)
                     .mask(LinearGradient(stops: glassFade
                                          ? [.init(color: .white, location: 0), .init(color: .white, location: 0.24),
