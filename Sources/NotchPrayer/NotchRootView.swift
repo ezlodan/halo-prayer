@@ -89,16 +89,24 @@ struct NotchRootView: View {
                     ExpandedView(palette: palette, glassFade: glassFade)
                         .frame(width: state.expandedSize.width, height: state.expandedSize.height, alignment: .top)
                         .transition(Motion.reveal)
-                } else if minimal {
+                }
+            }
+            .frame(width: size.width, height: size.height, alignment: .top)
+            .clipShape(NotchShape(topRadius: 0, bottomRadius: radius))
+
+            // The closed views are never clipped: the progress bar and the minimal line sit just
+            // outside the hardware notch and glow past its outline, so a clip to the notch shape
+            // would cut them away.
+            ZStack(alignment: .top) {
+                if minimal {
                     MinimalCollapsedView(palette: palette)
                         .transition(Motion.collapsedLayer)
-                } else {
+                } else if !expanded {
                     CollapsedView(palette: palette)
                         .transition(Motion.collapsedLayer)
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
-            .clipShape(NotchShape(topRadius: 0, bottomRadius: radius))
         }
         .frame(width: NotchController.canvas.width, height: NotchController.canvas.height, alignment: .top)
         .coordinateSpace(name: "canvas")
@@ -158,8 +166,10 @@ struct GlassNotchBase: View {
             }
         } else {
             ZStack {
-                SystemGlass(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, tint: tint,
-                            visible: visible)
+                SystemGlass(closed: NotchShape(topRadius: state.minimal ? 0 : 7, bottomRadius: state.minimal ? 12 : 11),
+                            open: NotchShape(topRadius: 14, bottomRadius: 30),
+                            closedHeight: state.collapsedSize.height, openHeight: state.expandedSize.height,
+                            tint: tint, visible: visible)
                 if visible {
                 // The scene's colour carries on down through the frost, so it never settles
                 // into grey: strongest just under the skyline, still clearly tinted at the rim.
@@ -223,8 +233,14 @@ struct RefractedGlass: View {
 }
 
 struct SystemGlass: NSViewRepresentable {
-    var topRadius: CGFloat
-    var bottomRadius: CGFloat
+    /// The outlines at both ends of the open/close. The view's frame animates frame by frame,
+    /// but updateNSView only ever sees the final outline, so the frost's own mask works out
+    /// the in-between outline from its height. Masked with the final outline instead, its
+    /// corners stuck out past the growing notch and broke up the glow around them.
+    var closed: NotchShape
+    var open: NotchShape
+    var closedHeight: CGFloat
+    var openHeight: CGFloat
     var tint: RGB
     var visible = true
 
@@ -243,7 +259,7 @@ struct SystemGlass: NSViewRepresentable {
                 NSAnimationContext.runAnimationGroup { $0.duration = 0.16; view.animator().alphaValue = 0 }
             }
         }
-        view.shape = NotchShape(topRadius: topRadius, bottomRadius: bottomRadius)
+        view.outlines = (closed, open, closedHeight, openHeight)
         view.setTint(NSColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: 0.22))
     }
 }
@@ -270,7 +286,16 @@ enum GlassDebug {
 /// `defaults write com.weeklybuild.notchprayer glassBackend liquid` uses Apple's
 /// NSGlassEffectView instead (rounded rect, unmasked, for comparison).
 final class GlassHostView: NSView {
-    var shape = NotchShape(topRadius: 14, bottomRadius: 30) { didSet { needsLayout = true } }
+    var outlines = (closed: NotchShape(topRadius: 0, bottomRadius: 12), open: NotchShape(topRadius: 14, bottomRadius: 30),
+                    closedHeight: CGFloat(32), openHeight: CGFloat(300)) { didSet { needsLayout = true } }
+    /// The outline for the current height: where the frame is between closed and open.
+    private var shape: NotchShape {
+        let o = outlines
+        let span = o.openHeight - o.closedHeight
+        let t = span > 0 ? min(1, max(0, (bounds.height - o.closedHeight) / span)) : 1
+        return NotchShape(topRadius: o.closed.topRadius + (o.open.topRadius - o.closed.topRadius) * t,
+                          bottomRadius: o.closed.bottomRadius + (o.open.bottomRadius - o.closed.bottomRadius) * t)
+    }
     private let effect: NSView
     private var maskedSize: CGSize = .zero
     private var maskedShape = NotchShape(topRadius: -1, bottomRadius: -1)
