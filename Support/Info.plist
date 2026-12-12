@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Notch Prayer</string>
-    <key>CFBundleDisplayName</key><string>Notch Prayer</string>
+    <key>CFBundleName</key><string>Halo</string>
+    <key>CFBundleDisplayName</key><string>Halo Prayer</string>
     <key>CFBundleIdentifier</key><string>com.weeklybuild.notchprayer</string>
     <key>CFBundleExecutable</key><string>NotchPrayer</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -12,7 +12,7 @@
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSLocationUsageDescription</key><string>Notch Prayer uses your location to calculate accurate prayer times.</string>
-    <key>NSLocationWhenInUseUsageDescription</key><string>Notch Prayer uses your location to calculate accurate prayer times.</string>
+    <key>NSLocationUsageDescription</key><string>Halo uses your location to calculate accurate prayer times.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>Halo uses your location to calculate accurate prayer times.</string>
 </dict>
 </plist>

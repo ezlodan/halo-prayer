@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func setUpStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "moon.stars", accessibilityDescription: "Notch Prayer")
+        statusItem.button?.image = NSImage(systemSymbolName: "moon.stars", accessibilityDescription: "Halo")
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -127,7 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         welcome.target = self
         menu.addItem(welcome)
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit Notch Prayer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Halo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
     }
 

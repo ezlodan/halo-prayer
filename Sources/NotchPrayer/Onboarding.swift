@@ -313,14 +313,14 @@ struct OnboardingView: View {
         }
     }
 
-    /// "Notch Prayer" fades in as the day settles, then drifts up and shrinks for the card.
+    /// "Halo" fades in as the day settles, then drifts up and shrinks for the card.
     private func titleBlock(at t: Double) -> some View {
         let appear = Beat.ease(t, 4.55, 5.05)
         let sub = Beat.ease(t, 4.8, 5.3)
         let drift = Beat.ease(t, 5.2, 5.85)
         let y = Self.skyTextY + (60 - Self.skyTextY) * drift
         return VStack(spacing: 6) {
-            Text("Notch Prayer")
+            Text("Halo")
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(.white)
             Text("Prayer times, in your notch.")
@@ -594,7 +594,7 @@ private struct SetupCard: View {
                 Label("Couldn't find that place. Try adding the country.", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             } else if store.locationDenied && !store.hasLocation {
-                Label("Location is off for Notch Prayer. Type your city instead.", systemImage: "location.slash")
+                Label("Location is off for Halo. Type your city instead.", systemImage: "location.slash")
                     .foregroundStyle(.white.opacity(0.6))
             } else if store.hasLocation {
                 Label {
