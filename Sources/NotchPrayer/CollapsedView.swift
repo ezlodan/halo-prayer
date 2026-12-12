@@ -34,13 +34,13 @@ struct CollapsedView: View {
                     .animation(Motion.snappy, value: window.map { store.countdown(to: $0.end, compact: true) } ?? "")
                     .frame(width: NotchState.wing)
             }
+            .offset(y: NotchState.textDrop)
             .frame(height: state.notchSize.height)
 
-            // Sits low in the strip and glows downward, so none of its light is lost
-            // behind the hardware notch above it.
+            // Sits low in the strip (the line 1 pt above the bottom edge) and glows downward,
+            // so none of its light is lost behind the hardware notch above it.
             GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 2, drop: 1.5, bloom: 0.85)
                 .padding(.horizontal, 12)
-                .padding(.bottom, 1)
                 .frame(height: NotchState.chin, alignment: .bottom)
         }
     }

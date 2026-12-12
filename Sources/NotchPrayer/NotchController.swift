@@ -17,8 +17,14 @@ final class NotchState: ObservableObject {
     static let wing: CGFloat = 58
     /// Open: the expanded notch keeps its original width.
     static let openWing: CGFloat = 86
-    /// Strip below the notch that carries the progress line.
-    static let chin: CGFloat = 9
+    /// Strip below the notch that carries the progress line. Kept slim so the closed shape
+    /// reads as a thin extension of the notch, not a box hanging under it.
+    static let chin: CGFloat = 5
+    /// Bottom corner radius of the closed (detailed) shape, in step with the slim chin.
+    static let closedRadius: CGFloat = 9.5
+    /// The name and countdown sit this far below the menu-bar band's centre, so they look
+    /// centred in the whole black shape (notch + chin).
+    static let textDrop: CGFloat = 1
     /// Minimal style: how far outside the hardware notch the traced line runs.
     static let traceGap: CGFloat = 1.5
 

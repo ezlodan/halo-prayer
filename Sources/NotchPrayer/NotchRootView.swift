@@ -13,7 +13,7 @@ struct NotchRootView: View {
         let minimal = state.minimal && !expanded
         let size = expanded ? state.expandedSize : state.collapsedSize
         let flare: CGFloat = expanded ? 14 : (minimal ? 0 : 7)
-        let radius: CGFloat = expanded ? 30 : (minimal ? 12 : 11)
+        let radius: CGFloat = expanded ? 30 : (minimal ? 12 : NotchState.closedRadius)
         let high = contrast == .increased
         // While scrubbing, the whole notch takes on the colours of the moment under the cursor.
         // Outside a scrub the colours step once a minute, not every second: a colour change
@@ -166,7 +166,7 @@ struct GlassNotchBase: View {
             }
         } else {
             ZStack {
-                SystemGlass(closed: NotchShape(topRadius: state.minimal ? 0 : 7, bottomRadius: state.minimal ? 12 : 11),
+                SystemGlass(closed: NotchShape(topRadius: state.minimal ? 0 : 7, bottomRadius: state.minimal ? 12 : NotchState.closedRadius),
                             open: NotchShape(topRadius: 14, bottomRadius: 30),
                             closedHeight: state.collapsedSize.height, openHeight: state.expandedSize.height,
                             tint: tint, visible: visible)
