@@ -206,15 +206,7 @@ final class NotchController {
 
     func show() {
         panel = NotchPanel(contentRect: NSRect(origin: .zero, size: Self.canvas))
-        let root = NotchRootView()
-            .environmentObject(store)
-            .environmentObject(state)
-            .environmentObject(pointer)
-            .environmentObject(scrub)
-            .environmentObject(backdrop)
-        let host = FirstMouseHostingView(rootView: root)
-        host.frame = NSRect(origin: .zero, size: Self.canvas)
-        panel.contentView = host
+        installHost()
         reposition()
         panel.orderFrontRegardless()
 
@@ -228,6 +220,45 @@ final class NotchController {
             .store(in: &bag)
 
         setPollRate(fast: false)
+    }
+
+    private func installHost() {
+        let root = NotchRootView()
+            .environmentObject(store)
+            .environmentObject(state)
+            .environmentObject(pointer)
+            .environmentObject(scrub)
+            .environmentObject(backdrop)
+        let host = FirstMouseHostingView(rootView: root)
+        host.frame = NSRect(origin: .zero, size: Self.canvas)
+        panel.contentView = host
+    }
+
+    /// Opening the notch makes SwiftUI and Core Animation allocate ~200 MB of textures for the
+    /// sky, skyline and glass, and they stay cached after it closes. A few seconds after a
+    /// close, if the pointer isn't coming back, the view tree is rebuilt fresh, which hands
+    /// that memory back (closed, the app needs ~15 MB). Nothing visible changes: the closed
+    /// notch looks identical before and after.
+    private var trimWork: DispatchWorkItem?
+    private var openedSinceTrim = false
+    private func scheduleTrim() {
+        trimWork?.cancel(); trimWork = nil
+        if state.isExpanded { openedSinceTrim = true }
+        guard !state.isExpanded, openedSinceTrim else { return }
+        let w = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.state.isExpanded else { return }
+                self.trimWork = nil
+                // Pointer still hovering near the notch: try again a little later.
+                guard self.scrub.time == nil, self.openWork == nil, !self.pollIsFast else {
+                    self.scheduleTrim(); return
+                }
+                self.openedSinceTrim = false
+                self.installHost()
+            }
+        }
+        trimWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: w)
     }
 
     /// The pointer is polled 60 times a second only when it matters (notch open, sun gliding
@@ -341,6 +372,7 @@ final class NotchController {
     private func syncMouseEvents() {
         panel?.ignoresMouseEvents = !state.isExpanded
         updateBackdrop()
+        scheduleTrim()
     }
 
     /// The custom refracting glass is off by default: it needs Screen Recording and costs

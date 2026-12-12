@@ -22,7 +22,8 @@ struct NotchRootView: View {
         let minute = Date(timeIntervalSinceReferenceDate: (store.now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
         let palette = store.palette(at: scrub.time ?? minute)
         let shape = NotchShape(topRadius: flare, bottomRadius: radius)
-        let glassFade = expanded && state.glassFade && !reduceTransparency && !high
+        let glassStyle = state.glassFade && !reduceTransparency && !high
+        let glassFade = expanded && glassStyle
         let _ = GlassDebug.log(expanded: expanded, style: state.glassFade,
                                reduceTransparency: reduceTransparency, highContrast: high)
         let outer = CGSize(width: size.width + flare * 2, height: size.height)
@@ -38,9 +39,12 @@ struct NotchRootView: View {
                       opacity: expanded ? 0.34 : (minimal ? 0 : (store.isApproaching ? 0.15 : 0.07)))
 
             ZStack {
-                if glassFade {
-                    GlassNotchBase(shape: shape, tint: palette.hills[1].mix(palette.skyBottom, 0.45))
-                        .transition(Motion.reveal)
+                // Kept in place while closed (hidden), not inserted on open: an inserted view gets
+                // its final size at once, and the system blur is cut by the window server, so it
+                // would flash the whole open outline before the notch had grown into it.
+                if glassStyle {
+                    GlassNotchBase(shape: shape, tint: palette.hills[1].mix(palette.skyBottom, 0.45),
+                                   visible: expanded)
                 }
                 ZStack {
                     // In the minimal style the closed notch is just the hardware notch: nothing drawn.
@@ -63,21 +67,28 @@ struct NotchRootView: View {
                                      startPoint: .top, endPoint: .bottom))
             }
             .frame(width: outer.width, height: outer.height)
+            // Clipped here, on the layer that is always present, so the glass grows with the
+            // outline: inserted on open, it would otherwise appear at full size at once.
+            .clipShape(shape)
             .overlay {
-                if expanded {
-                    // A quiet light edge along the bottom of the open notch.
-                    shape
-                        .stroke(Color.white.opacity(high ? 0.8 : 0.12), lineWidth: high ? 1.5 : 0.75)
-                        .mask(LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .center))
-                        .transition(Motion.reveal)
-                }
+                // A quiet light edge along the bottom of the open notch. Always present and
+                // faded rather than inserted, so it grows with the outline instead of drawing
+                // the full open outline on the first frame.
+                shape
+                    .stroke(Color.white.opacity(high ? 0.8 : 0.12), lineWidth: high ? 1.5 : 0.75)
+                    .mask(LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .center))
+                    .opacity(expanded ? 1 : 0)
             }
 
             ZStack(alignment: .top) {
                 if expanded {
+                    // Laid out at its final size from the first frame; the growing outline
+                    // uncovers it, so the open is one motion instead of a squeeze then a fill.
+                    // The clip sits on the container below: a view that is just being inserted
+                    // gets its final frame at once, so a clip of its own would not grow.
                     ExpandedView(palette: palette, glassFade: glassFade)
-                        .clipShape(NotchShape(topRadius: 0, bottomRadius: radius))
-                        .transition(Motion.content)
+                        .frame(width: state.expandedSize.width, height: state.expandedSize.height, alignment: .top)
+                        .transition(Motion.reveal)
                 } else if minimal {
                     MinimalCollapsedView(palette: palette)
                         .transition(Motion.collapsedLayer)
@@ -87,6 +98,7 @@ struct NotchRootView: View {
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
+            .clipShape(NotchShape(topRadius: 0, bottomRadius: radius))
         }
         .frame(width: NotchController.canvas.width, height: NotchController.canvas.height, alignment: .top)
         .coordinateSpace(name: "canvas")
@@ -135,14 +147,20 @@ struct GlassNotchBase: View {
     @EnvironmentObject var state: NotchState
     let shape: NotchShape
     let tint: RGB
+    var visible = true
 
     var body: some View {
         if let image = backdrop.image {
-            RefractedGlass(image: image, shape: shape, tint: tint.color,
-                           full: CGSize(width: state.expandedSize.width + 28, height: state.expandedSize.height))
+            if visible {
+                RefractedGlass(image: image, shape: shape, tint: tint.color,
+                               full: CGSize(width: state.expandedSize.width + 28, height: state.expandedSize.height))
+                    .transition(Motion.reveal)
+            }
         } else {
             ZStack {
-                SystemGlass(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, tint: tint)
+                SystemGlass(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, tint: tint,
+                            visible: visible)
+                if visible {
                 // The scene's colour carries on down through the frost, so it never settles
                 // into grey: strongest just under the skyline, still clearly tinted at the rim.
                 LinearGradient(stops: [
@@ -151,6 +169,8 @@ struct GlassNotchBase: View {
                     .init(color: tint.color.opacity(0.34), location: 1.0),
                 ], startPoint: .top, endPoint: .bottom)
                 .clipShape(shape)
+                .transition(Motion.reveal)
+                }
             }
             .allowsHitTesting(false)
         }
@@ -206,10 +226,23 @@ struct SystemGlass: NSViewRepresentable {
     var topRadius: CGFloat
     var bottomRadius: CGFloat
     var tint: RGB
+    var visible = true
 
-    func makeNSView(context: Context) -> GlassHostView { GlassHostView() }
+    func makeNSView(context: Context) -> GlassHostView {
+        let v = GlassHostView()
+        v.alphaValue = visible ? 1 : 0
+        return v
+    }
 
     func updateNSView(_ view: GlassHostView, context: Context) {
+        // Shown at once on open (the growing outline uncovers it); faded out on close.
+        if visible != (view.alphaValue > 0.5) {
+            if visible {
+                view.alphaValue = 1
+            } else {
+                NSAnimationContext.runAnimationGroup { $0.duration = 0.16; view.animator().alphaValue = 0 }
+            }
+        }
         view.shape = NotchShape(topRadius: topRadius, bottomRadius: bottomRadius)
         view.setTint(NSColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: 0.22))
     }
