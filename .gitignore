@@ -3,3 +3,9 @@ build/
 *.app
 .swiftpm/
 .DS_Store
+*.mov
+*.png
+screenshots/
+.env
+*.p12
+*.pem
