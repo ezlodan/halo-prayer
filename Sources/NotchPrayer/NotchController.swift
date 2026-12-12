@@ -273,7 +273,7 @@ final class NotchController {
 
     /// The pointer is polled 60 times a second only when it matters (notch open, sun gliding
     /// back, or the pointer close to the notch); otherwise 8 times a second, which still
-    /// catches an approach long before the 0.12 s open delay is up. Saves most idle wakeups.
+    /// catches an approach long before the 0.18 s open delay is up. Saves most idle wakeups.
     private var pollIsFast = true
     private func setPollRate(fast: Bool) {
         guard fast != pollIsFast || pollTimer == nil else { return }
@@ -337,14 +337,23 @@ final class NotchController {
                        display: true)
     }
 
-    /// Area (screen coordinates) that counts as "on the notch".
+    /// Area (screen coordinates) that counts as "on the notch". Closed, it's only the hardware
+    /// notch itself (or the drawn pill's notch-sized core), so brushing past the wings on the way
+    /// to a menu doesn't open it. Open, it's the whole panel plus a margin so it stays open in use.
     private func hotRect() -> NSRect {
-        let size = state.isExpanded ? state.expandedSize : state.collapsedSize
-        let pad: CGFloat = state.isExpanded ? 12 : 4
-        return NSRect(x: screenFrame.midX - size.width / 2 - pad,
-                      y: screenFrame.maxY - size.height - pad,
-                      width: size.width + pad * 2,
-                      height: size.height + pad + 1)
+        if state.isExpanded {
+            let size = state.expandedSize
+            let pad: CGFloat = 12
+            return NSRect(x: screenFrame.midX - size.width / 2 - pad,
+                          y: screenFrame.maxY - size.height - pad,
+                          width: size.width + pad * 2,
+                          height: size.height + pad + 1)
+        }
+        let n = state.notchSize
+        return NSRect(x: screenFrame.midX - n.width / 2,
+                      y: screenFrame.maxY - n.height,
+                      width: n.width,
+                      height: n.height + 1)
     }
 
     private func trackPointer() {
@@ -372,7 +381,7 @@ final class NotchController {
             if !state.isHovering && openWork == nil {
                 let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.setHovering(true) } }
                 openWork = w
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: w)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: w)
             }
         } else {
             openWork?.cancel(); openWork = nil
