@@ -3,8 +3,8 @@ import SwiftUI
 import ServiceManagement
 import Adhan
 
-/// The welcome: a six-second intro that plays today in fast motion over the user's own
-/// skyline, then a two-step setup card. Done shrinks the window up into the notch.
+/// The welcome: a six-second intro that sweeps through a day, night to now, over the user's
+/// own skyline, then a two-step setup card. Done shrinks the window up into the notch.
 @MainActor
 final class OnboardingWindow: NSObject, NSWindowDelegate {
     static let doneKey = "onboarded.v1"
@@ -138,45 +138,25 @@ private enum Beat {
         return x * x * (3 - 2 * x)
     }
 
-    // Prayer crossings in the fast day (Fajr, Duha, Dhuhr, Asr, Maghrib, Isha): even spacing,
-    // so each name gets its moment whatever the real gaps between prayers are.
-    static let dayStart: Double = 2.0
-    static let firstCrossing: Double = 2.25
-    static let crossingGap: Double = 0.42
+    // The fast day: one continuous sweep of the virtual clock, from about an hour before dawn
+    // to now, on a speed ramp.
+    static let sweepStart: Double = 1.5
     static let settled: Double = 5.5
-    static let kinds: [PrayerKind] = [.fajr, .sunrise, .dhuhr, .asr, .maghrib, .isha]
-    static func crossing(_ i: Int) -> Double { firstCrossing + Double(i) * crossingGap }
-    static let nameLife: Double = 0.4
-}
+    static let cardTick: Double = 5.6
 
-/// A smooth, monotone curve through (time, value) knots (Fritsch–Carlson), flat at both ends,
-/// so the virtual clock speeds up, passes each prayer on cue and eases to a stop.
-private struct MonotoneCurve {
-    let xs: [Double], ys: [Double], ms: [Double]
-
-    init(_ knots: [(Double, Double)]) {
-        let xs = knots.map(\.0), ys = knots.map(\.1)
-        let n = knots.count
-        let d = (0..<(n - 1)).map { (ys[$0 + 1] - ys[$0]) / max(1e-9, xs[$0 + 1] - xs[$0]) }
-        var m = [Double](repeating: 0, count: n)
-        if n > 2 {
-            for i in 1..<(n - 1) where d[i - 1] * d[i] > 0 {
-                let h0 = xs[i] - xs[i - 1], h1 = xs[i + 1] - xs[i]
-                let w1 = 2 * h1 + h0, w2 = h1 + 2 * h0
-                m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i])
-            }
-        }
-        self.xs = xs; self.ys = ys; ms = m
+    /// Sweep progress (0 → 1) for 0 → 1 of its time: u^k / (u^k + (1 − u)^k). Starts and ends
+    /// still, and peaks at k times the average speed halfway through.
+    static let ramp: Double = 3
+    static func sweep(_ t: Double) -> Double {
+        let u = min(1, max(0, (t - sweepStart) / (settled - sweepStart)))
+        let a = pow(u, ramp), b = pow(1 - u, ramp)
+        return a + b > 0 ? a / (a + b) : u
     }
 
-    func value(_ x: Double) -> Double {
-        if x <= xs[0] { return ys[0] }
-        if x >= xs[xs.count - 1] { return ys[ys.count - 1] }
-        let i = (xs.lastIndex { $0 <= x } ?? 0)
-        let h = xs[i + 1] - xs[i]
-        let t = (x - xs[i]) / h, t2 = t * t, t3 = t2 * t
-        return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * ms[i]
-            + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * ms[i + 1]
+    /// Relative speed of the sweep at `t` (1 = average), from the curve's slope.
+    static func speed(_ t: Double) -> Double {
+        let h = 0.01
+        return (sweep(t + h) - sweep(t - h)) / (2 * h) * (settled - sweepStart)
     }
 }
 
@@ -228,6 +208,34 @@ struct OnboardingView: View {
             try? await Task.sleep(for: .seconds(Beat.end + 0.05))
             finished = true
         }
+        .task { await playHaptics() }
+    }
+
+    /// The sweep felt as a dial spinning up and settling: a tick every 35 virtual minutes, so
+    /// sparse, then a rapid ratchet at full speed, then sparse again; a heavy pulse on landing
+    /// at now, and a soft one as the card arrives. After Skip, only the landing.
+    private func playHaptics() async {
+        let spacing: TimeInterval = 35 * 60
+        var lastIndex: Int?
+        var landed = false, carded = false
+        while !Task.isCancelled && !carded {
+            let t = Date().timeIntervalSince(start)
+            if !skipping, let d = store.today, t > Beat.sweepStart, t < Beat.settled {
+                let v0 = Self.sweepFrom(now: store.now, schedule: d)
+                let index = Int(store.now.timeIntervalSince(v0) * Beat.sweep(t) / spacing)
+                if let last = lastIndex, index > last { Haptics.sweepTick(speed: Beat.speed(t)) }
+                lastIndex = index
+            }
+            if !landed && t >= Beat.settled {
+                landed = true
+                Haptics.land()
+            }
+            if landed && t >= Beat.cardTick {
+                carded = true
+                if !skipping { Haptics.open() }
+            }
+            try? await Task.sleep(for: .milliseconds(6))
+        }
     }
 
     /// Reduce Motion: a plain cross-fade from black to the scene as it is now, with the card.
@@ -252,7 +260,6 @@ struct OnboardingView: View {
                            city: store.city, reduceTransparency: reduceTransparency,
                            highContrast: contrast == .increased)
             }
-            names(at: t)
             titleBlock(at: t)
             card(at: t)
             skip(at: t)
@@ -261,22 +268,22 @@ struct OnboardingView: View {
         .clipped()
     }
 
-    /// Before the day starts, just before Fajr; then through each prayer in turn on cue; then
-    /// on to the real time now (the same moment on a later lap of the day, which the sun path
-    /// and the palette draw identically).
+    /// An hour before the dawn at or before now; when that leaves less than 20 hours, the dawn
+    /// before it, so the sweep always passes through a whole day, golden hour and dusk included.
+    static func sweepFrom(now: Date, schedule d: DaySchedule) -> Date {
+        var v0 = d[.fajr].addingTimeInterval(-60 * 60)
+        while v0 > now { v0.addTimeInterval(-86_400) }
+        while now.timeIntervalSince(v0) > 86_400 { v0.addTimeInterval(86_400) }
+        if now.timeIntervalSince(v0) < 20 * 3600 { v0.addTimeInterval(-86_400) }
+        return v0
+    }
+
+    /// Holds before dawn while the scene opens, then one smooth sweep on the speed ramp to now
+    /// (an earlier lap of the day draws the same as today).
     private func virtualTime(at t: Double, schedule: DaySchedule?) -> Date {
         guard let d = schedule, t < Beat.settled else { return store.now }
-        let v0 = d[.fajr].addingTimeInterval(-30 * 60)
-        guard t > Beat.dayStart else { return v0 }
-        let isha = d[.isha]
-        var end = store.now
-        while end < isha.addingTimeInterval(10 * 60) { end.addTimeInterval(86_400) }
-        var knots: [(Double, Double)] = [(Beat.dayStart, 0)]
-        for (i, k) in Beat.kinds.enumerated() {
-            knots.append((Beat.crossing(i), d[k].timeIntervalSince(v0)))
-        }
-        knots.append((Beat.settled, end.timeIntervalSince(v0)))
-        return v0.addingTimeInterval(MonotoneCurve(knots).value(t))
+        let v0 = Self.sweepFrom(now: store.now, schedule: d)
+        return v0.addingTimeInterval(store.now.timeIntervalSince(v0) * Beat.sweep(t))
     }
 
     /// Before a location is set: a schedule for this time zone's longitude, so the intro still
@@ -291,27 +298,6 @@ struct OnboardingView: View {
     // MARK: Words
 
     private static let skyTextY: CGFloat = 104
-
-    /// Each prayer's name as the fast day crosses it: rises 6 pt and fades in, then fades out.
-    @ViewBuilder private func names(at t: Double) -> some View {
-        if t > Beat.firstCrossing - 0.1 && t < Beat.crossing(Beat.kinds.count) {
-            let i = Int(((t - Beat.firstCrossing + 0.02) / Beat.crossingGap).rounded(.down))
-            if i >= 0 && i < Beat.kinds.count {
-                let s = t - (Beat.crossing(i) - 0.02)
-                let inA = Beat.ease(s, 0, 0.13)
-                let outA = 1 - Beat.ease(s, Beat.nameLife - 0.13, Beat.nameLife)
-                Text(Beat.kinds[i].windowTitle)
-                    .font(.system(size: 26, weight: .light, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .shadow(color: .black.opacity(0.25), radius: 10)
-                    .opacity(min(inA, outA))
-                    .offset(y: 6 * (1 - inA))
-                    .frame(width: Self.size.width)
-                    .position(x: Self.size.width / 2, y: Self.skyTextY)
-                    .allowsHitTesting(false)
-            }
-        }
-    }
 
     /// "Halo" fades in as the day settles, then drifts up and shrinks for the card.
     private func titleBlock(at t: Double) -> some View {
@@ -376,8 +362,8 @@ struct OnboardingView: View {
 
 // MARK: - Scene
 
-/// The app's own sky at a given moment: the open notch's background and stars, the faint sun
-/// path, the sun or moon on it, and the city in depth, here filling the whole window.
+/// The app's own sky at a given moment: the open notch's background and stars, the sun or
+/// moon drifting through it with no path drawn, and the city in depth, filling the window.
 private struct IntroScene: View {
     let t: Double
     let time: Date
@@ -393,13 +379,18 @@ private struct IntroScene: View {
     var body: some View {
         let size = OnboardingView.size
         let path = SunPath(size: Self.skySize, schedule: schedule)
-        let sun = path.point(time)
-        let rise = smoothstep(-5, 5, path.horizonY - sun.y)
+        let f = path.fraction(time)
+        let sun = path.point(fraction: f)
+        let moon = path.point(fraction: (f + 0.5).truncatingRemainder(dividingBy: 1))
+        // How far each body is above the horizon, faded in over its last few points so it
+        // slips behind the skyline rather than popping.
+        let sunUp = smoothstep(-4, 18, path.horizonY - sun.y)
+        let moonUp = smoothstep(-4, 18, path.horizonY - moon.y)
         let headroom: CGFloat = 110
         let iris = Beat.ease(t, 0, 1.25)
         let reveal = Beat.ease(t, 0, 0.7)
-        let lines = Beat.ease(t, 1.0, 1.9)
-        let warm = Beat.ease(t, 1.0, 2.0) * (1 - Beat.ease(t, 2.2, 2.9))
+        let bodies = Beat.ease(t, 0.6, 1.6)
+        let warm = Beat.ease(t, 1.0, 2.0) * (1 - Beat.ease(t, 2.4, 3.2))
 
         ZStack(alignment: .topLeading) {
             SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: reduceTransparency,
@@ -414,28 +405,23 @@ private struct IntroScene: View {
 
             ShootingStar(t: t)
 
+            // The sun and moon: soft glows with no path, behind the skyline.
+            if moonUp > 0 {
+                IntroMoon(phase: MoonPhase.fraction(at: now))
+                    .position(moon)
+                    .opacity(moonUp * bodies)
+            }
+            if sunUp > 0 {
+                IntroSun(glow: palette.glowColor)
+                    .position(sun)
+                    .opacity(sunUp * bodies)
+            }
+
             Landscape(palette: palette, seed: daySeed, horizon: headroom, city: city,
-                      orbX: sun.x + 20, orbAbove: sun.y < path.horizonY, waterfront: false,
-                      rise: layerRise)
+                      orbX: (sunUp >= moonUp ? sun.x : moon.x) + 20, orbAbove: sunUp > 0 || moonUp > 0,
+                      waterfront: false, rise: layerRise)
                 .frame(width: size.width + 40, height: headroom + size.height - path.horizonY)
                 .offset(x: -20, y: path.horizonY - headroom)
-
-            Group {
-                PathLines(path: path, schedule: schedule, accent: palette.accentColor, highContrast: highContrast)
-                    .frame(width: Self.skySize.width, height: Self.skySize.height)
-                if rise < 1 {
-                    Rectangle()
-                        .fill(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)],
-                                             startPoint: .top, endPoint: .bottom))
-                        .frame(width: 1, height: max(0, sun.y - path.horizonY))
-                        .position(x: sun.x, y: (sun.y + path.horizonY) / 2)
-                        .opacity(1 - rise)
-                }
-                CelestialOrb(rise: rise, palette: palette, moonPhase: MoonPhase.fraction(at: now),
-                             grabbed: false, snapped: false)
-                    .position(sun)
-            }
-            .opacity(lines)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .opacity(reveal)
@@ -463,6 +449,45 @@ private struct IntroScene: View {
 
     private var daySeed: UInt64 {
         UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400)))
+    }
+}
+
+/// The intro's sun: a small warm core inside a wide, faint bloom.
+private struct IntroSun: View {
+    let glow: Color
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [glow.opacity(0.35), glow.opacity(0.1), .clear],
+                                     center: .center, startRadius: 0, endRadius: 70))
+                .frame(width: 140, height: 140)
+            Circle()
+                .fill(Color(hex: 0xFFF6E2))
+                .frame(width: 11, height: 11)
+                .blur(radius: 0.8)
+                .shadow(color: glow.opacity(0.8), radius: 8)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The intro's moon: its real phase, a little dimmed, with a cool halo.
+private struct IntroMoon: View {
+    let phase: Double
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [Color(hex: 0xDDE4FF).opacity(0.16), .clear],
+                                     center: .center, startRadius: 0, endRadius: 40))
+                .frame(width: 80, height: 80)
+            MoonDisc(phase: phase)
+                .frame(width: 12, height: 12)
+                .opacity(0.85)
+                .shadow(color: Color(hex: 0xDDE4FF).opacity(0.4), radius: 5)
+        }
+        .allowsHitTesting(false)
     }
 }
 
