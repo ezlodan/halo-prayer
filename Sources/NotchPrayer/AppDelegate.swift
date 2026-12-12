@@ -7,13 +7,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let store = PrayerStore()
     private var notch: NotchController!
     private var statusItem: NSStatusItem!
+    private let onboarding = OnboardingWindow()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         notch = NotchController(store: store)
         notch.show()
         notch.state.showLocationMenu = { [weak self] in self?.popLocationMenu() }
-        store.start()
+        let firstRun = OnboardingWindow.needed
+        store.start(requestLocation: !firstRun)
         setUpStatusItem()
+
+        if firstRun {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.onboarding.show(store: self.store, notch: self.notch)
+                }
+            }
+        }
 
         // `--preview-open`: hold the notch open (for checking the design or taking screenshots).
         if CommandLine.arguments.contains("--preview-open") {
@@ -112,6 +123,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
+        let welcome = NSMenuItem(title: "Show Welcome…", action: #selector(showWelcome), keyEquivalent: "")
+        welcome.target = self
+        menu.addItem(welcome)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Notch Prayer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
@@ -164,6 +178,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func pickMadhab(_ sender: NSMenuItem) {
         store.madhab = sender.tag == 2 ? .hanafi : .shafi
     }
+
+    @objc private func showWelcome() { onboarding.show(store: store, notch: notch) }
 
     @objc private func useCurrentLocation() { store.useCurrentLocation() }
 
