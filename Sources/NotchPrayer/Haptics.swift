@@ -81,9 +81,16 @@ enum Haptics {
         later(0.11, 4, .alignment)
     }
 
-    /// One tooth of the intro's spinning dial: soft while slow, firmer at speed; at most one
-    /// every 35 ms.
-    static func sweepTick(speed: Double) { play(speed > 1.6 ? 4 : 3, fallback: .generic, minGap: 0.035) }
+    /// One tooth of the intro's dial: the strongest click at speed, a firm one where it is
+    /// slow, never weak; at most one every 30 ms.
+    static func sweepTick(speed: Double) { play(speed > 0.6 ? 6 : 5, fallback: .generic, minGap: 0.03) }
+
+    /// The intro's sun clearing the skyline, or setting behind it: a strong click with a
+    /// firm echo.
+    static func pulse() {
+        play(6, fallback: .levelChange, minGap: 0)
+        later(0.055, 5, .alignment)
+    }
 
     /// The intro's sweep landing on now: heavy, with a short echo.
     static func land() {
