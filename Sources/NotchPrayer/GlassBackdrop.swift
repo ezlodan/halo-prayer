@@ -18,7 +18,7 @@ import ScreenCaptureKit
 /// 3. SwiftUI draws the result under the scene, then adds the time-of-day tint and a specular
 ///    rim on top.
 ///
-/// Needs Screen Recording permission for Notch Prayer. Without it, the system glass is used.
+/// Needs Screen Recording permission for Halo. Without it, the system glass is used.
 @MainActor
 final class GlassBackdrop: NSObject, ObservableObject {
     @Published private(set) var image: CGImage?

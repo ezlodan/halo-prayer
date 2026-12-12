@@ -1,4 +1,4 @@
-# Notch Prayer
+# Halo (listed as Halo Prayer)
 
 A macOS notch app for the five daily prayers. Minimal when closed, expressive when you hover.
 
@@ -19,7 +19,7 @@ A macOS notch app for the five daily prayers. Minimal when closed, expressive wh
 ./build.sh run
 ```
 
-This builds a release binary with Swift Package Manager, wraps it into `build/Notch Prayer.app`, ad-hoc signs it and launches it. Settings live in the moon icon in the menu bar.
+This builds a release binary with Swift Package Manager, wraps it into `build/Halo Prayer.app`, ad-hoc signs it and launches it. Settings live in the moon icon in the menu bar.
 
 ## Prayer times
 
