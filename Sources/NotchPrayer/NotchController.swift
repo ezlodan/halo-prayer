@@ -284,6 +284,19 @@ final class NotchController {
         syncMouseEvents()
     }
 
+    /// Briefly opens the notch (like an arrival, without the haptic) so it's clear where the app lives.
+    func peek() {
+        withAnimation(Motion.open) { state.isArrival = true }
+        syncMouseEvents()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.store.arrival == nil else { return }
+                withAnimation(Motion.close) { self.state.isArrival = false }
+                self.syncMouseEvents()
+            }
+        }
+    }
+
     private func arrivalChanged(_ on: Bool) {
         withAnimation(on ? Motion.open : Motion.close) { state.isArrival = on }
         syncMouseEvents()

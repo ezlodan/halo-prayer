@@ -63,7 +63,7 @@ final class PrayerStore: ObservableObject {
 
     // MARK: Lifecycle
 
-    func start() {
+    func start(requestLocation: Bool = true) {
         recompute()
         location.onUpdate = { [weak self] loc in
             Task { @MainActor in self?.didLocate(loc) }
@@ -71,7 +71,7 @@ final class PrayerStore: ObservableObject {
         location.onDenied = { [weak self] in
             Task { @MainActor in self?.locationDenied = true }
         }
-        if !isManualLocation { location.request() }
+        if requestLocation && !isManualLocation { location.request() }
 
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
