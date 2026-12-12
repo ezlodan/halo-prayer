@@ -18,6 +18,15 @@ struct Landscape: View {
     var orbX: CGFloat? = nil
     var orbAbove = true
     var waterfront = false
+    /// The welcome intro raises the three city layers from below the horizon, each with its
+    /// own offset (pt, downwards) and opacity. Settled is all zero and fully opaque.
+    var rise: LayerRise = .settled
+
+    struct LayerRise: Equatable {
+        var far: CGFloat = 0, mid: CGFloat = 0, near: CGFloat = 0
+        var farAlpha = 1.0, midAlpha = 1.0, nearAlpha = 1.0
+        static let settled = LayerRise()
+    }
 
     var body: some View {
         Group {
@@ -71,15 +80,19 @@ struct Landscape: View {
         let layers = SkylineCache.layers(seed: seed, city: city, width: w, ground: g)
         let far = layers.far
         let farColor = palette.hills[0].mix(palette.haze, 0.6)
-        ctx.fill(far.path, with: .linearGradient(Gradient(colors: [farColor.color, palette.haze.color]),
-                                                  startPoint: CGPoint(x: 0, y: g - 40), endPoint: CGPoint(x: 0, y: g)))
-        if night > 0 { ctx.fill(litWindows(far.bodies, seed: seed &+ 31, chance: 0.12), with: .color(lamp.opacity(0.4 * night))) }
+        risen(&ctx, by: rise.far, alpha: rise.farAlpha, above: g + 1, width: w) { c in
+            c.fill(far.path, with: .linearGradient(Gradient(colors: [farColor.color, palette.haze.color]),
+                                                   startPoint: CGPoint(x: 0, y: g - 40), endPoint: CGPoint(x: 0, y: g)))
+            if night > 0 { c.fill(litWindows(far.bodies, seed: seed &+ 31, chance: 0.12), with: .color(lamp.opacity(0.4 * night))) }
+        }
 
         // 2. The skyline: landmarks, towers, mosques and minarets.
         let mid = layers.mid
         let midColor = palette.hills[1].mix(palette.haze, 0.12)
-        ctx.fill(mid.path, with: .color(midColor.color))
-        if night > 0 { ctx.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night))) }
+        risen(&ctx, by: rise.mid, alpha: rise.midAlpha, above: g + 2, width: w) { c in
+            c.fill(mid.path, with: .color(midColor.color))
+            if night > 0 { c.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night))) }
+        }
 
         // A soft band of haze at street level separates the skyline from the rooftops.
         ctx.fill(Path(CGRect(x: 0, y: g - 6, width: w, height: 14)),
@@ -89,10 +102,26 @@ struct Landscape: View {
 
         // 3. Near rooftops, darkest, a little lower.
         let near = layers.near
-        ctx.fill(near.path, with: .color(palette.hills[2].mix(palette.hills[3], 0.4).color))
+        risen(&ctx, by: rise.near, alpha: rise.nearAlpha, above: g + 11, width: w) { c in
+            c.fill(near.path, with: .color(palette.hills[2].mix(palette.hills[3], 0.4).color))
+        }
         ctx.fill(Path(CGRect(x: 0, y: g + 9, width: w, height: size.height - g - 9)),
                  with: .linearGradient(Gradient(colors: [palette.hills[2].mix(palette.hills[3], 0.4).color, palette.hills[3].color]),
                                        startPoint: CGPoint(x: 0, y: g + 9), endPoint: CGPoint(x: 0, y: g + 40)))
+    }
+
+    /// Draws one city layer, pushed down by `offset` and cut off at the street line `above`, so
+    /// it rises out of the ground rather than sliding over it. Settled layers draw directly.
+    private func risen(_ ctx: inout GraphicsContext, by offset: CGFloat, alpha: Double, above clipY: CGFloat,
+                       width w: CGFloat, _ body: (inout GraphicsContext) -> Void) {
+        if offset == 0 && alpha >= 1 { body(&ctx); return }
+        guard alpha > 0.001 else { return }
+        ctx.drawLayer { layer in
+            layer.clip(to: Path(CGRect(x: -10, y: -400, width: w + 20, height: clipY + 400)))
+            layer.translateBy(x: 0, y: offset)
+            layer.opacity = alpha
+            body(&layer)
+        }
     }
 
     private func draw(_ ctx: inout GraphicsContext, size: CGSize, time: Double) {

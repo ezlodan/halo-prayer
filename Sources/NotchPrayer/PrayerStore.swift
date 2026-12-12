@@ -217,6 +217,11 @@ final class PrayerStore: ObservableObject {
     /// only blends into the next one in the half hour or so before it begins.
     func palette(at t: Date) -> Palette {
         guard let d = today else { return .isha }
+        return Self.palette(at: t, schedule: d)
+    }
+
+    /// The same colours for any schedule (the welcome intro uses it before a location is set).
+    nonisolated static func palette(at t: Date, schedule d: DaySchedule) -> Palette {
         let noon = d[.dhuhr]
         var keyed: [(Date, Palette)] = [
             (d[.fajr], Palette.fajr), (d[.sunrise], Palette.sunrise),
