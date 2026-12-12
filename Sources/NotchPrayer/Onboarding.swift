@@ -130,7 +130,7 @@ final class WelcomeWindow: NSWindow {
 
 /// Every beat of the intro, as a function of seconds since the window opened.
 private enum Beat {
-    static let end: Double = 7.0
+    static let end: Double = 5.5
 
     /// 0 → 1 between `a` and `b`, eased in and out.
     static func ease(_ t: Double, _ a: Double, _ b: Double) -> Double {
@@ -140,24 +140,31 @@ private enum Beat {
 
     // The day: one pass of the sun from left to right, just before sunrise to just after
     // sunset, then a short cross-fade from dusk to the sky as it is now.
-    static let sweepStart: Double = 1.1
-    static let sweepEnd: Double = 5.6
-    static let landed: Double = 6.4
-    static let cardTick: Double = 6.5
+    static let sweepStart: Double = 0.9
+    static let sweepEnd: Double = 4.1
+    static let landed: Double = 4.9
+    static let cardTick: Double = 5.0
     /// Where Skip jumps to: just before the landing, with the card on its way.
-    static let skipTo: Double = 6.3
+    static let skipTo: Double = 4.8
 
-    /// Sweep progress (0 → 1): smoothstep, so it eases in and out and peaks at only 1.5 times
-    /// the average speed halfway through.
+    /// Steepness of the sweep's ramp: its peak speed, as a multiple of the average.
+    static let ramp: Double = 2.4
+
+    /// Sweep progress (0 → 1): u^k / (u^k + (1 − u)^k), a strong, symmetric ease in and out.
+    /// The sun starts from rest and lingers just after rising, whips through midday at
+    /// `ramp` times the average speed, then brakes smoothly into sunset.
     static func sweep(_ t: Double) -> Double {
         let u = min(1, max(0, (t - sweepStart) / (sweepEnd - sweepStart)))
-        return u * u * (3 - 2 * u)
+        let a = pow(u, ramp), b = pow(1 - u, ramp)
+        return a + b > 0 ? a / (a + b) : u
     }
 
     /// Relative speed of the sweep at `t` (1 = average).
     static func speed(_ t: Double) -> Double {
         let u = min(1, max(0, (t - sweepStart) / (sweepEnd - sweepStart)))
-        return 6 * u * (1 - u)
+        guard u > 0, u < 1 else { return 0 }
+        let f = sweep(t)
+        return ramp * f * (1 - f) / (u * (1 - u))
     }
 
     /// Dusk to now, as the title appears.
@@ -342,9 +349,9 @@ struct OnboardingView: View {
 
     /// "Halo" fades in as the day settles, then drifts up and shrinks for the card.
     private func titleBlock(at t: Double) -> some View {
-        let appear = Beat.ease(t, 5.45, 5.95)
-        let sub = Beat.ease(t, 5.7, 6.2)
-        let drift = Beat.ease(t, 6.1, 6.75)
+        let appear = Beat.ease(t, 3.95, 4.45)
+        let sub = Beat.ease(t, 4.2, 4.7)
+        let drift = Beat.ease(t, 4.6, 5.25)
         let y = Self.skyTextY + (60 - Self.skyTextY) * drift
         return VStack(spacing: 6) {
             Text("Halo")
@@ -367,7 +374,7 @@ struct OnboardingView: View {
     private static let cardHeight: CGFloat = 250
 
     private func card(at t: Double) -> some View {
-        let a = Beat.ease(t, 6.35, 6.95)
+        let a = Beat.ease(t, 4.85, 5.45)
         return SetupCard(store: store, state: state, onFinish: onFinish)
             .frame(width: Self.size.width - 32, height: Self.cardHeight)
             .offset(x: 16, y: Self.size.height - 16 - Self.cardHeight + 70 * (1 - a))
@@ -376,7 +383,7 @@ struct OnboardingView: View {
     }
 
     @ViewBuilder private func skip(at t: Double) -> some View {
-        let a = Beat.ease(t, 0.4, 0.9) * (1 - Beat.ease(t, 5.2, 5.6))
+        let a = Beat.ease(t, 0.33, 0.74) * (1 - Beat.ease(t, 3.7, 4.1))
         if a > 0.001 && !skipping {
             Button("Skip") { skipIntro() }
                 .buttonStyle(.plain)
@@ -431,13 +438,13 @@ private struct IntroScene: View {
         let moon = path.point(fraction: (path.fraction(now) + 0.5).truncatingRemainder(dividingBy: 1))
         // How far each body is above the horizon, faded over its last few points so it
         // slips behind the skyline rather than popping.
-        let sunShown = sweeping ? Beat.ease(t, 0.6, 1.6) : (day.isDay(now) ? toNow : 0)
+        let sunShown = sweeping ? Beat.ease(t, 0.49, 1.31) : (day.isDay(now) ? toNow : 0)
         let sunUp = smoothstep(-4, 18, horizonY - sun.y) * sunShown
         let moonUp = sweeping || day.isDay(now) ? 0 : smoothstep(-4, 18, horizonY - moon.y) * toNow
         let headroom: CGFloat = 110
-        let iris = Beat.ease(t, 0, 1.25)
-        let reveal = Beat.ease(t, 0, 0.7)
-        let warm = Beat.ease(t, 0.8, 1.8) * (1 - Beat.ease(t, 2.2, 3.0))
+        let iris = Beat.ease(t, 0, 1.02)
+        let reveal = Beat.ease(t, 0, 0.57)
+        let warm = Beat.ease(t, 0.65, 1.47) * (1 - Beat.ease(t, 1.68, 2.25))
 
         ZStack(alignment: .topLeading) {
             SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: reduceTransparency,
@@ -489,7 +496,7 @@ private struct IntroScene: View {
 
     /// Far haze city first, then the skyline, then the near rooftops, up before the sun rises.
     private var layerRise: Landscape.LayerRise {
-        let far = Beat.ease(t, 0.9, 1.65), mid = Beat.ease(t, 1.05, 1.8), near = Beat.ease(t, 1.2, 1.95)
+        let far = Beat.ease(t, 0.74, 1.35), mid = Beat.ease(t, 0.86, 1.47), near = Beat.ease(t, 0.98, 1.6)
         return .init(far: 60 * (1 - far), mid: 40 * (1 - mid), near: 25 * (1 - near),
                      farAlpha: min(1, far * 1.6), midAlpha: min(1, mid * 1.6), nearAlpha: min(1, near * 1.6))
     }
