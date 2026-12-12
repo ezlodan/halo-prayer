@@ -109,9 +109,19 @@ enum Motion {
     static var layer: AnyTransition {
         .asymmetric(insertion: .opacity.animation(fadeIn), removal: .opacity.animation(fadeOut))
     }
+    /// The sky, glass and rim appear at once on open: the growing notch outline reveals them,
+    /// so nothing semi-transparent stacks up mid-animation (that stacking read as a ghost).
+    static var reveal: AnyTransition {
+        .asymmetric(insertion: .identity, removal: .opacity.animation(fadeOut))
+    }
+    /// Text, cards and the scene arrive once the notch is mostly open, over a solid sky.
+    static var content: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.timingCurve(0.25, 0, 0.2, 1, duration: 0.22).delay(0.14)),
+                    removal: .opacity.animation(.timingCurve(0.4, 0, 1, 1, duration: 0.1)))
+    }
     /// The closed content waits until the notch has nearly finished shrinking.
     static var collapsedLayer: AnyTransition {
         .asymmetric(insertion: .opacity.animation(.timingCurve(0.25, 0, 0.2, 1, duration: 0.3).delay(0.2)),
-                    removal: .opacity.animation(fadeOut))
+                    removal: .opacity.animation(.linear(duration: 0.08)))
     }
 }

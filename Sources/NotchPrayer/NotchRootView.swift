@@ -16,7 +16,11 @@ struct NotchRootView: View {
         let radius: CGFloat = expanded ? 30 : (minimal ? 12 : 11)
         let high = contrast == .increased
         // While scrubbing, the whole notch takes on the colours of the moment under the cursor.
-        let palette = store.palette(at: scrub.time ?? store.now)
+        // Outside a scrub the colours step once a minute, not every second: a colour change
+        // re-renders the blurred glow and the sky, which kept the GPU busy all day for no
+        // visible difference.
+        let minute = Date(timeIntervalSinceReferenceDate: (store.now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
+        let palette = store.palette(at: scrub.time ?? minute)
         let shape = NotchShape(topRadius: flare, bottomRadius: radius)
         let glassFade = expanded && state.glassFade && !reduceTransparency && !high
         let _ = GlassDebug.log(expanded: expanded, style: state.glassFade,
@@ -36,7 +40,7 @@ struct NotchRootView: View {
             ZStack {
                 if glassFade {
                     GlassNotchBase(shape: shape, tint: palette.hills[1].mix(palette.skyBottom, 0.45))
-                        .transition(Motion.layer)
+                        .transition(Motion.reveal)
                 }
                 ZStack {
                     // In the minimal style the closed notch is just the hardware notch: nothing drawn.
@@ -46,7 +50,7 @@ struct NotchRootView: View {
                                       reduceTransparency: reduceTransparency, highContrast: high)
                             .padding(.horizontal, flare)
                             .clipShape(shape)
-                            .transition(Motion.layer)
+                            .transition(Motion.reveal)
                     }
                 }
                 // From the horizon down, the sky dissolves into the glass beneath.
@@ -65,7 +69,7 @@ struct NotchRootView: View {
                     shape
                         .stroke(Color.white.opacity(high ? 0.8 : 0.12), lineWidth: high ? 1.5 : 0.75)
                         .mask(LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .center))
-                        .transition(Motion.layer)
+                        .transition(Motion.reveal)
                 }
             }
 
@@ -73,7 +77,7 @@ struct NotchRootView: View {
                 if expanded {
                     ExpandedView(palette: palette, glassFade: glassFade)
                         .clipShape(NotchShape(topRadius: 0, bottomRadius: radius))
-                        .transition(Motion.layer)
+                        .transition(Motion.content)
                 } else if minimal {
                     MinimalCollapsedView(palette: palette)
                         .transition(Motion.collapsedLayer)

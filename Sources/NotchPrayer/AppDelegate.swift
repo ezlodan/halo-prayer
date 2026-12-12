@@ -91,26 +91,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
         let styles = NSMenu()
-        for (title, glass) in [("Glass Fade", true), ("Classic", false)] {
-            let item = NSMenuItem(title: title, action: #selector(pickStyle(_:)), keyEquivalent: "")
-            item.target = self
-            item.tag = glass ? 1 : 0
-            item.state = notch.state.glassFade == glass ? .on : .off
-            styles.addItem(item)
-        }
+        // These rows keep the menu open when clicked, so several options can be changed in one go.
+        let n = notch!
+        styles.addItem(StayOpenMenuRow.item("Glass Fade", isOn: { n.state.glassFade }) {
+            n.state.glassFade = true; n.updateBackdrop()
+        })
+        styles.addItem(StayOpenMenuRow.item("Classic", isOn: { !n.state.glassFade }) {
+            n.state.glassFade = false; n.updateBackdrop()
+        })
         styles.addItem(.separator())
-        for (title, water) in [("City Skyline", false), ("Waterfront", true)] {
-            let item = NSMenuItem(title: title, action: #selector(pickScenery(_:)), keyEquivalent: "")
-            item.target = self
-            item.tag = water ? 1 : 0
-            item.state = notch.state.waterfront == water ? .on : .off
-            styles.addItem(item)
-        }
+        styles.addItem(StayOpenMenuRow.item("City Skyline", isOn: { !n.state.waterfront }) { n.state.waterfront = false })
+        styles.addItem(StayOpenMenuRow.item("Waterfront", isOn: { n.state.waterfront }) { n.state.waterfront = true })
         styles.addItem(.separator())
-        let minimal = NSMenuItem(title: "Minimal Notch", action: #selector(toggleMinimal), keyEquivalent: "")
-        minimal.target = self
-        minimal.state = notch.state.minimal ? .on : .off
-        styles.addItem(minimal)
+        styles.addItem(StayOpenMenuRow.item("Minimal Notch", isOn: { n.state.minimal }) {
+            withAnimation(Motion.close) { n.state.minimal.toggle() }
+        })
         styleItem.submenu = styles
         menu.addItem(styleItem)
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
@@ -172,17 +167,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func useCurrentLocation() { store.useCurrentLocation() }
 
-    @objc private func pickStyle(_ sender: NSMenuItem) {
-        notch.state.glassFade = sender.tag == 1
-        notch.updateBackdrop()
-    }
-
-    @objc private func pickScenery(_ sender: NSMenuItem) { notch.state.waterfront = sender.tag == 1 }
-
-    @objc private func toggleMinimal() {
-        withAnimation(Motion.close) { notch.state.minimal.toggle() }
-    }
-
     @objc private func setCity() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
@@ -217,5 +201,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch {
             NSSound.beep()
         }
+    }
+}
+
+
+/// A checkable menu row drawn as a custom view. Menu items with views don't close the menu
+/// when clicked, so the Style menu stays open while several options are changed; clicking
+/// elsewhere or pressing Escape closes it as usual.
+@MainActor
+final class StayOpenMenuRow: NSView {
+    private let title: String
+    private let isOn: () -> Bool
+    private let action: () -> Void
+    private var tracking: NSTrackingArea?
+
+    static func item(_ title: String, isOn: @escaping () -> Bool, action: @escaping () -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.view = StayOpenMenuRow(title: title, isOn: isOn, action: action)
+        return item
+    }
+
+    init(title: String, isOn: @escaping () -> Bool, action: @escaping () -> Void) {
+        self.title = title; self.isOn = isOn; self.action = action
+        let font = NSFont.menuFont(ofSize: 0)
+        let w = (title as NSString).size(withAttributes: [.font: font]).width + 60
+        super.init(frame: NSRect(x: 0, y: 0, width: max(180, ceil(w)), height: 24))
+        autoresizingMask = [.width]
+        setAccessibilityElement(true)
+        setAccessibilityRole(.menuItem)
+        setAccessibilityLabel(title)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private var highlighted: Bool { enclosingMenuItem?.isHighlighted ?? false }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracking { removeTrackingArea(t) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                               owner: self, userInfo: nil)
+        addTrackingArea(t); tracking = t
+    }
+    override func mouseEntered(with event: NSEvent) { needsDisplay = true }
+    override func mouseExited(with event: NSEvent) { needsDisplay = true }
+
+    override func mouseUp(with event: NSEvent) {
+        action()
+        // Refresh every row in this menu, since the options in a group are exclusive.
+        enclosingMenuItem?.menu?.items.forEach { $0.view?.needsDisplay = true }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let hot = highlighted || (window.map { bounds.contains(convert($0.mouseLocationOutsideOfEventStream, from: nil)) } ?? false)
+        if hot {
+            NSColor.selectedContentBackgroundColor.setFill()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: 5, dy: 0), xRadius: 6, yRadius: 6).fill()
+        }
+        let color: NSColor = hot ? .selectedMenuItemTextColor : .labelColor
+        let font = NSFont.menuFont(ofSize: 0)
+        if isOn(), let check = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: font.pointSize - 1, weight: .semibold)
+                .applying(.init(paletteColors: [color]))) {
+            let size = check.size
+            check.draw(in: NSRect(x: 12, y: (bounds.height - size.height) / 2, width: size.width, height: size.height))
+        }
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        let h = (title as NSString).size(withAttributes: attrs).height
+        (title as NSString).draw(at: NSPoint(x: 30, y: (bounds.height - h) / 2), withAttributes: attrs)
     }
 }
