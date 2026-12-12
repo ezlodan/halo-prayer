@@ -3,8 +3,8 @@ import SwiftUI
 import ServiceManagement
 import Adhan
 
-/// The welcome: a six-second intro that sweeps through a day, night to now, over the user's
-/// own skyline, then a two-step setup card. Done shrinks the window up into the notch.
+/// The welcome: a seven-second intro in which the sun crosses the user's own skyline once,
+/// sunrise to sunset, then settles on now under a two-step setup card. Done shrinks the window up into the notch.
 @MainActor
 final class OnboardingWindow: NSObject, NSWindowDelegate {
     static let doneKey = "onboarded.v1"
@@ -130,7 +130,7 @@ final class WelcomeWindow: NSWindow {
 
 /// Every beat of the intro, as a function of seconds since the window opened.
 private enum Beat {
-    static let end: Double = 6.2
+    static let end: Double = 7.0
 
     /// 0 → 1 between `a` and `b`, eased in and out.
     static func ease(_ t: Double, _ a: Double, _ b: Double) -> Double {
@@ -138,25 +138,68 @@ private enum Beat {
         return x * x * (3 - 2 * x)
     }
 
-    // The fast day: one continuous sweep of the virtual clock, from about an hour before dawn
-    // to now, on a speed ramp.
-    static let sweepStart: Double = 1.5
-    static let settled: Double = 5.5
-    static let cardTick: Double = 5.6
+    // The day: one pass of the sun from left to right, just before sunrise to just after
+    // sunset, then a short cross-fade from dusk to the sky as it is now.
+    static let sweepStart: Double = 1.1
+    static let sweepEnd: Double = 5.6
+    static let landed: Double = 6.4
+    static let cardTick: Double = 6.5
+    /// Where Skip jumps to: just before the landing, with the card on its way.
+    static let skipTo: Double = 6.3
 
-    /// Sweep progress (0 → 1) for 0 → 1 of its time: u^k / (u^k + (1 − u)^k). Starts and ends
-    /// still, and peaks at k times the average speed halfway through.
-    static let ramp: Double = 3
+    /// Sweep progress (0 → 1): smoothstep, so it eases in and out and peaks at only 1.5 times
+    /// the average speed halfway through.
     static func sweep(_ t: Double) -> Double {
-        let u = min(1, max(0, (t - sweepStart) / (settled - sweepStart)))
-        let a = pow(u, ramp), b = pow(1 - u, ramp)
-        return a + b > 0 ? a / (a + b) : u
+        let u = min(1, max(0, (t - sweepStart) / (sweepEnd - sweepStart)))
+        return u * u * (3 - 2 * u)
     }
 
-    /// Relative speed of the sweep at `t` (1 = average), from the curve's slope.
+    /// Relative speed of the sweep at `t` (1 = average).
     static func speed(_ t: Double) -> Double {
-        let h = 0.01
-        return (sweep(t + h) - sweep(t - h)) / (2 * h) * (settled - sweepStart)
+        let u = min(1, max(0, (t - sweepStart) / (sweepEnd - sweepStart)))
+        return 6 * u * (1 - u)
+    }
+
+    /// Dusk to now, as the title appears.
+    static func toNow(_ t: Double) -> Double { ease(t, sweepEnd, landed) }
+}
+
+/// The intro's day: the sun crosses the window once, from the far left before sunrise to the
+/// far right after sunset, low behind the skyline at both ends.
+struct IntroDay {
+    let rise: Date
+    let set: Date
+    let from: Date
+    let to: Date
+
+    static let margin: TimeInterval = 35 * 60
+    /// Elevation (in points) at which the sun clears the skyline.
+    static let clearance: CGFloat = 34
+
+    init(schedule d: DaySchedule) {
+        rise = d[.sunrise]
+        set = max(d[.maghrib], rise.addingTimeInterval(3600))
+        from = rise.addingTimeInterval(-Self.margin)
+        to = set.addingTimeInterval(Self.margin)
+    }
+
+    /// The virtual clock for sweep progress `p` (0 → 1).
+    func time(_ p: Double) -> Date { from.addingTimeInterval(to.timeIntervalSince(from) * p) }
+
+    func isDay(_ date: Date) -> Bool { date > rise && date < set }
+
+    /// Height above the horizon, 0 at sunrise and sunset and 1 at its highest; negative
+    /// (behind the ground) in the margins.
+    func elevation(_ date: Date) -> Double {
+        sin(.pi * date.timeIntervalSince(rise) / set.timeIntervalSince(rise))
+    }
+
+    static func peak(horizonY: CGFloat) -> CGFloat { horizonY - 40 }
+
+    func point(_ date: Date, width: CGFloat, horizonY: CGFloat) -> CGPoint {
+        let q = date.timeIntervalSince(from) / to.timeIntervalSince(from)
+        return CGPoint(x: 18 + (width - 36) * CGFloat(q),
+                       y: horizonY - Self.peak(horizonY: horizonY) * CGFloat(elevation(date)))
     }
 }
 
@@ -211,22 +254,33 @@ struct OnboardingView: View {
         .task { await playHaptics() }
     }
 
-    /// The sweep felt as a dial spinning up and settling: a tick every 35 virtual minutes, so
-    /// sparse, then a rapid ratchet at full speed, then sparse again; a heavy pulse on landing
-    /// at now, and a soft one as the card arrives. After Skip, only the landing.
+    /// The sweep felt as a dial swelling and settling: a strong tick every 15 virtual minutes,
+    /// sparse at the ends and a dense, even ratchet at full speed; a firm pulse as the sun
+    /// clears the skyline and another as it sets behind it; a heavy double pulse on landing at
+    /// now, and a soft one as the card arrives. After Skip, only the landing.
     private func playHaptics() async {
-        let spacing: TimeInterval = 35 * 60
+        let spacing: TimeInterval = 15 * 60
+        let clear = Double(IntroDay.clearance / IntroDay.peak(horizonY: IntroScene.horizonY))
         var lastIndex: Int?
+        var lastElevation: Double?
         var landed = false, carded = false
         while !Task.isCancelled && !carded {
             let t = Date().timeIntervalSince(start)
-            if !skipping, let d = store.today, t > Beat.sweepStart, t < Beat.settled {
-                let v0 = Self.sweepFrom(now: store.now, schedule: d)
-                let index = Int(store.now.timeIntervalSince(v0) * Beat.sweep(t) / spacing)
-                if let last = lastIndex, index > last { Haptics.sweepTick(speed: Beat.speed(t)) }
+            if !skipping, let d = store.today ?? Self.fallbackSchedule,
+               t > Beat.sweepStart, t < Beat.sweepEnd {
+                let day = IntroDay(schedule: d)
+                let v = day.time(Beat.sweep(t))
+                let index = Int(v.timeIntervalSince(day.from) / spacing)
+                let e = day.elevation(v)
+                if let le = lastElevation, (le < clear) != (e < clear) {
+                    Haptics.pulse()
+                } else if let last = lastIndex, index > last {
+                    Haptics.sweepTick(speed: Beat.speed(t))
+                }
                 lastIndex = index
+                lastElevation = e
             }
-            if !landed && t >= Beat.settled {
+            if !landed && t >= Beat.landed {
                 landed = true
                 Haptics.land()
             }
@@ -234,7 +288,7 @@ struct OnboardingView: View {
                 carded = true
                 if !skipping { Haptics.open() }
             }
-            try? await Task.sleep(for: .milliseconds(6))
+            try? await Task.sleep(for: .milliseconds(5))
         }
     }
 
@@ -250,14 +304,19 @@ struct OnboardingView: View {
 
     private func frame(at t: Double) -> some View {
         let schedule = store.today ?? Self.fallbackSchedule
-        let virtual = virtualTime(at: t, schedule: schedule)
-        let palette = schedule.map { PrayerStore.palette(at: virtual, schedule: $0) } ?? .isha
+        let day = schedule.map(IntroDay.init)
+        let virtual = day?.time(Beat.sweep(t)) ?? store.now
+        let palette: Palette = schedule.map { d in
+            guard let day, t >= Beat.sweepEnd else { return PrayerStore.palette(at: virtual, schedule: d) }
+            let dusk = PrayerStore.palette(at: day.to, schedule: d)
+            return dusk.mix(PrayerStore.palette(at: store.now, schedule: d), Beat.toNow(t))
+        } ?? .isha
 
         return ZStack(alignment: .topLeading) {
             Color.black
-            if let schedule {
-                IntroScene(t: t, time: virtual, now: store.now, schedule: schedule, palette: palette,
-                           city: store.city, reduceTransparency: reduceTransparency,
+            if let schedule, let day {
+                IntroScene(t: t, time: virtual, now: store.now, schedule: schedule, day: day,
+                           palette: palette, city: store.city, reduceTransparency: reduceTransparency,
                            highContrast: contrast == .increased)
             }
             titleBlock(at: t)
@@ -266,24 +325,6 @@ struct OnboardingView: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .clipped()
-    }
-
-    /// An hour before the dawn at or before now; when that leaves less than 20 hours, the dawn
-    /// before it, so the sweep always passes through a whole day, golden hour and dusk included.
-    static func sweepFrom(now: Date, schedule d: DaySchedule) -> Date {
-        var v0 = d[.fajr].addingTimeInterval(-60 * 60)
-        while v0 > now { v0.addTimeInterval(-86_400) }
-        while now.timeIntervalSince(v0) > 86_400 { v0.addTimeInterval(86_400) }
-        if now.timeIntervalSince(v0) < 20 * 3600 { v0.addTimeInterval(-86_400) }
-        return v0
-    }
-
-    /// Holds before dawn while the scene opens, then one smooth sweep on the speed ramp to now
-    /// (an earlier lap of the day draws the same as today).
-    private func virtualTime(at t: Double, schedule: DaySchedule?) -> Date {
-        guard let d = schedule, t < Beat.settled else { return store.now }
-        let v0 = Self.sweepFrom(now: store.now, schedule: d)
-        return v0.addingTimeInterval(store.now.timeIntervalSince(v0) * Beat.sweep(t))
     }
 
     /// Before a location is set: a schedule for this time zone's longitude, so the intro still
@@ -301,9 +342,9 @@ struct OnboardingView: View {
 
     /// "Halo" fades in as the day settles, then drifts up and shrinks for the card.
     private func titleBlock(at t: Double) -> some View {
-        let appear = Beat.ease(t, 4.55, 5.05)
-        let sub = Beat.ease(t, 4.8, 5.3)
-        let drift = Beat.ease(t, 5.2, 5.85)
+        let appear = Beat.ease(t, 5.45, 5.95)
+        let sub = Beat.ease(t, 5.7, 6.2)
+        let drift = Beat.ease(t, 6.1, 6.75)
         let y = Self.skyTextY + (60 - Self.skyTextY) * drift
         return VStack(spacing: 6) {
             Text("Halo")
@@ -326,7 +367,7 @@ struct OnboardingView: View {
     private static let cardHeight: CGFloat = 250
 
     private func card(at t: Double) -> some View {
-        let a = Beat.ease(t, 5.45, 6.1)
+        let a = Beat.ease(t, 6.35, 6.95)
         return SetupCard(store: store, state: state, onFinish: onFinish)
             .frame(width: Self.size.width - 32, height: Self.cardHeight)
             .offset(x: 16, y: Self.size.height - 16 - Self.cardHeight + 70 * (1 - a))
@@ -335,7 +376,7 @@ struct OnboardingView: View {
     }
 
     @ViewBuilder private func skip(at t: Double) -> some View {
-        let a = Beat.ease(t, 0.4, 0.9) * (1 - Beat.ease(t, 5.0, 5.4))
+        let a = Beat.ease(t, 0.4, 0.9) * (1 - Beat.ease(t, 5.2, 5.6))
         if a > 0.001 && !skipping {
             Button("Skip") { skipIntro() }
                 .buttonStyle(.plain)
@@ -354,7 +395,7 @@ struct OnboardingView: View {
         skipping = true
         withAnimation(.easeInOut(duration: 0.22)) { veil = 1 }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
-            start = Date().addingTimeInterval(-5.4)
+            start = Date().addingTimeInterval(-Beat.skipTo)
             withAnimation(.easeInOut(duration: 0.4)) { veil = 0 }
         }
     }
@@ -362,44 +403,50 @@ struct OnboardingView: View {
 
 // MARK: - Scene
 
-/// The app's own sky at a given moment: the open notch's background and stars, the sun or
-/// moon drifting through it with no path drawn, and the city in depth, filling the window.
+/// The app's own sky at a given moment: the open notch's background and stars, the sun
+/// crossing it once with no path drawn, and the city in depth, filling the window. After the
+/// pass the sky cross-fades from dusk to now, bringing back the sun at its place, or the moon.
 private struct IntroScene: View {
     let t: Double
     let time: Date
     let now: Date
     let schedule: DaySchedule
+    let day: IntroDay
     let palette: Palette
     let city: City?
     let reduceTransparency: Bool
     let highContrast: Bool
 
     static let skySize = CGSize(width: 560, height: 340)
+    static let horizonY = skySize.height * SunPath.horizonRatio
 
     var body: some View {
         let size = OnboardingView.size
         let path = SunPath(size: Self.skySize, schedule: schedule)
-        let f = path.fraction(time)
-        let sun = path.point(fraction: f)
-        let moon = path.point(fraction: (f + 0.5).truncatingRemainder(dividingBy: 1))
-        // How far each body is above the horizon, faded in over its last few points so it
+        let horizonY = path.horizonY
+        let toNow = Beat.toNow(t)
+        let sweeping = t < Beat.sweepEnd
+        let sunTime = sweeping ? time : now
+        let sun = day.point(sunTime, width: size.width, horizonY: horizonY)
+        let moon = path.point(fraction: (path.fraction(now) + 0.5).truncatingRemainder(dividingBy: 1))
+        // How far each body is above the horizon, faded over its last few points so it
         // slips behind the skyline rather than popping.
-        let sunUp = smoothstep(-4, 18, path.horizonY - sun.y)
-        let moonUp = smoothstep(-4, 18, path.horizonY - moon.y)
+        let sunShown = sweeping ? Beat.ease(t, 0.6, 1.6) : (day.isDay(now) ? toNow : 0)
+        let sunUp = smoothstep(-4, 18, horizonY - sun.y) * sunShown
+        let moonUp = sweeping || day.isDay(now) ? 0 : smoothstep(-4, 18, horizonY - moon.y) * toNow
         let headroom: CGFloat = 110
         let iris = Beat.ease(t, 0, 1.25)
         let reveal = Beat.ease(t, 0, 0.7)
-        let bodies = Beat.ease(t, 0.6, 1.6)
-        let warm = Beat.ease(t, 1.0, 2.0) * (1 - Beat.ease(t, 2.4, 3.2))
+        let warm = Beat.ease(t, 0.8, 1.8) * (1 - Beat.ease(t, 2.2, 3.0))
 
         ZStack(alignment: .topLeading) {
             SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: reduceTransparency,
                           highContrast: highContrast)
                 .frame(width: size.width, height: size.height)
 
-            // The horizon begins to warm before the day starts.
+            // The horizon begins to warm before the sun comes up.
             EllipticalGradient(colors: [Palette.fajr.glow.color.opacity(0.32 * warm), .clear],
-                               center: UnitPoint(x: 0.5, y: path.horizonY / size.height),
+                               center: UnitPoint(x: 0.5, y: horizonY / size.height),
                                startRadiusFraction: 0, endRadiusFraction: 0.75)
                 .frame(width: size.width, height: size.height)
 
@@ -409,19 +456,19 @@ private struct IntroScene: View {
             if moonUp > 0 {
                 IntroMoon(phase: MoonPhase.fraction(at: now))
                     .position(moon)
-                    .opacity(moonUp * bodies)
+                    .opacity(moonUp)
             }
             if sunUp > 0 {
                 IntroSun(glow: palette.glowColor)
                     .position(sun)
-                    .opacity(sunUp * bodies)
+                    .opacity(sunUp)
             }
 
             Landscape(palette: palette, seed: daySeed, horizon: headroom, city: city,
                       orbX: (sunUp >= moonUp ? sun.x : moon.x) + 20, orbAbove: sunUp > 0 || moonUp > 0,
                       waterfront: false, rise: layerRise)
-                .frame(width: size.width + 40, height: headroom + size.height - path.horizonY)
-                .offset(x: -20, y: path.horizonY - headroom)
+                .frame(width: size.width + 40, height: headroom + size.height - horizonY)
+                .offset(x: -20, y: horizonY - headroom)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .opacity(reveal)
@@ -440,9 +487,9 @@ private struct IntroScene: View {
         .allowsHitTesting(false)
     }
 
-    /// Far haze city first, then the skyline, then the near rooftops, through Fajr into Duha.
+    /// Far haze city first, then the skyline, then the near rooftops, up before the sun rises.
     private var layerRise: Landscape.LayerRise {
-        let far = Beat.ease(t, 2.0, 2.85), mid = Beat.ease(t, 2.2, 3.1), near = Beat.ease(t, 2.4, 3.25)
+        let far = Beat.ease(t, 0.9, 1.65), mid = Beat.ease(t, 1.05, 1.8), near = Beat.ease(t, 1.2, 1.95)
         return .init(far: 60 * (1 - far), mid: 40 * (1 - mid), near: 25 * (1 - near),
                      farAlpha: min(1, far * 1.6), midAlpha: min(1, mid * 1.6), nearAlpha: min(1, near * 1.6))
     }
@@ -496,7 +543,7 @@ private struct ShootingStar: View {
     let t: Double
 
     var body: some View {
-        let s = (t - 1.2) / 0.6
+        let s = (t - 0.7) / 0.6
         if s > 0 && s < 1 {
             Canvas { ctx, size in
                 let e = s * s * (3 - 2 * s)
