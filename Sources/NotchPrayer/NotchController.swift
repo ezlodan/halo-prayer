@@ -9,8 +9,10 @@ final class NotchState: ObservableObject {
     @Published var hasNotch = false
     @Published var isHovering = false
     @Published var isArrival = false
+    /// Held open by the Style menu, so style changes show live while the menu is up.
+    @Published var isPreviewing = false
 
-    var isExpanded: Bool { isHovering || isArrival }
+    var isExpanded: Bool { isHovering || isArrival || isPreviewing }
 
     /// Closed: room either side of the notch (prayer name left, countdown right).
     /// "Maghrib" is 46 pt at 11.5 semibold rounded, plus 6 pt each side.
@@ -293,6 +295,16 @@ final class NotchController {
         withAnimation(Motion.open) { state.isArrival = true }
         syncMouseEvents()
     }
+
+    /// Style menu preview. `open: true` holds the notch open so changes to the open view show
+    /// live; `open: false` lets it close so the closed looks can be compared.
+    func setPreview(open: Bool) {
+        guard state.isPreviewing != open else { return }
+        withAnimation(open ? Motion.open : Motion.close) { state.isPreviewing = open }
+        syncMouseEvents()
+    }
+
+    func endPreview() { setPreview(open: false) }
 
     /// Briefly opens the notch (like an arrival, without the haptic) so it's clear where the app lives.
     func peek() {
