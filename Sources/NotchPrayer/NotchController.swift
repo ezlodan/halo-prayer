@@ -12,7 +12,10 @@ final class NotchState: ObservableObject {
 
     var isExpanded: Bool { isHovering || isArrival }
 
-    static let wing: CGFloat = 86
+    /// Closed: room either side of the notch (icon left, countdown right).
+    static let wing: CGFloat = 50
+    /// Open: the expanded notch keeps its original width.
+    static let openWing: CGFloat = 86
     /// Strip below the notch that carries the progress line.
     static let chin: CGFloat = 9
     /// Minimal style: how far outside the hardware notch the traced line runs.
@@ -24,7 +27,7 @@ final class NotchState: ObservableObject {
     }
 
     var expandedSize: CGSize {
-        CGSize(width: max(432, notchSize.width + Self.wing * 2 + 20), height: notchSize.height + 240)
+        CGSize(width: max(432, notchSize.width + Self.openWing * 2 + 20), height: notchSize.height + 240)
     }
 
     /// Set by the app delegate: pops the location menu at the pointer.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Closed state: next prayer on the left wing, countdown on the right, and a glowing
+/// Closed state: the current prayer's icon on the left wing, countdown on the right, and a glowing
 /// progress line in a thin strip under the notch.
 struct CollapsedView: View {
     @EnvironmentObject var store: PrayerStore
@@ -13,22 +13,20 @@ struct CollapsedView: View {
         let accent = palette.accentColor
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                HStack(spacing: 6) {
-                    Image(systemName: window?.kind.symbol ?? "location")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(accent)
-                        .shadow(color: accent.opacity(0.7), radius: 3)
-                    Text(window?.kind.windowTitle ?? "Locating")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.92))
-                }
-                .frame(width: NotchState.wing)
+                Image(systemName: window?.kind.symbol ?? "location")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(accent)
+                    .shadow(color: accent.opacity(0.7), radius: 3)
+                    .accessibilityLabel(window?.kind.windowTitle ?? "Locating")
+                    .frame(width: NotchState.wing)
 
                 Color.clear.frame(width: state.notchSize.width)
 
                 Text(window.map { store.countdown(to: $0.end, compact: true) } ?? "")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(.white.opacity(0.92))
                     .contentTransition(.numericText(countsDown: true))
                     .animation(Motion.snappy, value: window.map { store.countdown(to: $0.end, compact: true) } ?? "")
@@ -39,7 +37,7 @@ struct CollapsedView: View {
             // Sits low in the strip and glows downward, so none of its light is lost
             // behind the hardware notch above it.
             GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 2, drop: 1.5, bloom: 0.85)
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 12)
                 .padding(.bottom, 1)
                 .frame(height: NotchState.chin, alignment: .bottom)
         }
