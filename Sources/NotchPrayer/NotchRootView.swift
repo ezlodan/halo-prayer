@@ -174,9 +174,9 @@ struct GlassNotchBase: View {
                 // The scene's colour carries on down through the frost, so it never settles
                 // into grey: strongest just under the skyline, still clearly tinted at the rim.
                 LinearGradient(stops: [
-                    .init(color: tint.color.opacity(0.62), location: 0.40),
-                    .init(color: tint.color.opacity(0.42), location: 0.70),
-                    .init(color: tint.color.opacity(0.34), location: 1.0),
+                    .init(color: tint.color.opacity(0.55), location: 0.40),
+                    .init(color: tint.color.opacity(0.36), location: 0.70),
+                    .init(color: tint.color.opacity(0.24), location: 1.0),
                 ], startPoint: .top, endPoint: .bottom)
                 .clipShape(shape)
                 .transition(Motion.reveal)
@@ -296,9 +296,24 @@ final class GlassHostView: NSView {
         return NotchShape(topRadius: o.closed.topRadius + (o.open.topRadius - o.closed.topRadius) * t,
                           bottomRadius: o.closed.bottomRadius + (o.open.bottomRadius - o.closed.bottomRadius) * t)
     }
+    /// The strong frost (or Liquid Glass). With the default backend it fades out toward the
+    /// bottom over `light`.
     private let effect: NSView
+    /// A light blur under the whole outline. Where the strong frost fades out, this is what
+    /// shows: two blurs of the same backdrop mixed read as one blur getting gradually weaker,
+    /// where fading a single blur out over nothing mixes in the sharp backdrop (a double image).
+    private let light: NSVisualEffectView?
     private var maskedSize: CGSize = .zero
     private var maskedShape = NotchShape(topRadius: -1, bottomRadius: -1)
+
+    /// Where the frost starts fading (fraction of the open height): where the sky starts
+    /// dissolving into the glass. It is gone by the bottom edge.
+    static let fadeStart: CGFloat = 0.46
+    /// Blur radius of the light layer, in points (the system's own is about 30).
+    static var lightRadius: Double {
+        let v = UserDefaults.standard.double(forKey: "glass.lightRadius")
+        return v > 0 ? v : 5
+    }
 
     private static var liquid: Bool { UserDefaults.standard.string(forKey: "glassBackend") == "liquid" }
 
@@ -307,6 +322,7 @@ final class GlassHostView: NSView {
             let glass = NSGlassEffectView()
             glass.style = .regular
             effect = glass
+            light = nil
         } else {
             let v = NSVisualEffectView()
             v.blendingMode = .behindWindow
@@ -314,8 +330,15 @@ final class GlassHostView: NSView {
             v.state = .active
             v.appearance = NSAppearance(named: .darkAqua)
             effect = v
+            let l = NSVisualEffectView()
+            l.blendingMode = .behindWindow
+            l.material = .hudWindow
+            l.state = .active
+            l.appearance = NSAppearance(named: .darkAqua)
+            light = l
         }
         super.init(frame: frame)
+        if let light { addSubview(light) }
         addSubview(effect)
         if GlassDebug.on { print("glass view: \(type(of: effect))"); fflush(stdout) }
     }
@@ -330,6 +353,18 @@ final class GlassHostView: NSView {
         }
     }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        lightened = false
+        needsLayout = true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        lightened = false
+        needsLayout = true
+    }
+
     override func layout() {
         super.layout()
         if #available(macOS 26.0, *), let glass = effect as? NSGlassEffectView {
@@ -338,25 +373,121 @@ final class GlassHostView: NSView {
             glass.cornerRadius = shape.bottomRadius
         } else if let v = effect as? NSVisualEffectView {
             v.frame = bounds
+            light?.frame = bounds
             // Rebuilt only when the size or outline changes (during the open animation).
             if bounds.size != maskedSize || shape.topRadius != maskedShape.topRadius
                 || shape.bottomRadius != maskedShape.bottomRadius {
                 maskedSize = bounds.size; maskedShape = shape
                 let s = shape, size = bounds.size
-                v.maskImage = size.width > 0 && size.height > 0
-                    ? NSImage(size: size, flipped: true) { rect in
-                        NSColor.black.setFill()
-                        let path = s.path(in: rect).cgPath
-                        guard let cg = NSGraphicsContext.current?.cgContext else { return false }
-                        cg.addPath(path); cg.fillPath()
-                        return true
-                    }
-                    : nil
+                let fade = Self.fadeStart * outlines.openHeight
+                let ok = size.width > 0 && size.height > 0
+                // The light layer: the whole outline.
+                light?.maskImage = ok ? NSImage(size: size, flipped: true) { rect in
+                    guard let cg = NSGraphicsContext.current?.cgContext else { return false }
+                    cg.addPath(s.path(in: rect).cgPath); cg.setFillColor(.black); cg.fillPath()
+                    return true
+                } : nil
+                // The strong frost: full under the sky, fading out to nothing at the bottom edge
+                // of the open notch (measured against the open height, so the fade doesn't move
+                // while the notch grows).
+                let openH = outlines.openHeight
+                v.maskImage = ok ? NSImage(size: size, flipped: true) { rect in
+                    guard let cg = NSGraphicsContext.current?.cgContext,
+                          let gradient = CGGradient(colorSpace: CGColorSpaceCreateDeviceGray(),
+                                                    colorComponents: [0, 1, 0, 1, 0, 0],
+                                                    locations: [0, fade / openH, 1], count: 3) else { return false }
+                    cg.addPath(s.path(in: rect).cgPath); cg.clip()
+                    cg.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: openH),
+                                          options: [.drawsAfterEndLocation])
+                    return true
+                } : nil
             }
+            lighten()
         }
         if GlassDebug.on {
             print("glass frame: \(effect.frame.integral) in \(bounds.size)"); fflush(stdout)
         }
+    }
+
+    // MARK: Light blur
+
+    private var lightened = false
+
+    /// How much of the material's own dark tint the light layer keeps (the scene tint on top
+    /// still carries the colour down).
+    static var lightTint: Float {
+        let v = UserDefaults.standard.float(forKey: "glass.lightTint")
+        return v > 0 ? v : 0.4
+    }
+
+    /// Turns the light layer's blur down. NSVisualEffectView has no public radius, so this
+    /// reaches the backdrop layer it draws with, lowers its blur filter's radius, neutralises
+    /// the saturation boost and thins the material's dark tint, so it stays see-through.
+    /// Checked on every layout and appearance change, in case AppKit rebuilds or resets the
+    /// layers. If the layer or filter isn't there (a future macOS), falls back to the least
+    /// frosted public material.
+    private func lighten() {
+        guard let light, window != nil, let root = light.layer else { return }
+        guard let backdrop = Self.find(in: root, where: { NSStringFromClass(type(of: $0)).contains("Backdrop") }) else {
+            if GlassDebug.on && !lightened { print("glass light: no backdrop layer"); Self.dump(root); fflush(stdout) }
+            fallBack()
+            return
+        }
+        var touchedBlur = false, changed = false
+        for f in (backdrop.filters ?? []) {
+            guard let filter = f as? NSObject, let name = filter.value(forKey: "name") as? String else { continue }
+            let kind = name.lowercased()
+            if kind.contains("blur") {
+                touchedBlur = true
+                if (filter.value(forKey: "inputRadius") as? NSNumber)?.doubleValue != Self.lightRadius {
+                    backdrop.setValue(Self.lightRadius, forKeyPath: "filters.\(name).inputRadius"); changed = true
+                }
+            } else if kind.contains("saturate") {
+                if (filter.value(forKey: "inputAmount") as? NSNumber)?.doubleValue != 1 {
+                    backdrop.setValue(1.0, forKeyPath: "filters.\(name).inputAmount"); changed = true
+                }
+            }
+        }
+        // The material's tint: the plain filled layers beside the backdrop.
+        for layer in backdrop.superlayer?.sublayers ?? [] where layer !== backdrop
+            && type(of: layer) == CALayer.self && layer.backgroundColor != nil
+            && layer.compositingFilter == nil && layer.opacity != Self.lightTint {
+            layer.opacity = Self.lightTint; changed = true
+        }
+        if GlassDebug.on && (changed || !lightened) {
+            print("glass light: \(touchedBlur ? "radius \(Self.lightRadius) applied" : "no blur filter") changed=\(changed)")
+            Self.dump(root); fflush(stdout)
+        }
+        lightened = true
+        if !touchedBlur { fallBack() }
+    }
+
+    private func fallBack() {
+        guard let light, light.material != .underWindowBackground else { return }
+        light.material = .underWindowBackground
+        if GlassDebug.on { print("glass light: fallback material .underWindowBackground"); fflush(stdout) }
+    }
+
+    private static func find(in layer: CALayer, where match: (CALayer) -> Bool) -> CALayer? {
+        if match(layer) { return layer }
+        for sub in layer.sublayers ?? [] { if let hit = find(in: sub, where: match) { return hit } }
+        return nil
+    }
+
+    private static func describe(_ layer: CALayer) -> String {
+        (layer.filters ?? []).compactMap { f -> String? in
+            guard let o = f as? NSObject else { return nil }
+            let name = (o.value(forKey: "name") as? String) ?? "?"
+            let r = (o.value(forKey: "inputRadius") as? NSNumber).map { " r=\($0)" } ?? ""
+            return name + r
+        }.joined(separator: ",")
+    }
+
+    private static func dump(_ layer: CALayer, depth: Int = 0) {
+        let bg = layer.backgroundColor.map { "\(NSColor(cgColor: $0) ?? .clear)" } ?? "nil"
+        print(String(repeating: "  ", count: depth) + NSStringFromClass(type(of: layer)) + " " + describe(layer)
+              + " opacity=\(layer.opacity) bg=\(bg) comp=\(String(describing: layer.compositingFilter)) hidden=\(layer.isHidden)")
+        for sub in layer.sublayers ?? [] { dump(sub, depth: depth + 1) }
     }
 }
 
