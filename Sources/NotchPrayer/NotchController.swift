@@ -12,8 +12,9 @@ final class NotchState: ObservableObject {
 
     var isExpanded: Bool { isHovering || isArrival }
 
-    /// Closed: room either side of the notch (icon left, countdown right).
-    static let wing: CGFloat = 50
+    /// Closed: room either side of the notch (prayer name left, countdown right).
+    /// "Maghrib" is 46 pt at 11.5 semibold rounded, plus 6 pt each side.
+    static let wing: CGFloat = 58
     /// Open: the expanded notch keeps its original width.
     static let openWing: CGFloat = 86
     /// Strip below the notch that carries the progress line.

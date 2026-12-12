@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Closed state: the current prayer's icon on the left wing, countdown on the right, and a glowing
+/// Closed state: the current prayer's name on the left wing, countdown on the right, and a glowing
 /// progress line in a thin strip under the notch.
 struct CollapsedView: View {
     @EnvironmentObject var store: PrayerStore
@@ -13,11 +13,13 @@ struct CollapsedView: View {
         let accent = palette.accentColor
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Image(systemName: window?.kind.symbol ?? "location")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(accent)
-                    .shadow(color: accent.opacity(0.7), radius: 3)
-                    .accessibilityLabel(window?.kind.windowTitle ?? "Locating")
+                Text(window?.kind.windowTitle ?? "Locating")
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .foregroundStyle(.white.opacity(0.92))
+                    .contentTransition(.opacity)
+                    .animation(Motion.snappy, value: window?.kind.windowTitle ?? "Locating")
                     .frame(width: NotchState.wing)
 
                 Color.clear.frame(width: state.notchSize.width)
