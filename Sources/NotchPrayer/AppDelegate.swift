@@ -58,7 +58,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let title = "\(next.kind.title) at \(store.timeString(next.time))  ·  in \(store.countdown(to: next.time, compact: true))"
             menu.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
         }
-        menu.addItem(NSMenuItem(title: "📍 \(store.placeName)", action: nil, keyEquivalent: ""))
+        let place = NSMenuItem(title: store.placeName, action: nil, keyEquivalent: "")
+        place.image = NSImage(systemSymbolName: "location.fill", accessibilityDescription: "Location")
+        menu.addItem(place)
         menu.addItem(.separator())
 
         // Calculation method
@@ -66,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let methods = NSMenu()
         for choice in MethodChoice.allCases {
             var title = choice.label
-            if choice == .auto { title += " — \(MethodChoice.shortLabel(store.regionalMethod))" }
+            if choice == .auto { title += " (\(MethodChoice.shortLabel(store.regionalMethod)))" }
             let item = NSMenuItem(title: title, action: #selector(pickMethod(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = choice.rawValue
@@ -78,9 +80,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(methodItem)
 
         // Madhab
-        let madhabItem = NSMenuItem(title: "Asr (Madhab)", action: nil, keyEquivalent: "")
+        let madhabItem = NSMenuItem(title: "Asr Time", action: nil, keyEquivalent: "")
         let madhabs = NSMenu()
-        for (title, value) in [("Shafiʿi, Maliki, Hanbali (standard)", 1), ("Hanafi", 2)] {
+        for (title, value) in [("Standard (Shafiʿi, Maliki, Hanbali)", 1), ("Hanafi (later Asr)", 2)] {
             let item = NSMenuItem(title: title, action: #selector(pickMadhab(_:)), keyEquivalent: "")
             item.target = self
             item.tag = value
@@ -95,41 +97,69 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         current.target = self
         current.state = store.isManualLocation ? .off : .on
         menu.addItem(current)
-        let city = NSMenuItem(title: "Set City…", action: #selector(setCity), keyEquivalent: "")
+        let city = NSMenuItem(title: "Choose City…", action: #selector(setCity), keyEquivalent: "")
         city.target = self
         menu.addItem(city)
 
         menu.addItem(.separator())
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
-        let styles = NSMenu()
-        // These rows keep the menu open when clicked, so several options can be changed in one go.
-        let n = notch!
-        styles.addItem(StayOpenMenuRow.item("Glass Fade", isOn: { n.state.glassFade }) {
-            n.state.glassFade = true; n.updateBackdrop()
-        })
-        styles.addItem(StayOpenMenuRow.item("Classic", isOn: { !n.state.glassFade }) {
-            n.state.glassFade = false; n.updateBackdrop()
-        })
-        styles.addItem(.separator())
-        styles.addItem(StayOpenMenuRow.item("City Skyline", isOn: { !n.state.waterfront }) { n.state.waterfront = false })
-        styles.addItem(StayOpenMenuRow.item("Waterfront", isOn: { n.state.waterfront }) { n.state.waterfront = true })
-        styles.addItem(.separator())
-        styles.addItem(StayOpenMenuRow.item("Minimal Notch", isOn: { n.state.minimal }) {
-            withAnimation(Motion.close) { n.state.minimal.toggle() }
-        })
-        styleItem.submenu = styles
+        styleItem.submenu = styleMenu()
         menu.addItem(styleItem)
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
-        let welcome = NSMenuItem(title: "Show Welcome…", action: #selector(showWelcome), keyEquivalent: "")
+        let welcome = NSMenuItem(title: "Run Setup Again…", action: #selector(showWelcome), keyEquivalent: "")
         welcome.target = self
         menu.addItem(welcome)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Halo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
     }
+
+    // MARK: Style menu
+
+    /// While this menu is up the notch previews the look being changed: open for the open-notch
+    /// options, closed for the closed-notch ones. It goes back to normal when the menu closes.
+    private let stylePreview = StylePreview()
+
+    private func styleMenu() -> NSMenu {
+        let n = notch!
+        let styles = NSMenu()
+        stylePreview.notch = n
+        styles.delegate = stylePreview
+        let showOpen = { n.setPreview(open: true) }
+        let showClosed = { n.setPreview(open: false) }
+
+        // Rows keep the menu open when clicked, so several options can be tried in one go.
+        styles.addItem(.sectionHeader(title: "Open Notch Background"))
+        styles.addItem(StayOpenMenuRow.item("Frosted Glass", isOn: { n.state.glassFade }, onHover: showOpen) {
+            n.state.glassFade = true; n.updateBackdrop()
+        })
+        styles.addItem(StayOpenMenuRow.item("Solid", isOn: { !n.state.glassFade }, onHover: showOpen) {
+            n.state.glassFade = false; n.updateBackdrop()
+        })
+
+        styles.addItem(.sectionHeader(title: "Scenery"))
+        styles.addItem(StayOpenMenuRow.item("City Skyline", isOn: { !n.state.waterfront }, onHover: showOpen) {
+            n.state.waterfront = false
+        })
+        styles.addItem(StayOpenMenuRow.item("City on the Water", isOn: { n.state.waterfront }, onHover: showOpen) {
+            n.state.waterfront = true
+        })
+
+        // Same names as the setup guide.
+        styles.addItem(.sectionHeader(title: "Closed Notch"))
+        styles.addItem(StayOpenMenuRow.item("Detailed", isOn: { !n.state.minimal }, onHover: showClosed) {
+            withAnimation(Motion.close) { n.state.minimal = false }
+        })
+        styles.addItem(StayOpenMenuRow.item("Minimal", isOn: { n.state.minimal }, onHover: showClosed) {
+            withAnimation(Motion.close) { n.state.minimal = true }
+        })
+        return styles
+    }
+
+    func menuDidClose(_ menu: NSMenu) { notch.endPreview() }
 
     // MARK: Location menu (from the notch)
 
@@ -229,16 +259,18 @@ final class StayOpenMenuRow: NSView {
     private let title: String
     private let isOn: () -> Bool
     private let action: () -> Void
+    private let onHover: (() -> Void)?
     private var tracking: NSTrackingArea?
 
-    static func item(_ title: String, isOn: @escaping () -> Bool, action: @escaping () -> Void) -> NSMenuItem {
+    static func item(_ title: String, isOn: @escaping () -> Bool, onHover: (() -> Void)? = nil,
+                     action: @escaping () -> Void) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.view = StayOpenMenuRow(title: title, isOn: isOn, action: action)
+        item.view = StayOpenMenuRow(title: title, isOn: isOn, onHover: onHover, action: action)
         return item
     }
 
-    init(title: String, isOn: @escaping () -> Bool, action: @escaping () -> Void) {
-        self.title = title; self.isOn = isOn; self.action = action
+    init(title: String, isOn: @escaping () -> Bool, onHover: (() -> Void)? = nil, action: @escaping () -> Void) {
+        self.title = title; self.isOn = isOn; self.onHover = onHover; self.action = action
         let font = NSFont.menuFont(ofSize: 0)
         let w = (title as NSString).size(withAttributes: [.font: font]).width + 60
         super.init(frame: NSRect(x: 0, y: 0, width: max(180, ceil(w)), height: 24))
@@ -259,10 +291,11 @@ final class StayOpenMenuRow: NSView {
                                owner: self, userInfo: nil)
         addTrackingArea(t); tracking = t
     }
-    override func mouseEntered(with event: NSEvent) { needsDisplay = true }
+    override func mouseEntered(with event: NSEvent) { needsDisplay = true; onHover?() }
     override func mouseExited(with event: NSEvent) { needsDisplay = true }
 
     override func mouseUp(with event: NSEvent) {
+        onHover?()
         action()
         // Refresh every row in this menu, since the options in a group are exclusive.
         enclosingMenuItem?.menu?.items.forEach { $0.view?.needsDisplay = true }
@@ -286,4 +319,13 @@ final class StayOpenMenuRow: NSView {
         let h = (title as NSString).size(withAttributes: attrs).height
         (title as NSString).draw(at: NSPoint(x: 30, y: (bounds.height - h) / 2), withAttributes: attrs)
     }
+}
+
+
+/// Opens the notch while the Style menu is up, so changes show as they're made.
+@MainActor
+final class StylePreview: NSObject, NSMenuDelegate {
+    weak var notch: NotchController?
+    func menuWillOpen(_ menu: NSMenu) { notch?.setPreview(open: true) }
+    func menuDidClose(_ menu: NSMenu) { notch?.endPreview() }
 }
