@@ -298,13 +298,28 @@ final class NotchController {
 
     /// Style menu preview. `open: true` holds the notch open so changes to the open view show
     /// live; `open: false` lets it close so the closed looks can be compared.
-    func setPreview(open: Bool) {
+    /// Hover changes are debounced, so passing over rows on the way to another doesn't make the
+    /// notch flap open and closed; opening and closing the menu itself apply at once.
+    func setPreview(open: Bool, immediately: Bool = false) {
+        pendingPreview?.cancel()
+        pendingPreview = nil
+        guard !immediately else { applyPreview(open: open); return }
+        guard state.isPreviewing != open else { return }
+        let work = DispatchWorkItem { [weak self] in self?.applyPreview(open: open) }
+        pendingPreview = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+
+    private var pendingPreview: DispatchWorkItem?
+
+    private func applyPreview(open: Bool) {
+        pendingPreview = nil
         guard state.isPreviewing != open else { return }
         withAnimation(open ? Motion.open : Motion.close) { state.isPreviewing = open }
         syncMouseEvents()
     }
 
-    func endPreview() { setPreview(open: false) }
+    func endPreview() { setPreview(open: false, immediately: true) }
 
     /// Briefly opens the notch (like an arrival, without the haptic) so it's clear where the app lives.
     func peek() {

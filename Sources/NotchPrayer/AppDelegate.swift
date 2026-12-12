@@ -326,6 +326,6 @@ final class StayOpenMenuRow: NSView {
 @MainActor
 final class StylePreview: NSObject, NSMenuDelegate {
     weak var notch: NotchController?
-    func menuWillOpen(_ menu: NSMenu) { notch?.setPreview(open: true) }
+    func menuWillOpen(_ menu: NSMenu) { notch?.setPreview(open: true, immediately: true) }
     func menuDidClose(_ menu: NSMenu) { notch?.endPreview() }
 }
