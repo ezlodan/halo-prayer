@@ -81,6 +81,16 @@ enum Haptics {
         later(0.11, 4, .alignment)
     }
 
+    /// One tooth of the intro's spinning dial: soft while slow, firmer at speed; at most one
+    /// every 35 ms.
+    static func sweepTick(speed: Double) { play(speed > 1.6 ? 4 : 3, fallback: .generic, minGap: 0.035) }
+
+    /// The intro's sweep landing on now: heavy, with a short echo.
+    static func land() {
+        play(6, fallback: .levelChange, minGap: 0)
+        later(0.09, 6, .levelChange)
+    }
+
     static func flip() { play(4, fallback: .alignment) }
     static func open() { play(3, fallback: .alignment) }
     static func confirm() {
