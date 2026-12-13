@@ -10,8 +10,6 @@ struct SkyScene: View {
 
     let schedule: DaySchedule
     let palette: Palette
-    /// Experimental style: let the ground fade out so the glass below shows through.
-    var glassFade = false
     @ViewState private var labelWidth: CGFloat = 100
 
     var body: some View {
@@ -23,9 +21,6 @@ struct SkyScene: View {
             let high = contrast == .increased
 
             ZStack(alignment: .topLeading) {
-                SceneGround(palette: palette, schedule: schedule, size: geo.size, horizonY: path.horizonY,
-                            orbX: sun.x, orbAbove: above, glassFade: glassFade)
-
                 PathLines(path: path, schedule: schedule, accent: palette.accentColor, highContrast: high)
 
                 // Sun and moon hand over continuously around the horizon instead of swapping
@@ -65,24 +60,37 @@ struct SkyScene: View {
     }
 }
 
-/// The city and its ground, behind either side of the open view.
-struct SceneGround: View {
+/// The city and its ground, behind both sides of the open view. One view for both, so it never
+/// moves between them: only its colours change. On the Niyyah side the city sleeps until an
+/// intention lights it.
+struct SceneGround: View, Animatable {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var state: NotchState
     let palette: Palette
     let schedule: DaySchedule
     let size: CGSize
-    let horizonY: CGFloat
-    let orbX: CGFloat
+    var orbX: CGFloat
     let orbAbove: Bool
+    /// 0 on the Prayer side, 1 on the Niyyah side.
+    var candle: Double
+    /// The sleeping city (0) to the lit one (1).
+    var warmth: Double
     /// Experimental style: let the ground fade out so the glass below shows through.
     var glassFade = false
 
+    nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<Double, Double>> {
+        get { AnimatablePair(orbX, AnimatablePair(candle, warmth)) }
+        set { orbX = newValue.first; candle = newValue.second.first; warmth = newValue.second.second }
+    }
+
     var body: some View {
+        let horizonY = size.height * SunPath.horizonRatio
         let rise: CGFloat = 62   // headroom so tall landmarks aren't cut off
         let below: CGFloat = 90  // the ground goes on under the cards
-        Landscape(palette: palette, seed: UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400))),
-                  horizon: rise, city: store.city, orbX: orbX + 20, orbAbove: orbAbove, waterfront: state.waterfront)
+        Landscape(palette: palette.mix(.niyyah(warmth: warmth), candle),
+                  seed: UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400))),
+                  horizon: rise, city: store.city, orbX: orbX + 20, orbAbove: orbAbove, waterfront: state.waterfront,
+                  wake: warmth, wakeAlpha: candle)
             .frame(width: size.width + 40, height: rise + (size.height - horizonY) + below)
             .mask(LinearGradient(stops: glassFade
                                  ? [.init(color: .white, location: 0), .init(color: .white, location: 0.36),
@@ -91,6 +99,8 @@ struct SceneGround: View {
                                  : [0, 0.36, 0.46, 0.56].map { .init(color: .white, location: $0) },
                                  startPoint: .top, endPoint: .bottom))
             .offset(x: -20, y: horizonY - rise)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .allowsHitTesting(false)
     }
 }
 

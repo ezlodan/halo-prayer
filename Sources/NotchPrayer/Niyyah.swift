@@ -21,7 +21,7 @@ final class NiyyahModel: ObservableObject {
     @Published var text = ""
     /// The intention is being typed: the panel takes the keyboard until it's done.
     @Published var isEditing = false
-    @Published private(set) var step = NiyyahModel.steps.firstIndex(of: 60)!
+    @Published private(set) var step = 0
     @Published private(set) var session: NiyyahSession? { didSet { save() } }
     /// One that has run its course and waits for "Done" or "+15 min".
     @Published private(set) var finished: NiyyahSession?
@@ -37,6 +37,8 @@ final class NiyyahModel: ObservableObject {
 
     /// Where the bar is in the open view (canvas coordinates): the motes fly into it.
     var barFrame: CGRect = .zero
+    /// The card, whose liquid the embers rise from.
+    var cardFrame: CGRect = .zero
     /// Asks the notch to open for the ending.
     var onFinish: (() -> Void)?
 
@@ -45,12 +47,24 @@ final class NiyyahModel: ObservableObject {
         + Array(stride(from: 210, through: 480, by: 30))
 
     var minutes: Int { Self.steps[step] }
-    /// How far along the arc the chosen length puts the sun. Never quite at its start, so
-    /// there's always an arc to see.
-    var reach: Double { 0.08 + 0.92 * Double(step) / Double(Self.steps.count - 1) }
+    /// How far along the arc the chosen length puts the sun. It starts at the arc's foot, with
+    /// nothing traced yet.
+    var reach: Double { Double(step) / Double(Self.steps.count - 1) }
+
+    /// Where the sun is on the arc: at the length chosen, then crossing it.
+    func sun(at now: Date) -> Double {
+        finished != nil ? 1 : session?.progress(at: now) ?? reach
+    }
+
+    /// The city asleep (0) or lit by an intention (1). Holding wakes it.
+    var warmth: Double { session != nil || finished != nil ? 1 : hold }
+    /// The fire's light on the sky: grows with the hold, flares as it catches, then settles.
+    var heat: Double {
+        session != nil || finished != nil ? 0.16 + 0.6 * pulse : holdBegins ? 0.75 * hold * hold : 0.16 * hold
+    }
 
     func choose(reach f: Double) {
-        let i = Int(((f - 0.08) / 0.92 * Double(Self.steps.count - 1)).rounded())
+        let i = Int((f * Double(Self.steps.count - 1)).rounded())
         let new = min(Self.steps.count - 1, max(0, i))
         guard new != step else { return }
         step = new
@@ -71,7 +85,6 @@ final class NiyyahModel: ObservableObject {
     func restore() {
         guard let data = defaults.data(forKey: Self.key),
               let saved = try? JSONDecoder().decode(NiyyahSession.self, from: data) else { return }
-        text = saved.text
         // Ended long ago while Halo was closed: nothing left to say.
         if Clock.now.timeIntervalSince(saved.end) > 3600 { session = nil } else { session = saved; isShowing = true }
     }
@@ -113,8 +126,11 @@ final class NiyyahModel: ObservableObject {
     func progress(at now: Date) -> Double? { session?.progress(at: now) }
 
     func done() {
-        withAnimation(Motion.standard) { finished = nil; text = ""; isShowing = false }
+        withAnimation(Motion.standard) { finished = nil; reset(); isShowing = false }
     }
+
+    /// The next one starts fresh: no words, and the sun back at the foot of the arc.
+    private func reset() { text = ""; step = 0 }
 
     func extend() {
         guard let f = finished else { return }
@@ -127,7 +143,6 @@ final class NiyyahModel: ObservableObject {
 
     /// `--niyyah <elapsed> <length> <text>`: one already under way, for checking.
     func preview(elapsed: Double, length: Double, text: String) {
-        self.text = text
         session = NiyyahSession(start: Clock.now.addingTimeInterval(-elapsed), length: length, text: text)
     }
 
@@ -146,13 +161,20 @@ final class NiyyahModel: ObservableObject {
     private var lastStep: TimeInterval = 0
     private var nextTap = 0.0
 
-    private var holdTime: Double { session == nil ? 3 : 1.5 }
+    private var holdTime: Double { holdBegins ? 3 : 1.5 }
+    /// The hold lights a new one (rather than ending the one that's running).
+    @Published private(set) var holdBegins = true
 
     func press() {
         guard !isHolding, !isBlessing, finished == nil, !isFinishing else { return }
         isEditing = false
         isHolding = true
+        holdBegins = session == nil
         nextTap = hold
+        startTimer()
+    }
+
+    private func startTimer() {
         guard timer == nil else { return }
         lastStep = ProcessInfo.processInfo.systemUptime
         let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.advance() } }
@@ -175,7 +197,8 @@ final class NiyyahModel: ObservableObject {
             }
             if hold >= 1 { complete() }
         } else {
-            hold *= exp(-dt / 0.14)
+            // It cools and drains, slower as it empties.
+            hold *= exp(-dt / 0.32)
             if hold < 0.004 { hold = 0; stopTimer() }
         }
     }
@@ -183,41 +206,49 @@ final class NiyyahModel: ObservableObject {
     private func stopTimer() { timer?.invalidate(); timer = nil }
 
     private func complete() {
-        stopTimer()
         isHolding = false
         Haptics.complete()
-        guard session == nil else {
-            withAnimation(Motion.standard) { session = nil; hold = 0 }
+        guard holdBegins else {
+            // The light drains, and the city goes back to sleep with it.
+            withAnimation(Motion.slow) { session = nil; reset() }
             return
         }
+        stopTimer()
         burstAt = Date()
         isBlessing = true
         withAnimation(Motion.slow) { begin() }
         swell()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
             MainActor.assumeIsolated {
-                withAnimation(Motion.slow) { self?.isBlessing = false; self?.hold = 0 }
+                withAnimation(Motion.slow) { self?.isBlessing = false }
                 self?.burstAt = nil
+                self?.startTimer()
             }
         }
     }
 }
 
 extension Palette {
-    /// The niyyah's own light: a candle, the same at every hour.
+    /// The niyyah's own light: the glowing orange of a lava lamp, the same at every hour.
     static let niyyah = Palette(
-        skyTop: RGB(0x1D0F0C), skyBottom: RGB(0x8A4A1E), glow: RGB(0xFFC46B), accent: RGB(0xFFA52E),
-        hills: [RGB(0x5C3018), RGB(0x472412), RGB(0x32190D), RGB(0x1F0F08)],
-        haze: RGB(0x74401F), stars: 0.25, dust: 0)
-    static let candleCore = Color(hex: 0xFFF3D6)
+        skyTop: RGB(0x260D08), skyBottom: RGB(0x98431A), glow: RGB(0xFFB05A), accent: RGB(0xFF8024),
+        hills: [RGB(0x5E2A17), RGB(0x451D10), RGB(0x2F140C), RGB(0x1D0C08)],
+        haze: RGB(0x7F3B1C), stars: 0.1, dust: 0)
+    /// The same city before an intention is set: asleep, only embers of warmth in the dark.
+    private static let asleep = Palette(
+        skyTop: RGB(0x0B0708), skyBottom: RGB(0x2E1C19), glow: RGB(0x98522E), accent: RGB(0xFF8024),
+        hills: [RGB(0x291A17), RGB(0x1D1210), RGB(0x150D0B), RGB(0x0E0807)],
+        haze: RGB(0x35211B), stars: 0.5, dust: 0)
+    static func niyyah(warmth: Double) -> Palette { asleep.mix(.niyyah, warmth) }
+    static let lavaRim = Color(hex: 0xFFB347), lavaCore = Color(hex: 0xFF7216)
 }
 
 // MARK: - Lights
 
-/// The niyyah's progress line: thinner than the prayer's, with a bright core.
+/// The niyyah's progress line: thinner than the prayer's, deep orange with a warm rim.
 struct CandleBar: View {
     let progress: Double
-    var height: CGFloat = 1.6
+    var height: CGFloat = 1.9
     var drop: CGFloat = 0
     var pulse = 0.0
     @ViewState private var shown: Double = -1
@@ -229,8 +260,8 @@ struct CandleBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(amber.opacity(0.2))
                 ZStack {
-                    Capsule().fill(amber)
-                    Capsule().fill(Palette.candleCore).frame(height: height * 0.5).padding(.horizontal, height * 0.25)
+                    Capsule().fill(Palette.lavaRim)
+                    Capsule().fill(Palette.lavaCore).frame(height: height * 0.44).padding(.horizontal, height * 0.28)
                 }
                 .frame(width: w)
                 .shadow(color: amber.opacity(0.9), radius: 2.5, y: drop)
@@ -257,10 +288,10 @@ struct CandleTrace: View {
         let amber = Palette.niyyah.accentColor
         let line = NotchTrace(bottomRadius: 10 + Self.gap).trim(from: 0, to: shown < 0 ? progress : shown)
         ZStack {
-            line.stroke(amber, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+            line.stroke(Palette.lavaRim, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
                 .shadow(color: amber.opacity(0.8), radius: 2.5)
                 .shadow(color: amber.opacity(0.6), radius: 7)
-            line.stroke(Palette.candleCore, style: StrokeStyle(lineWidth: 0.5, lineCap: .round, lineJoin: .round))
+            line.stroke(Palette.lavaCore, style: StrokeStyle(lineWidth: 0.5, lineCap: .round, lineJoin: .round))
             PulseLight(shape: NotchTrace(bottomRadius: 10 + Self.gap).stroke(style: StrokeStyle(lineWidth: 1.2, lineCap: .round)),
                        color: amber, pulse: pulse)
         }
@@ -312,7 +343,6 @@ struct NiyyahView: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var niyyah: NiyyahModel
     let schedule: DaySchedule
-    var glassFade = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -320,11 +350,11 @@ struct NiyyahView: View {
                 if let s = niyyah.session ?? niyyah.finished { running(s) } else { setup }
             }
             .transition(.opacity)
-            .frame(height: 45, alignment: .top)
+            .frame(height: ExpandedView.header, alignment: .top)
             .padding(.horizontal, 22)
             .padding(.top, 8)
-            NiyyahScene(schedule: schedule, glassFade: glassFade)
-                .frame(height: 108)
+            NiyyahScene()
+                .frame(height: ExpandedView.scene)
                 .padding(.horizontal, 12)
                 .padding(.top, 4)
             Group {
@@ -338,7 +368,7 @@ struct NiyyahView: View {
     }
 
     private var setup: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 IntentionField()
                 Text(NiyyahModel.label(niyyah.minutes))
@@ -359,7 +389,7 @@ struct NiyyahView: View {
 
     private func running(_ s: NiyyahSession) -> some View {
         let ended = niyyah.finished != nil
-        return VStack(alignment: .leading, spacing: 9) {
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(s.text.isEmpty ? "Niyyah" : s.text)
                     .font(.system(size: s.text.count > 22 ? 16 : 21, weight: .bold, design: .rounded))
@@ -450,36 +480,27 @@ private struct IntentionField: View {
     }
 }
 
-/// Press and hold: light fills the card from the left, and at the end it begins (or ends).
+/// Press and hold: the card fills with molten light, and at the end it begins (or ends).
 private struct HoldCard: View {
     @EnvironmentObject var niyyah: NiyyahModel
 
     var body: some View {
         let isRunning = niyyah.session != nil && !niyyah.isBlessing
-        let amber = Palette.niyyah.accentColor
-        GeometryReader { g in
-            ZStack {
-                NiyyahCard()
-                // The light.
-                Rectangle()
-                    .fill(LinearGradient(stops: [.init(color: amber.opacity(0.7), location: 0), .init(color: amber, location: 0.85),
-                                                 .init(color: Palette.candleCore, location: 1)],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(width: g.size.width * niyyah.hold)
-                    .shadow(color: amber, radius: 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .opacity(niyyah.hold > 0 ? 0.85 : 0)
-                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                // White on the card, dark where the light has reached it.
-                label(isRunning, .white).shadow(color: .black.opacity(0.45), radius: 3)
-                    .frame(width: g.size.width, height: g.size.height)
-                    .mask(alignment: .trailing) { Rectangle().frame(width: g.size.width * (1 - niyyah.hold)) }
-                label(isRunning, Color(hex: 0x3A1C08))
-                    .frame(width: g.size.width, height: g.size.height)
-                    .background(amber.mask(label(isRunning, .white).blur(radius: 3)))
-                    .mask(alignment: .leading) { Rectangle().frame(width: g.size.width * niyyah.hold) }
+        ZStack {
+            NiyyahCard()
+            // Runs only while there is light in the card.
+            if niyyah.hold > 0 {
+                TimelineView(.animation) { tl in
+                    let time = tl.date.timeIntervalSinceReferenceDate
+                    Canvas { ctx, size in Molten.draw(&ctx, size, level: niyyah.hold, time: time) }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             }
+            label(isRunning, .white)
+                .shadow(color: Color(hex: 0x6A2204).opacity(0.85), radius: 2)
+                .shadow(color: .black.opacity(0.35), radius: 5)
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("canvas")) } action: { niyyah.cardFrame = $0 }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0)
             .onChanged { _ in if !niyyah.isHolding { pressed() } }
@@ -517,31 +538,29 @@ private struct HoldCard: View {
 /// length chosen; running, the whole arc is, and the sun crosses it.
 struct NiyyahScene: View {
     @EnvironmentObject var store: PrayerStore
-    @EnvironmentObject var state: NotchState
     @EnvironmentObject var niyyah: NiyyahModel
-    let schedule: DaySchedule
-    var glassFade = false
 
     var body: some View {
         let running = niyyah.session ?? niyyah.finished
         let start = running?.start ?? store.now
         let length = running?.length ?? Double(niyyah.minutes) * 60
         let reach = running == nil ? niyyah.reach : 1
-        let sun = running == nil ? niyyah.reach : (niyyah.finished != nil ? 1 : niyyah.progress(at: store.now) ?? 0)
+        let sun = niyyah.sun(at: store.now)
         GeometryReader { geo in
-            let horizon = geo.size.height * SunPath.horizonRatio
             let amber = Palette.niyyah.accentColor
             ZStack(alignment: .topLeading) {
-                SceneGround(palette: .niyyah, schedule: schedule, size: geo.size, horizonY: horizon,
-                            orbX: NiyyahArc.point(sun, geo.size).x, orbAbove: true, glassFade: glassFade)
                 NiyyahArc(to: 1)
                     .stroke(.white.opacity(0.22), style: StrokeStyle(lineWidth: 1, lineCap: .round))
                     .frame(width: geo.size.width, height: geo.size.height)
-                NiyyahArc(to: sun)
-                    .stroke(amber, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                // Nothing traced while the sun is still at the arc's foot.
+                ZStack {
+                    NiyyahArc(to: sun).stroke(Palette.lavaRim, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                    NiyyahArc(to: sun).stroke(Palette.lavaCore, style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+                }
                     .shadow(color: amber.opacity(0.8), radius: 4)
+                    .opacity(sun > 0.001 ? 1 : 0)
                     .frame(width: geo.size.width, height: geo.size.height)
-                ForEach(store.prayers(from: start, to: start.addingTimeInterval(length)), id: \.time) { p in
+                ForEach(reach > 0 ? store.prayers(from: start, to: start.addingTimeInterval(length)) : [], id: \.time) { p in
                     let into = p.time.timeIntervalSince(start)
                     let at = NiyyahArc.point(reach * into / length, geo.size)
                     Capsule().fill(.white.opacity(0.9)).frame(width: 1.5, height: 9).position(at)
@@ -552,7 +571,7 @@ struct NiyyahScene: View {
                         .fixedSize()
                         .position(x: min(max(at.x, 36), geo.size.width - 36), y: at.y + 14)
                 }
-                CelestialOrb(rise: 1, palette: .niyyah, moonPhase: 0, grabbed: dragging, snapped: false)
+                CelestialOrb(rise: 1, palette: .niyyah(warmth: niyyah.warmth), moonPhase: 0, grabbed: dragging, snapped: false)
                     .modifier(OnNiyyahArc(fraction: sun, size: geo.size))
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -606,83 +625,3 @@ private struct OnNiyyahArc: ViewModifier, Animatable {
     func body(content: Content) -> some View { content.position(NiyyahArc.point(fraction, size)) }
 }
 
-// MARK: - Motes
-
-/// Motes of light that drift in from the edges and gather at the cursor while the card is held,
-/// then burst into the bar. Where each one is depends only on how full the hold is, so letting
-/// go sends them back the way they came.
-struct Motes: View {
-    @EnvironmentObject var niyyah: NiyyahModel
-    @EnvironmentObject var pointer: PointerModel
-
-    private struct Mote { let edge: CGPoint; let from, size, sway, along: Double }
-    private static let motes: [Mote] = {
-        var r = SeededRandom(seed: 11)
-        func unit() -> Double { r.next() }
-        return (0..<90).map { i in
-            let side = i % 3, u = unit()
-            // From the left, the right and the bottom: the top is the notch.
-            let edge = side == 0 ? CGPoint(x: -0.02, y: 0.15 + 0.85 * u) : side == 1 ? CGPoint(x: 1.02, y: 0.15 + 0.85 * u)
-                : CGPoint(x: u, y: 1.02)
-            return Mote(edge: edge, from: unit() * 0.8, size: 1 + 1.8 * unit(), sway: unit() * 2 - 1, along: unit())
-        }
-    }()
-
-    var body: some View {
-        let active = niyyah.hold > 0 && niyyah.session == nil || niyyah.burstAt != nil
-        GeometryReader { g in
-            if active {
-                let origin = g.frame(in: .named("canvas")).origin
-                TimelineView(.animation) { tl in
-                    Canvas { ctx, size in
-                        // At the cursor, or the card's middle if it isn't over the notch.
-                        let middle = CGPoint(x: size.width / 2, y: size.height - 40)
-                        let cursor = pointer.location.map { CGPoint(x: $0.x - origin.x, y: $0.y - origin.y) }
-                            .flatMap { CGRect(origin: .zero, size: size).contains($0) ? $0 : nil } ?? middle
-                        draw(&ctx, size, cursor: cursor,
-                             bar: niyyah.barFrame.offsetBy(dx: -origin.x, dy: -origin.y),
-                             burst: niyyah.burstAt.map { tl.date.timeIntervalSince($0) })
-                    }
-                }
-            }
-        }
-        .allowsHitTesting(false)
-    }
-
-    private func draw(_ ctx: inout GraphicsContext, _ size: CGSize, cursor: CGPoint, bar: CGRect, burst: Double?) {
-        ctx.blendMode = .plusLighter
-        let amber = Palette.niyyah.accentColor
-        for m in Self.motes {
-            var at: CGPoint, alpha: Double, scale = 1.0
-            if let burst {
-                let q = min(1, max(0, (burst - m.from * 0.25) / 0.7))
-                let e = 1 - pow(1 - q, 3)
-                let target = CGPoint(x: bar.minX + bar.width * m.along, y: bar.midY)
-                at = CGPoint(x: cursor.x + (target.x - cursor.x) * e + 50 * m.sway * sin(.pi * e),
-                             y: cursor.y + (target.y - cursor.y) * e)
-                alpha = burst < 0.9 ? 1 : max(0, 1 - (burst - 0.9) / 0.5)
-            } else {
-                // Later ones travel faster, so the stream quickens toward the end.
-                let travel = 0.42 - 0.24 * m.from
-                let q = min(1, max(0, (niyyah.hold - m.from) / travel))
-                guard q > 0 else { continue }
-                let e = q * q * (3 - 2 * q)
-                let start = CGPoint(x: m.edge.x * size.width, y: m.edge.y * size.height)
-                let dx = cursor.x - start.x, dy = cursor.y - start.y
-                let curl = 0.22 * m.sway * sin(.pi * e)
-                at = CGPoint(x: start.x + dx * e - dy * curl, y: start.y + dy * e + dx * curl)
-                // Each one gives most of its light up on arrival, so the gathering glows, not glares.
-                alpha = min(1, q * 4) * (1 - 0.8 * pow(q, 6))
-                scale = 1 + 0.4 * q
-                // At the cursor they hover as a small swarm.
-                at.x += 9 * m.sway * q * q; at.y += 9 * (m.along * 2 - 1) * q * q
-            }
-            let r = m.size * scale
-            ctx.fill(Path(ellipseIn: CGRect(x: at.x - r * 3, y: at.y - r * 3, width: r * 6, height: r * 6)),
-                     with: .radialGradient(Gradient(colors: [amber.opacity(0.55 * alpha), amber.opacity(0)]),
-                                           center: at, startRadius: 0, endRadius: r * 3))
-            ctx.fill(Path(ellipseIn: CGRect(x: at.x - r / 2, y: at.y - r / 2, width: r, height: r)),
-                     with: .color(Palette.candleCore.opacity(alpha)))
-        }
-    }
-}
