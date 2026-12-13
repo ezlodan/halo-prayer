@@ -98,7 +98,7 @@ enum Haptics {
     }
 }
 
-/// The intro's own haptics, in time with the choir. Every tap is the strongest the trackpad
+/// The intro's own haptics, in time with the voices. Every tap is the strongest the trackpad
 /// makes, but each stays a tap of its own: closer together than about 50 ms they blur into a
 /// buzz, so nothing here comes near that except the two hits of an accent.
 @MainActor
@@ -116,11 +116,11 @@ enum IntroHaptics {
         tap("sweep", fallback: .generic)
     }
 
-    /// The sun clearing the skyline, or setting behind it, as the chord changes: a double tap.
-    static func pulse() { tap("chord", count: 2, spacing: 0.04, fallback: .levelChange, quiet: 0.14) }
+    /// The sun clearing the skyline, or setting behind it: a double tap.
+    static func pulse() { tap("horizon", count: 2, spacing: 0.04, fallback: .levelChange, quiet: 0.14) }
 
-    /// The sky landing on now, with the bell: a wider double tap, so it feels heavier still.
-    static func land() { tap("landing", count: 2, spacing: 0.055, fallback: .levelChange, quiet: 0.2) }
+    /// The sky landing on now, as the voices fade: one heavy tap, alone.
+    static func land() { tap("landing", fallback: .levelChange, quiet: 0.2) }
 
     /// The setup card settling.
     static func card() { tap("card", 4, strength: 0, fallback: .alignment) }

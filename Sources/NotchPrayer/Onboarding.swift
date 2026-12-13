@@ -213,10 +213,10 @@ struct IntroDay {
 
 // MARK: - Haptics
 
-/// The intro's haptics, scored to the choir: strong single taps that gather as the sun speeds
-/// up, closest together at the music's peak, and thin out into dusk; a double tap at each chord
-/// change, as the sun clears the skyline and sets behind it; the heaviest one with the bell as
-/// the sky lands on now; and a medium one as the card settles. After Skip, only the landing.
+/// The intro's haptics, following the voices: strong single taps that gather as they rise,
+/// closest together at the peak, and thin out as they fall; a double tap as the sun clears the
+/// skyline and another as it sets behind it; one heavy tap as the voices fade and the sky lands
+/// on now; and a medium one as the card settles. After Skip, only the landing.
 @MainActor
 enum IntroHapticTrack {
     /// Sweep taps per second: 6 while the sun is slow, 18 at its fastest (one every 55 ms).
@@ -241,7 +241,7 @@ enum IntroHapticTrack {
                     beat = 0
                 } else if beat >= 1 {
                     beat -= 1
-                    // Leave a breath before a chord's taps, so the two don't stutter.
+                    // Leave a breath before a double tap, so the two don't stutter.
                     let soon = day.elevation(day.time(Beat.sweep(t + 0.08)))
                     if (soon < clear) == (e < clear) { IntroHaptics.tick() }
                 }
@@ -259,32 +259,13 @@ enum IntroHapticTrack {
         }
     }
 
-    /// The moments the intro's sound is shaped to, the sun's two pulses among them.
-    static func cues(_ schedule: DaySchedule?) -> IntroSound.Cues {
-        var clear = 1.8, set = 3.2
-        if let schedule {
-            let day = IntroDay(schedule: schedule)
-            let height = Double(IntroDay.clearance / IntroDay.peak(horizonY: IntroScene.horizonY))
-            let up = stride(from: Beat.sweepStart, to: Beat.sweepEnd, by: 0.005)
-                .filter { day.elevation(day.time(Beat.sweep($0))) >= height }
-            clear = up.first ?? clear
-            set = up.last ?? set
-        }
-        return IntroSound.Cues(start: Beat.sweepStart, clear: clear,
-                               peak: (Beat.sweepStart + Beat.sweepEnd) / 2, set: set,
-                               end: Beat.sweepEnd, landed: Beat.landed,
-                               speed: { Beat.speed($0) / Beat.ramp })
-    }
+    /// The voices rise with the sun, peak as it moves fastest, and are gone as the card settles.
+    static let cues = IntroSound.Cues(start: 0.5, peak: (Beat.sweepStart + Beat.sweepEnd) / 2, end: 5.8)
 
     /// `--sound-test`: the intro's sound alone, with no window or haptics.
     static func soundTest() async {
         setvbuf(stdout, nil, _IOLBF, 0)
-        let store = PrayerStore()
-        store.start(requestLocation: false)
-        try? await Task.sleep(for: .seconds(1))
-        let cues = cues(store.today ?? OnboardingView.fallbackSchedule)
-        print(String(format: "Sun clears the skyline at %.2f s, fastest at %.2f s, sets at %.2f s, lands at %.2f s.",
-                     cues.clear, cues.peak, cues.set, cues.landed))
+        print(String(format: "Voices enter at %.2f s, peak at %.2f s, fade out by %.2f s.", cues.start, cues.peak, cues.end))
         IntroSound.shared.play(cues, zero: ProcessInfo.processInfo.systemUptime) { print($0) }
         guard IntroSound.isOn else { try? await Task.sleep(for: .milliseconds(200)); return }
         try? await Task.sleep(for: .seconds(IntroSound.length + 0.3))
@@ -300,7 +281,7 @@ enum IntroHapticTrack {
         try? await Task.sleep(for: .seconds(1))
         let start = Date(), zero = ProcessInfo.processInfo.systemUptime
         IntroHaptics.log = { print(String(format: "%.3fs ", $0 - zero), $1) }
-        IntroSound.shared.play(cues(store.today ?? OnboardingView.fallbackSchedule), zero: zero) { print($0) }
+        IntroSound.shared.play(cues, zero: zero) { print($0) }
         await play(start: { start }, skipping: { false },
                    schedule: { store.today ?? OnboardingView.fallbackSchedule })
         // Let the sound ring out.
@@ -365,7 +346,7 @@ struct OnboardingView: View {
     }
 
     private func playHaptics() async {
-        IntroSound.shared.play(IntroHapticTrack.cues(store.today ?? Self.fallbackSchedule), zero: zero)
+        IntroSound.shared.play(IntroHapticTrack.cues, zero: zero)
         await IntroHapticTrack.play(start: { start }, skipping: { skipping },
                                     schedule: { store.today ?? Self.fallbackSchedule })
     }
