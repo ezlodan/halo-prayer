@@ -298,14 +298,14 @@ struct TasbihCard: View {
                     .foregroundStyle(.white.opacity(0.95))
                     .id(model.dhikr)
                     .transition(.opacity.combined(with: .offset(y: 6)))
+                Text(model.mode == .free ? "Round \(model.round + 1)" : "\(model.dhikr.latin) · \(model.target)")
+                    .font(HaloType.body)
+                    .foregroundStyle(.white.opacity(0.8))
                 Text("\(model.count)")
                     .font(.system(size: 64, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .contentTransition(.numericText(value: Double(model.count)))
-                Text(model.mode == .free ? "Round \(model.round + 1)" : "\(model.dhikr.latin) · \(model.target)")
-                    .font(HaloType.body)
-                    .foregroundStyle(.white.opacity(0.65))
             }
         }
         .animation(Motion.standard, value: model.dhikr)

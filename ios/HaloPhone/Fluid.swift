@@ -312,22 +312,28 @@ struct FluidLayer: View {
             }
             // Sharper tips inside the glow, so it reads as flame.
             ctx.drawLayer { l in
-                l.addFilter(.blur(radius: 2))
+                l.addFilter(.blur(radius: 4.5))
                 l.blendMode = .plusLighter
                 for i in 0..<7 {
                     let fi = Double(i)
                     let fx = CGFloat((fi + 0.5) / 7) * w + CGFloat(sin(t * 0.9 + fi * 1.3) * 6)
                     let foot = surface(fx) + 2
                     let flick = sin(t * (5 + fi) + fi * 2.1) * 0.25 + sin(t * 8.3 + fi) * 0.1
-                    let tall = CGFloat((6 + 52 * g * (0.5 + 0.5 * sin(fi * 1.9 + 0.4))) * (1 + flick))
-                    let half = CGFloat(7 + 5 * g)
-                    let lean = CGFloat(sin(t * 2.2 + fi) * 4) + CGFloat(tan(-fluid.lean)) * tall * 0.6
+                    let tall = CGFloat((10 + 80 * g * (0.35 + 0.65 * abs(sin(fi * 1.9 + 0.4)))) * (1 + flick))
+                    let half = CGFloat(10 + 6 * g)
+                    let lean = CGFloat(sin(t * 2.2 + fi) * 7) + CGFloat(tan(-fluid.lean)) * tall * 0.6
+                    // A tongue that curls: wide at its foot, an S-bend up to a fine tip.
+                    let wave = CGFloat(sin(t * 3.1 + fi * 1.7)) * half * 0.8
                     var tip = Path()
                     tip.move(to: CGPoint(x: fx - half, y: foot))
-                    tip.addQuadCurve(to: CGPoint(x: fx + lean, y: foot - tall), control: CGPoint(x: fx - half * 0.3, y: foot - tall * 0.45))
-                    tip.addQuadCurve(to: CGPoint(x: fx + half, y: foot), control: CGPoint(x: fx + half * 0.3, y: foot - tall * 0.45))
+                    tip.addCurve(to: CGPoint(x: fx + lean, y: foot - tall),
+                                 control1: CGPoint(x: fx - half * 1.1, y: foot - tall * 0.35),
+                                 control2: CGPoint(x: fx + wave, y: foot - tall * 0.7))
+                    tip.addCurve(to: CGPoint(x: fx + half, y: foot),
+                                 control1: CGPoint(x: fx + wave + half * 0.5, y: foot - tall * 0.6),
+                                 control2: CGPoint(x: fx + half * 1.1, y: foot - tall * 0.3))
                     tip.closeSubpath()
-                    l.fill(tip, with: .linearGradient(Gradient(colors: [Color(hex: 0xFFF1D0).opacity(0.75), Color(hex: 0xFFB347).opacity(0.45),
+                    l.fill(tip, with: .linearGradient(Gradient(colors: [Color(hex: 0xFFF1D0).opacity(0.55), Color(hex: 0xFFB347).opacity(0.4),
                                                                         Color(hex: 0xFF7A22).opacity(0)]),
                                                       startPoint: CGPoint(x: 0, y: foot), endPoint: CGPoint(x: 0, y: foot - tall)))
                 }

@@ -140,7 +140,7 @@ struct TreeLayer: View {
                 let side = kids == 1 ? 0 : Double(k) / Double(kids - 1) * 2 - 1
                 let a = angle * 0.55 + side * s.spread * rng.range(0.7, 1.15) + rng.range(-0.12, 0.12)
                 let l = length * CGFloat(s.decay * rng.range(0.82, 1.08))
-                grow(to, a, l, width * 0.66, depth + 1, birth + 0.55 / Double(s.depth) + rng.range(0, 0.02))
+                grow(to, a, l, width * 0.66, depth + 1, birth + 0.45 / Double(s.depth) + rng.range(0, 0.02))
             }
         }
         grow(.zero, s.lean, height * CGFloat(s.trunk), 7, 0, 0)
@@ -197,7 +197,7 @@ struct TreeLayer: View {
                 let count = style == .olive ? 7 : 6
                 for k in 0..<count {
                     let born = Double(k) / Double(count) * 0.5
-                    let lf = ease((f * min(1, g / 0.9) - born) / 0.4)
+                    let lf = ease((f - born) / 0.4)
                     guard lf > 0 else { continue }
                     let ang = rng.range(0, 2 * .pi)
                     let dist = CGFloat(rng.range(2, style == .olive ? 11 : 9))
@@ -258,8 +258,10 @@ struct TreeLayer: View {
     private func drawPalm(_ ctx: inout GraphicsContext, base: CGPoint, size: CGSize, g: Double) {
         let height = size.height * 0.42 * CGFloat(0.2 + 0.8 * ease(g / 0.8))
         let sway = CGFloat(sin(t * 0.6) * 3 + sin(t * 1.1) * 1.2)
-        let top = CGPoint(x: base.x + 14 + sway, y: base.y - height)
-        let control = CGPoint(x: base.x - 10, y: base.y - height * 0.55)
+        // Young, it is a short straight shoot; the trunk's curve comes with height.
+        let bend = min(1, height / 120)
+        let top = CGPoint(x: base.x + (14 + sway) * bend, y: base.y - height)
+        let control = CGPoint(x: base.x - 10 * bend, y: base.y - height * 0.55)
         var trunk = Path()
         trunk.move(to: base)
         trunk.addQuadCurve(to: top, control: control)
@@ -268,7 +270,7 @@ struct TreeLayer: View {
             l.addFilter(.blur(radius: 5))
             l.stroke(trunk, with: .color(glow.color.opacity(0.5)), lineWidth: 8)
         }
-        ctx.stroke(trunk, with: .color(woodColour.opacity(0.85)), style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+        ctx.stroke(trunk, with: .color(woodColour.opacity(0.85)), style: StrokeStyle(lineWidth: 1.4 + 1.8 * bend, lineCap: .round))
         // The trunk's rings, where old fronds fell.
         let rings = Int(height / 7)
         for i in 1..<max(2, rings) {
@@ -286,7 +288,8 @@ struct TreeLayer: View {
         ctx.drawLayer { l in
             l.addFilter(.shadow(color: glow.color.opacity(0.8), radius: 4))
             for i in 0..<fronds {
-                let born = Double(i) / Double(fronds) * 0.75
+                // The first two fronds are there from the start.
+                let born = i < 2 ? -0.2 : Double(i) / Double(fronds) * 0.75
                 let f = ease((g - born) / 0.22)
                 guard f > 0 else { continue }
                 let side: Double = i % 2 == 0 ? 1 : -1
