@@ -16,9 +16,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         notch.show()
         notch.state.showLocationMenu = { [weak self] in self?.popLocationMenu() }
         let firstRun = OnboardingWindow.needed
+        notch.niyyah.restore()
+        // `--niyyah <seconds in> <length> <text>`: one under way; `--niyyah-side`: its set-up.
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--niyyah"), i + 3 < args.count, let a = Double(args[i + 1]), let b = Double(args[i + 2]) {
+            notch.niyyah.preview(elapsed: a, length: b, text: args[i + 3])
+        }
+        if args.contains("--niyyah-side") { notch.niyyah.isShowing = true }
+        // `--niyyah-type`: puts the cursor in the intention field for half a second.
+        if args.contains("--niyyah-type") {
+            let model = notch.niyyah
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { model.isEditing = true } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) { MainActor.assumeIsolated { model.isEditing = false } }
+        }
+        // `--niyyah-hold <seconds>`: presses the card for that long, two seconds after launch.
+        if let i = args.firstIndex(of: "--niyyah-hold"), i + 1 < args.count, let s = Double(args[i + 1]) {
+            let model = notch.niyyah
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { MainActor.assumeIsolated { model.press() } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2 + s) { MainActor.assumeIsolated { model.release() } }
+        }
         store.onTick = { [weak self] previous, now in
             guard let self else { return }
             // The second before, so a mark in a window's last moments still belongs to it.
+            self.notch.niyyah.tick(now)
             self.reminders.tick(from: previous, to: now, window: self.store.window(at: previous))
         }
         store.start(requestLocation: !firstRun)
