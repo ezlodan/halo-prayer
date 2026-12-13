@@ -56,6 +56,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         guard let w = notification.object as? NSWindow, w === window else { return }
         w.contentView = nil
         window = nil
+        IntroSound.shared.stop()
     }
 
     private func finish(openAtLogin: Bool, notch: NotchController) {
@@ -255,7 +256,38 @@ enum IntroHapticTrack {
         }
     }
 
-    /// `--haptic-test`: the intro's haptics alone, with no window, printing each actuation.
+    /// The moments the intro's sound is shaped to, the sun's two pulses among them.
+    static func cues(_ schedule: DaySchedule?) -> IntroSound.Cues {
+        var clear = 1.8, set = 3.2
+        if let schedule {
+            let day = IntroDay(schedule: schedule)
+            let height = Double(IntroDay.clearance / IntroDay.peak(horizonY: IntroScene.horizonY))
+            let up = stride(from: Beat.sweepStart, to: Beat.sweepEnd, by: 0.005)
+                .filter { day.elevation(day.time(Beat.sweep($0))) >= height }
+            clear = up.first ?? clear
+            set = up.last ?? set
+        }
+        return IntroSound.Cues(start: Beat.sweepStart, clear: clear,
+                               peak: (Beat.sweepStart + Beat.sweepEnd) / 2, set: set,
+                               end: Beat.sweepEnd, landed: Beat.landed,
+                               speed: { Beat.speed($0) / Beat.ramp })
+    }
+
+    /// `--sound-test`: the intro's sound alone, with no window or haptics.
+    static func soundTest() async {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        let store = PrayerStore()
+        store.start(requestLocation: false)
+        try? await Task.sleep(for: .seconds(1))
+        let cues = cues(store.today ?? OnboardingView.fallbackSchedule)
+        print(String(format: "Sun clears the skyline at %.2f s, fastest at %.2f s, sets at %.2f s, lands at %.2f s.",
+                     cues.clear, cues.peak, cues.set, cues.landed))
+        IntroSound.shared.play(cues, zero: ProcessInfo.processInfo.systemUptime) { print($0) }
+        guard IntroSound.isOn else { try? await Task.sleep(for: .milliseconds(200)); return }
+        try? await Task.sleep(for: .seconds(IntroSound.length + 0.3))
+    }
+
+    /// `--haptic-test`: the intro's haptics and sound, with no window, printing each actuation.
     static func test() async {
         setvbuf(stdout, nil, _IOLBF, 0)
         print("Rest a finger on the trackpad.",
@@ -265,10 +297,12 @@ enum IntroHapticTrack {
         try? await Task.sleep(for: .seconds(1))
         let start = Date(), zero = ProcessInfo.processInfo.systemUptime
         IntroHaptics.log = { print(String(format: "%.3fs ", $0 - zero), $1) }
+        IntroSound.shared.play(cues(store.today ?? OnboardingView.fallbackSchedule), zero: zero) { print($0) }
         await play(start: { start }, skipping: { false },
                    schedule: { store.today ?? OnboardingView.fallbackSchedule })
         print("card tap: id 3, default strength")
-        try? await Task.sleep(for: .milliseconds(200))
+        // Let the sound ring out.
+        try? await Task.sleep(for: .seconds(IntroSound.isOn ? IntroSound.length - Beat.cardTick + 0.3 : 0.2))
     }
 }
 
@@ -323,7 +357,13 @@ struct OnboardingView: View {
         .task { await playHaptics() }
     }
 
+    /// System uptime at the intro's time zero, the clock the sound is played against.
+    private var zero: TimeInterval {
+        ProcessInfo.processInfo.systemUptime - Date().timeIntervalSince(start)
+    }
+
     private func playHaptics() async {
+        IntroSound.shared.play(IntroHapticTrack.cues(store.today ?? Self.fallbackSchedule), zero: zero)
         await IntroHapticTrack.play(start: { start }, skipping: { skipping },
                                     schedule: { store.today ?? Self.fallbackSchedule })
     }
@@ -432,6 +472,7 @@ struct OnboardingView: View {
         withAnimation(.easeInOut(duration: 0.22)) { veil = 1 }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
             start = Date().addingTimeInterval(-Beat.skipTo)
+            IntroSound.shared.jump(zero: zero)
             withAnimation(.easeInOut(duration: 0.4)) { veil = 0 }
         }
     }
