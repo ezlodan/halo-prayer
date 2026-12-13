@@ -87,10 +87,14 @@ struct SceneGround: View, Animatable {
         let horizonY = size.height * SunPath.horizonRatio
         let rise: CGFloat = 62   // headroom so tall landmarks aren't cut off
         let below: CGFloat = 90  // the ground goes on under the cards
+        let city = SkylineChoice.city(state.skylinePreview ?? state.skyline, here: store.city)
         Landscape(palette: palette.mix(.niyyah(warmth: warmth), candle),
                   seed: UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400))),
-                  horizon: rise, city: store.city, orbX: orbX + 20, orbAbove: orbAbove, waterfront: state.waterfront,
+                  horizon: rise, city: city, orbX: orbX + 20, orbAbove: orbAbove, waterfront: state.waterfront,
                   wake: warmth, wakeAlpha: candle)
+            // One skyline fades into another.
+            .id(city?.id)
+            .transition(.opacity)
             .frame(width: size.width + 40, height: rise + (size.height - horizonY) + below)
             .mask(LinearGradient(stops: glassFade
                                  ? [.init(color: .white, location: 0), .init(color: .white, location: 0.36),
