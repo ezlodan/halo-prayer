@@ -226,9 +226,22 @@ struct QiblaScreen: View {
     /// `-HaloQiblaTurn 40` starts that many degrees from the Qibla (for screenshots).
     private func demo() {
         let d = UserDefaults.standard
+        sweep(d.double(forKey: "HaloQiblaSweep"))
         if let s = d.string(forKey: "HaloQibla").flatMap(Style.init) { style = s }
         guard compass.heading == nil, let b = bearing else { return }
         virtualHeading = b - (d.object(forKey: "HaloQiblaTurn") != nil ? d.double(forKey: "HaloQiblaTurn") : 70)
+    }
+
+    /// `-HaloQiblaSweep 120` turns that many degrees towards the Qibla over 4 s (for recording the motion).
+    private func sweep(_ by: Double) {
+        guard by > 0 else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            for _ in 0..<240 {
+                virtualHeading += by / 240
+                try? await Task.sleep(nanoseconds: 16_666_667)
+            }
+        }
     }
 
     private func distance() -> String {

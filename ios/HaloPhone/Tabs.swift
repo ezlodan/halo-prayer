@@ -94,12 +94,12 @@ struct TodayScreen: View {
                         .padding(.top, 8)
                     if let today = store.today {
                         hero(t: t, palette: palette)
-                            .padding(.horizontal, 22)
+                            .padding(.horizontal, 20)
                             .padding(.top, 22)
                         stage(today, palette: palette, width: g.size.width)
                             .padding(.top, 14)
                         times(today, accent: palette.accentColor)
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, 20)
                             .padding(.top, 6)
                         Footer()
                             .frame(maxWidth: .infinity)
@@ -127,6 +127,7 @@ struct TodayScreen: View {
             }
             .background(Color.black.ignoresSafeArea())
         }
+        .onAppear { if UserDefaults.standard.bool(forKey: "HaloSettings") { showSettings = true } }   // `-HaloSettings YES`
         .sheet(isPresented: $showPlace) { PlaceSheet().presentationDetents([.medium, .large]) }
         .sheet(isPresented: $showSettings) { SettingsSheet(showPlace: $showPlace) }
     }
@@ -217,7 +218,7 @@ struct TodayScreen: View {
 
     /// The sun's path over today's city, full width. Touch and drag to hold the sun.
     private func stage(_ today: DaySchedule, palette: Palette, width: CGFloat) -> some View {
-        let height: CGFloat = 200
+        let height: CGFloat = 172
         let scene = CGSize(width: width - 24, height: height)
         let path = SunPath(size: scene, schedule: today)
         let sun = path.point(scrub.time ?? store.now)
@@ -263,7 +264,7 @@ struct TodayScreen: View {
                         .foregroundStyle(.white.opacity(past ? 0.5 : 1))
                 }
                 .padding(.horizontal, 16)
-                .frame(height: 52)
+                .frame(height: 45)
                 .background {
                     if on {
                         LinearGradient(colors: [accent.opacity(0.22), accent.opacity(0.04)], startPoint: .leading, endPoint: .trailing)
@@ -337,7 +338,7 @@ struct NiyyahScreen: View {
                             .foregroundStyle(.white)
                             .contentTransition(.opacity)
                     }
-                    .padding(.horizontal, 22)
+                    .padding(.horizontal, 20)
                     .padding(.top, 14)
 
                     if let today = store.today {
@@ -349,12 +350,12 @@ struct NiyyahScreen: View {
                         .font(.system(size: 13, weight: .medium, design: .rounded))
                         .foregroundStyle(.white.opacity(0.55))
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 22)
+                        .padding(.horizontal, 20)
                         .padding(.top, 24)
                     Text("Bukhari 1")
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(.white.opacity(0.35))
-                        .padding(.horizontal, 22)
+                        .padding(.horizontal, 20)
                         .padding(.top, 4)
                         .padding(.bottom, 30)
                 }
@@ -412,38 +413,33 @@ struct NiyyahScreen: View {
 
 // MARK: - Sunnah
 
-/// The sunnah prayers of today, with why each matters a tap away.
+/// The sunnah prayers of today across the whole screen: the week, then a row for each prayer.
+/// Tap a row when it's prayed; hold one, or tap ⓘ, for why it matters.
 struct SunnahScreen: View {
     @EnvironmentObject var store: PhoneStore
+    @EnvironmentObject var sunnah: SunnahStore
+    @State private var showReasons = false
 
     var body: some View {
+        let accent = store.steadyPalette.accentColor
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("SUNNAH")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.6))
-                    Text("Today")
-                        .font(.system(size: 30, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-                .padding(.horizontal, 22)
-                .padding(.top, 14)
-                if store.today != nil {
-                    SunnahSection()
-                        .padding(.horizontal, 14)
-                        .padding(.top, 20)
+                header
+                    .padding(.top, 14)
+                if let moment = store.sunnahDay {
+                    SunnahSection(moment: moment, accent: accent)
+                        .padding(.top, 18)
+                    Text("Touch and hold a prayer for why it matters.")
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 14)
+                        .padding(.bottom, 24)
                 } else {
                     EmptyLocationView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
-                Text("Tap a prayer when it's prayed. Touch and hold one for why it matters, or tap ⓘ for all of them. No streaks: the point is the prayer.")
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 18)
-                    .padding(.bottom, 30)
             }
+            .padding(.horizontal, 20)
         }
         .background {
             RadialGradient(colors: [store.steadyPalette.haloColor.opacity(0.22), .clear], center: .top,
@@ -451,5 +447,42 @@ struct SunnahScreen: View {
                 .ignoresSafeArea()
         }
         .background(Color.black.ignoresSafeArea())
+        .sheet(isPresented: $showReasons) {
+            SunnahReferenceSheet(items: store.sunnahDay.map { SunnahDay.items(on: $0.day) } ?? [])
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(progress)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .contentTransition(.numericText())
+                Text("Today")
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer()
+            Button {
+                Haptics.flip(); showReasons = true
+            } label: {
+                Image(systemName: "info")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(GlassSurface(shape: Circle(), interactive: true))
+            }
+            .buttonStyle(PressDim())
+            .accessibilityLabel("Why the sunnah")
+        }
+    }
+
+    private var progress: String {
+        guard let day = store.sunnahDay?.day else { return "SUNNAH" }
+        let counted = SunnahDay.items(on: day).filter(\.counts)
+        let n = counted.filter(sunnah.log.done(on: day).contains).count
+        return n == counted.count ? "SUNNAH · ALL DONE" : "SUNNAH · \(n) OF \(counted.count)"
     }
 }

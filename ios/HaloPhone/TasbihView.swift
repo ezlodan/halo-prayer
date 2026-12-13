@@ -156,7 +156,7 @@ struct TasbihScreen: View {
                 .ignoresSafeArea()
 
                 header
-                    .padding(.horizontal, 22)
+                    .padding(.horizontal, 20)
                     .padding(.top, safeTop + 14)
 
                 // A quiet shade under the count, so it reads over the brightest water.
@@ -167,7 +167,7 @@ struct TasbihScreen: View {
                         .allowsHitTesting(false)
                 }
                 counter
-                    .padding(.horizontal, 22)
+                    .padding(.horizontal, 20)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, insets.bottom + 26)
                     .allowsHitTesting(false)
@@ -206,10 +206,8 @@ struct TasbihScreen: View {
             FluidLayer(fluid: fluid)
         case .olive, .palm, .sidr:
             TreeLayer(model: model, style: style, t: t, colour: c.surface, glow: c.glow)
-                .frame(height: 420).frame(maxHeight: .infinity).offset(y: -20)
         case .wheat:
             WheatLayer(model: model, t: t, colour: c.surface, glow: c.glow)
-                .frame(height: 420).frame(maxHeight: .infinity).offset(y: -20)
         case .moon:
             MoonLayer(model: model, t: t)
         }
@@ -229,6 +227,25 @@ struct TasbihScreen: View {
             let now = Date().timeIntervalSinceReferenceDate - 0.6 + Double(i) * 0.05
             model.tap(x: size.width * (0.2 + 0.6 * Double((i * 37) % 10) / 10), y0: size.height * 0.3,
                       surface: size.height * 0.8, now: now)
+        }
+        autoTap(size)
+    }
+
+    /// `-HaloAutoTap 8` then counts that many more, one every 0.45 s (for recording the motion).
+    private func autoTap(_ size: CGSize) {
+        let n = UserDefaults.standard.integer(forKey: "HaloAutoTap")
+        guard n > 0 else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            for i in 0..<n {
+                let now = Date().timeIntervalSinceReferenceDate
+                let surface = Fluid.surfaceY(level: model.level(at: now).shown, height: size.height)
+                withAnimation(Motion.quick) {
+                    model.tap(x: size.width * (0.3 + 0.4 * Double((i * 37) % 10) / 10), y0: min(surface - 60, size.height * 0.28),
+                              surface: surface, now: now)
+                }
+                try? await Task.sleep(nanoseconds: 450_000_000)
+            }
         }
     }
 
@@ -288,30 +305,39 @@ struct TasbihScreen: View {
         .accessibilityLabel("Tasbih style")
     }
 
-    /// As Find My's distance: the count large, what it's out of dimmer, the Arabic beneath.
+    /// As on Qibla: the count large and centred, what it's out of beneath, then the words. Every
+    /// line keeps its height, so nothing above or below moves as they change.
     private var counter: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(model.finished ? "100" : "\(model.count)")
-                    .font(.system(size: 76, weight: .regular))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText(value: Double(model.count)))
-                Text(model.mode == .free ? "" : model.finished ? "done" : "of \(model.target)")
-                    .font(.system(size: 40, weight: .regular))
-                    .foregroundStyle(.white.opacity(0.5))
-            }
+        VStack(spacing: 0) {
+            Text(model.finished ? "100" : "\(model.count)")
+                .font(.system(size: 76, weight: .regular))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .contentTransition(.numericText(value: Double(model.count)))
+            Text(model.finished ? "complete" : "of \(model.target)")
+                .font(.system(size: 22, weight: .regular))
+                .foregroundStyle(.white.opacity(0.6))
+                .contentTransition(.opacity)
             Text(model.finished ? "ٱلْحَمْدُ لِلَّٰهِ" : model.dhikr.arabic)
-                .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(.white.opacity(0.9))
+                .font(.system(size: 32, weight: .regular))
+                .foregroundStyle(.white.opacity(0.95))
+                .frame(height: 48)
                 .id(model.dhikr)
                 .transition(.opacity)
-            Text(style.note)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.55))
-                .lineLimit(2)
-                .padding(.top, 4)
+                .padding(.top, 6)
+            VStack(spacing: 2) {
+                Text(style.note.text)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .minimumScaleFactor(0.85)
+                Text(style.note.source)
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+            .lineLimit(1)
+            .padding(.top, 6)
         }
+        .frame(maxWidth: .infinity)
         .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
         .shadow(color: .black.opacity(0.3), radius: 12)
         .animation(Motion.standard, value: model.dhikr)

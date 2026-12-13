@@ -7,7 +7,7 @@ enum FluidStyle: String, CaseIterable, Identifiable {
     case water
     /// Clear frosted glass, as if the light itself had turned liquid.
     case frosted
-    /// The niyyah's molten light, growing into a fire.
+    /// The niyyah's molten light: one warm glow that deepens as it fills.
     case ember
     var id: String { rawValue }
 }
@@ -87,7 +87,7 @@ final class WaveSim: ObservableObject {
         let c = Double(x) * Double(n - 1)
         for i in 0..<n {
             let d = Double(i) - c
-            v[i] += 150 * strength * exp(-d * d / 3)
+            v[i] += 95 * strength * exp(-d * d / 18)      // a round dip, not a nick
         }
     }
 
@@ -120,9 +120,9 @@ struct Fluid {
         let w = size.width
         let slope = CGFloat(tan(-lean)) * 0.9
         let t = self.t
-        let heights = (0...40).map { sim.height(at: CGFloat($0) / 40 * w, width: w) }
+        let heights = (0...80).map { sim.height(at: CGFloat($0) / 80 * w, width: w) }
         return { x in
-            let f = min(40, max(0, x / max(1, w) * 40)), i = Int(f), j = min(40, i + 1), u = f - CGFloat(i)
+            let f = min(80, max(0, x / max(1, w) * 80)), i = Int(f), j = min(80, i + 1), u = f - CGFloat(i)
             let wv = wave ? heights[i] * (1 - u) + heights[j] * u : 0
             // At rest it still breathes, very slightly.
             return base + slope * (x - w / 2) + wv + 0.8 * CGFloat(sin(Double(x) * 0.012 + t * 0.7))
@@ -155,13 +155,16 @@ struct FluidBody: Shape {
 
     func path(in r: CGRect) -> Path {
         var p = Path()
-        p.move(to: CGPoint(x: r.minX, y: r.maxY + 60))
+        // It runs past both sides and the foot of the screen, so only its surface ever shows an edge.
+        p.move(to: CGPoint(x: r.minX - 40, y: r.maxY + 60))
+        p.addLine(to: CGPoint(x: r.minX - 40, y: surface(0)))
         var x: CGFloat = 0
         while x <= r.width + 3 {
             p.addLine(to: CGPoint(x: x, y: surface(x)))
             x += 3
         }
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY + 60))
+        p.addLine(to: CGPoint(x: r.maxX + 40, y: surface(r.width)))
+        p.addLine(to: CGPoint(x: r.maxX + 40, y: r.maxY + 60))
         p.closeSubpath()
         return p
     }
@@ -183,27 +186,85 @@ struct FluidLayer: View {
         let top = Fluid.surfaceY(level: level, height: fluid.size.height) / max(1, fluid.size.height)
         ZStack {
             if fluid.style == .frosted {
-                if !reduceTransparency { shape.fill(.ultraThinMaterial) }
-                shape.fill(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.04), c.deep.color.opacity(0.12)],
-                                          startPoint: UnitPoint(x: 0.5, y: top), endPoint: .bottom))
+                NightSky(t: t, heading: t * 0.25, warmth: 0.35)
+                aurora(t: t, top: top)
+                glass(shape)
+                iridescence(shape, t: t, top: top)
             } else {
-                // One gradient, turning slowly through the body, and a pool of light drifting in it.
-                let a = t * 0.12
-                shape.fill(LinearGradient(
-                    stops: [.init(color: c.surface.color.opacity(0.92), location: 0),
-                            .init(color: c.mid.color.opacity(0.94), location: 0.38),
-                            .init(color: c.deep.color, location: 1)],
-                    startPoint: UnitPoint(x: 0.5 + 0.25 * sin(a), y: top - 0.02),
-                    endPoint: UnitPoint(x: 0.5 - 0.25 * sin(a), y: 1)))
-                shape.fill(RadialGradient(
-                    colors: [c.surface.color.opacity(0.45), c.surface.color.opacity(0)],
-                    center: UnitPoint(x: 0.5 + 0.32 * sin(t * 0.19), y: top + 0.18 + 0.08 * cos(t * 0.15)),
-                    startRadius: 0, endRadius: fluid.size.width * 0.7))
-                    .blendMode(.plusLighter)
+                if fluid.style == .ember {
+                    // Its warmth in the air above: one soft glow, with the surface at its heart.
+                    let g = fluid.model.growth(at: t)
+                    EllipticalGradient(colors: [Color(hex: 0xFF8A2E).opacity(0.34 + 0.22 * g), Color(hex: 0xD8480F).opacity(0.14 + 0.1 * g), .clear],
+                                       center: .center)
+                        .frame(width: fluid.size.width * 2.1, height: 420 + 160 * g)
+                        .scaleEffect(1 + 0.02 * sin(t * 0.9))
+                        .position(x: fluid.size.width / 2, y: top * fluid.size.height)
+                }
             }
             Canvas { ctx, size in draw(&ctx, size: size, surface: surface, colours: c) }
+            if fluid.style == .frosted { glassDrops(surface) }
         }
         .allowsHitTesting(false)
+    }
+
+    private static let iris: [Color] = [Color(hex: 0x8FE9FF), Color(hex: 0xA6A8FF), Color(hex: 0xFFA9E0), Color(hex: 0xFFD3A0), Color(hex: 0x9CF5D2)]
+
+    /// Slow pools of colour low in the sky, for the glass to bend.
+    private func aurora(t: Double, top: CGFloat) -> some View {
+        let w = fluid.size.width, h = fluid.size.height
+        return Canvas { ctx, _ in
+            ctx.blendMode = .plusLighter
+            for (i, hue) in Self.iris.enumerated() {
+                let f = Double(i)
+                let c = CGPoint(x: w * CGFloat(0.5 + 0.42 * sin(t * 0.13 + f * 1.9)), y: h * CGFloat(0.5 + 0.12 * f + 0.07 * cos(t * 0.17 + f * 2.3)))
+                let r = w * 0.62
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                         with: .radialGradient(Gradient(colors: [hue.opacity(0.26), hue.opacity(0)]), center: c, startRadius: 0, endRadius: r))
+            }
+        }
+        .mask(LinearGradient(stops: [.init(color: .clear, location: max(0, top - 0.06)), .init(color: .white, location: min(1, top + 0.12))],
+                             startPoint: .top, endPoint: .bottom))
+    }
+
+    @ViewBuilder private func glass(_ shape: FluidBody) -> some View {
+        if reduceTransparency {
+            shape.fill(Color(hex: 0x1B2033))
+        } else if #available(iOS 26.0, *) {
+            Color.clear.glassEffect(Glass.clear, in: shape)
+        } else {
+            shape.fill(.ultraThinMaterial).opacity(0.6)
+        }
+    }
+
+    /// The colours glass throws at its edge: a band of pearl under the surface, fading with depth.
+    private func iridescence(_ shape: FluidBody, t: Double, top: CGFloat) -> some View {
+        let a = t * 0.16
+        return shape.fill(LinearGradient(colors: Self.iris + [Self.iris[0]],
+                                         startPoint: UnitPoint(x: -0.2 + 0.25 * sin(a), y: top), endPoint: UnitPoint(x: 1.2 + 0.25 * sin(a), y: top + 0.3)))
+            .mask(LinearGradient(stops: [.init(color: .white.opacity(0.5), location: top), .init(color: .white.opacity(0.2), location: min(1, top + 0.14)),
+                                         .init(color: .white.opacity(0.07), location: 1)], startPoint: .top, endPoint: .bottom))
+            .blendMode(.plusLighter)
+    }
+
+    /// Each drop in the air, as a bead of the same glass.
+    private func glassDrops(_ surface: (CGFloat) -> CGFloat) -> some View {
+        let t = fluid.t
+        let falling = fluid.model.drops.filter { t >= $0.tapped && t < $0.lands }
+        return ForEach(falling, id: \.id) { d in
+            let a = CGFloat(t - d.tapped)
+            let stretch = min(10, TasbihModel.gravity * a / 170)
+            let bead = Capsule()
+            Group {
+                if #available(iOS 26.0, *), !reduceTransparency { Color.clear.glassEffect(Glass.clear, in: bead) }
+                else { bead.fill(.white.opacity(0.25)) }
+            }
+            .overlay(bead.fill(LinearGradient(colors: [.white.opacity(0.55), Self.iris[1].opacity(0.25), Self.iris[2].opacity(0.4)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(bead.strokeBorder(.white.opacity(0.7), lineWidth: 0.75))
+            .frame(width: 20 - stretch * 0.3, height: 20 + stretch)
+            .shadow(color: Self.iris[1].opacity(0.6), radius: 8)
+            .position(x: d.x, y: d.y0 + 0.5 * TasbihModel.gravity * a * a)
+        }
     }
 
     private func draw(_ ctx: inout GraphicsContext, size: CGSize, surface: @escaping (CGFloat) -> CGFloat,
@@ -216,22 +277,45 @@ struct FluidLayer: View {
         while x <= w + 3 { edge.addLine(to: CGPoint(x: x, y: surface(x))); x += 3 }
         let frosted = fluid.style == .frosted
 
-        // Light caught just under the surface.
-        ctx.drawLayer { l in
-            l.clip(to: body)
-            l.addFilter(.blur(radius: 9))
-            l.stroke(edge.offsetBy(dx: 0, dy: 10), with: .color(.white.opacity(frosted ? 0.35 : 0.22)), lineWidth: 16)
+        let base = surface(w / 2)
+        if !frosted {
+            // One gradient, turning slowly through the body, and a pool of light drifting in it.
+            let a = sin(t * 0.12) * 0.25
+            ctx.fill(body, with: .linearGradient(
+                Gradient(stops: [.init(color: c.surface.color.opacity(0.92), location: 0),
+                                 .init(color: c.mid.color.opacity(0.94), location: 0.38),
+                                 .init(color: c.deep.color, location: 1)]),
+                startPoint: CGPoint(x: w * (0.5 + a), y: base - size.height * 0.02), endPoint: CGPoint(x: w * (0.5 - a), y: size.height)))
+            var pool = ctx
+            pool.blendMode = .plusLighter
+            let light = fluid.style == .ember ? 0.4 : 0.16
+            pool.fill(body, with: .radialGradient(
+                Gradient(colors: [c.surface.color.opacity(light), c.surface.color.opacity(0)]),
+                center: CGPoint(x: w * (0.5 + 0.32 * sin(t * 0.19)), y: base + size.height * (0.18 + 0.08 * cos(t * 0.15))),
+                startRadius: 0, endRadius: w * 0.7))
         }
-        // The glow off the surface, and the meniscus: bright in the middle, fading to the walls.
-        ctx.drawLayer { l in
-            l.addFilter(.blur(radius: 10))
-            l.stroke(edge, with: .color(c.glow.color.opacity(frosted ? 0.25 : fluid.style == .ember ? 0.8 : 0.45)), lineWidth: 8)
+        // Light caught just under the surface, and the glow off it: bands that follow the wave,
+        // plain gradients with no blur, so the liquid moves as freely full as it does empty.
+        func band(_ from: CGFloat, _ to: CGFloat) -> Path {
+            var p = Path()
+            var x: CGFloat = 0
+            p.move(to: CGPoint(x: 0, y: surface(0) + from))
+            while x <= w + 6 { p.addLine(to: CGPoint(x: x, y: surface(x) + from)); x += 6 }
+            while x >= 0 { p.addLine(to: CGPoint(x: x, y: surface(x) + to)); x -= 6 }
+            p.closeSubpath()
+            return p
+        }
+        for k in 0..<10 {
+            let f = Double(k) / 10, fall = (1 - f) * (1 - f)
+            ctx.fill(band(CGFloat(k) * 3, CGFloat(k + 1) * 3), with: .color(.white.opacity((frosted ? 0.24 : 0.2) * fall)))
+            let glow = frosted ? 0.18 : fluid.style == .ember ? 0.42 : 0.24
+            ctx.fill(band(-CGFloat(k + 1) * 2, -CGFloat(k) * 2), with: .color(c.glow.color.opacity(glow * fall)))
         }
         ctx.stroke(edge, with: .linearGradient(Gradient(colors: [.white.opacity(0.15), .white.opacity(0.9), .white.opacity(0.15)]),
                                                startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 1.1)
 
         // Drops: beads of the same liquid, lit from above, stretched by their speed.
-        for d in fluid.model.drops where t >= d.tapped && t < d.lands {
+        for d in fluid.model.drops where !frosted && t >= d.tapped && t < d.lands {
             let a = t - d.tapped
             let y = d.y0 + 0.5 * TasbihModel.gravity * CGFloat(a * a)
             guard y < surface(d.x) else { continue }
@@ -256,7 +340,7 @@ struct FluidLayer: View {
         }
 
         // Where each lands: a few beads thrown up, each shaded like the drop.
-        for d in fluid.model.drops {
+        for d in fluid.model.drops where fluid.style == .water {
             let a = t - d.lands
             guard a > 0 && a < 0.5 else { continue }
             var rng = SeededRandom(seed: UInt64(d.id) &* 7919)
@@ -273,71 +357,5 @@ struct FluidLayer: View {
             }
         }
 
-        if fluid.style == .ember { drawFire(&ctx, w: w, surface: surface) }
-    }
-
-    /// Ember: a glowing bed that grows into a fire as the count fills.
-    private func drawFire(_ ctx: inout GraphicsContext, w: CGFloat, surface: (CGFloat) -> CGFloat) {
-        let t = fluid.t
-        let g = fluid.model.growth(at: t)
-        let mid = surface(w / 2)
-        ctx.drawLayer { l in
-            l.addFilter(.blur(radius: 12))
-            l.blendMode = .plusLighter
-            let bed = CGFloat(18 + 90 * g)
-            l.fill(Path(ellipseIn: CGRect(x: -w * 0.1, y: mid - bed * 0.9, width: w * 1.2, height: bed * 1.6)),
-                   with: .radialGradient(Gradient(colors: [Color(hex: 0xFFB347).opacity(0.35 + 0.35 * g),
-                                                           Color(hex: 0xFF7A22).opacity(0.18), .clear]),
-                                         center: CGPoint(x: w / 2, y: mid), startRadius: 0, endRadius: w * 0.55))
-        }
-        var tips: [(CGFloat, CGFloat)] = []
-        for u in [0.06, 0.17, 0.31, 0.4, 0.55, 0.63, 0.78, 0.92] {
-            let fx = CGFloat(u) * w
-            tips.append((fx, surface(fx)))
-        }
-        ctx.drawLayer { l in
-            l.addFilter(.blur(radius: 5))
-            l.blendMode = .plusLighter
-            for (i, tip0) in tips.enumerated() {
-                let fi = Double(i)
-                let fx = tip0.0 + CGFloat(sin(t * 0.9 + fi * 1.3) * 6)
-                let foot = tip0.1 + 3
-                let flick = sin(t * (4.6 + 0.7 * fi) + fi * 2.1) * 0.22 + sin(t * 7.9 + fi) * 0.08
-                let tall = CGFloat((12 + 120 * g * (0.3 + 0.7 * abs(sin(fi * 1.9 + 0.4)))) * (1 + flick))
-                let half = CGFloat(12 + 8 * g)
-                let lean = CGFloat(sin(t * 2.2 + fi) * 8) + CGFloat(tan(-fluid.lean)) * tall * 0.6
-                let wave = CGFloat(sin(t * 3.1 + fi * 1.7)) * half * 0.8
-                var tip = Path()
-                tip.move(to: CGPoint(x: fx - half, y: foot))
-                tip.addCurve(to: CGPoint(x: fx + lean, y: foot - tall), control1: CGPoint(x: fx - half * 1.1, y: foot - tall * 0.35),
-                             control2: CGPoint(x: fx + wave, y: foot - tall * 0.7))
-                tip.addCurve(to: CGPoint(x: fx + half, y: foot), control1: CGPoint(x: fx + wave + half * 0.5, y: foot - tall * 0.6),
-                             control2: CGPoint(x: fx + half * 1.1, y: foot - tall * 0.3))
-                tip.closeSubpath()
-                l.fill(tip, with: .linearGradient(Gradient(colors: [Color(hex: 0xFFF1D0).opacity(0.6), Color(hex: 0xFFB347).opacity(0.42),
-                                                                    Color(hex: 0xFF7A22).opacity(0)]),
-                                                  startPoint: CGPoint(x: 0, y: foot), endPoint: CGPoint(x: 0, y: foot - tall)))
-            }
-        }
-        ctx.blendMode = .plusLighter
-        var rng = SeededRandom(seed: 7)
-        for _ in 0..<Int(6 + 20 * g) {
-            let from = rng.next(), along = rng.next(), phase = rng.next() * 6.28, sway = rng.next() * 2 - 1
-            let life = 1.6 + 1.4 * along
-            let turn = t / life + phase
-            let p = turn - floor(turn)
-            let ex = CGFloat((from + floor(turn) * 0.618).truncatingRemainder(dividingBy: 1)) * w
-            let base = surface(ex)
-            let y = base - CGFloat(90 + 120 * along) * CGFloat(1 - pow(1 - p, 1.6))
-            let curl = sin(Double(y) * 0.05 + t * 1.9 + phase) * 10 * p + sway * 12 * p
-            let alpha = min(1, p * 10) * pow(1 - p, 0.9) * 0.85
-            let s = CGFloat(1.1 + 1.2 * along) * CGFloat(1 - 0.5 * p)
-            let pt = CGPoint(x: ex + CGFloat(curl), y: y)
-            let heat = RGB(0xFFEFC4).mix(RGB(0xEE5F18), p).color
-            ctx.fill(Path(ellipseIn: CGRect(x: pt.x - s * 4, y: pt.y - s * 4, width: s * 8, height: s * 8)),
-                     with: .radialGradient(Gradient(colors: [heat.opacity(0.4 * alpha), heat.opacity(0)]), center: pt,
-                                           startRadius: 0, endRadius: s * 4))
-            ctx.fill(Path(ellipseIn: CGRect(x: pt.x - s / 2, y: pt.y - s / 2, width: s, height: s)), with: .color(heat.opacity(alpha)))
-        }
     }
 }

@@ -11,21 +11,23 @@ glass; the hour's sky is the only colour.
   light traced around the island) or **Tiny** (one capsule of light beside it). A prayer's arrival
   opens it for 9 s.
 - **Niyyah**: drag the sun for the length, type what the time is for, hold the card to begin.
-- **Sunnah**: today's sunnah prayers as the Mac widget's cards, the week underneath, no streaks.
-  ⓘ opens why each matters (Quran and hadith, with sources); hold a card for its own.
-- **Tasbih**: frosted Water that takes the colours of the day, Ember that grows into a fire, an
-  olive, date palm or sidr tree that grows and drops a leaf of light with each count, wheat
-  (seven ears, Quran 2:261), or the moon waxing to full. The liquid leans and sloshes as you tilt.
-- **Qibla**: a halo with one bead; ticks come closer as you turn, and the whole ring lights when
-  you face it.
+- **Sunnah**: the week as seven rings, then a full-width row for each of today's sunnah prayers, no
+  streaks. ⓘ opens why each matters (Quran and hadith, with sources); hold a row for its own.
+- **Tasbih**: Water that takes the colours of the day, iridescent Liquid Glass under a night sky,
+  Ember as one warm glow, one large olive, lote or date palm rising from the foot of the screen
+  that lets a leaf fall with each count, a stalk of wheat that ripens a grain at a time
+  (Quran 48:29), or the moon waxing to full. The liquid leans and sloshes as you tilt.
+- **Qibla**: a drop of liquid, or Liquid Glass, that stretches towards Makkah and warms as you face it.
 - **Reminders**: Halo's soft signal 10 and 5 minutes before a prayer's time ends; optionally a
   note when a prayer begins.
 - **Widgets and Live Activity**: the current prayer on the home and Lock Screen, the Mac's Sunnah
   widget, and a Live Activity drawn in the chosen island style, with a running niyyah alongside.
 
-Launch arguments for checking: `-HaloClosed YES`, `-HaloStyle detailed|minimal|tiny`,
-`-HaloScroll sunnah|tasbih|qibla|halo`, `-HaloTasbih classic|ember|olive|palm|sidr|wheat|moon`,
-`-HaloDemoTaps N`, `-HaloSide niyyah`, `-HaloNiyyah <minutes elapsed>`, `-HaloArrival YES`.
+Launch arguments for checking: `-HaloTab today|niyyah|tasbih|qibla|sunnah`,
+`-HaloStyle detailed|minimal|tiny`, `-HaloSettings YES`,
+`-HaloTasbih water|frosted|ember|olive|palm|sidr|wheat|moon`, `-HaloDemoTaps N`, `-HaloAutoTap N`
+(counts on, for recording), `-HaloQibla liquid|glass`, `-HaloQiblaTurn <degrees>`,
+`-HaloQiblaSweep <degrees>`, `-HaloNiyyah <minutes elapsed>`, `-HaloArrival YES`.
 
 ## Run
 

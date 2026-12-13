@@ -166,6 +166,7 @@ final class NiyyahModel: ObservableObject {
     /// `-HaloNiyyah <minutes elapsed>` on launch: one already under way, for checking.
     func preview(elapsed: Double, length: Double, text: String) {
         session = NiyyahSession(start: Date().addingTimeInterval(-elapsed), length: length, text: text)
+        defaults.removeObject(forKey: Self.key)      // only for this launch
         level = 1
     }
 
@@ -272,7 +273,7 @@ struct NiyyahSide: View {
             }
             .transition(.opacity)
             .frame(height: PanelMetrics.header, alignment: .top)
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 20)
             .padding(.top, 8)
             NiyyahScene()
                 .frame(height: PanelMetrics.scene)
@@ -283,7 +284,7 @@ struct NiyyahSide: View {
             }
             .transition(.opacity)
             .frame(height: PanelMetrics.cards)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 20)
             .padding(.top, 8)
         }
     }

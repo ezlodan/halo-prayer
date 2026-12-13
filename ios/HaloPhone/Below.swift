@@ -64,91 +64,69 @@ extension SectionTitle where Accessory == EmptyView {
 
 // MARK: - Sunnah
 
-/// Today's sunnah prayers as the Mac widget's cards: tap one when it's prayed. The week sits
-/// underneath as seven quiet lines. No streaks: the point is the prayer, not the count.
+/// The week as seven rings, as Fitness shows one, then today's sunnah prayers as a list. No
+/// streaks: the point is the prayer, not the count.
 struct SunnahSection: View {
-    @EnvironmentObject var store: PhoneStore
     @EnvironmentObject var sunnah: SunnahStore
-    @State private var showReasons = false
+    let moment: SunnahDay
+    let accent: Color
 
     var body: some View {
-        let accent = store.steadyPalette.accentColor
-        if let moment = store.sunnahDay {
-            let day = moment.day
-            let items = SunnahDay.items(on: day)
-            let done = sunnah.log.done(on: day)
-            let counted = items.filter(\.counts)
-            let doneCount = counted.filter(done.contains).count
-            let columns = items.count == 9 ? 3 : 4
-            VStack(alignment: .leading, spacing: 0) {
-                SectionTitle(symbol: doneCount == counted.count ? "checkmark.seal.fill" : "moon.stars.fill", title: "Sunnah",
-                             trailing: doneCount == counted.count ? "All done" : "\(doneCount) of \(counted.count)",
-                             accent: accent) {
-                    Button {
-                        Haptics.flip()
-                        showReasons = true
-                    } label: {
-                        Image(systemName: "info.circle")
-                            .font(.system(size: 15, weight: .regular))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .frame(width: 28, height: 28)
-                            .contentShape(Circle())
+        let day = moment.day
+        let items = SunnahDay.items(on: day)
+        let done = sunnah.log.done(on: day)
+        let counted = items.filter(\.counts)
+        let doneCount = counted.filter(done.contains).count
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        VStack(spacing: 18) {
+            week(today: day)
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element) { i, item in
+                    row(item, done: done.contains(item), started: moment.hasStarted(item)) {
+                        let was = done.contains(item)
+                        withAnimation(Motion.standard) { sunnah.toggle(item, on: day) }
+                        if !was && item.counts && doneCount + 1 == counted.count { Haptics.confirm() } else { Haptics.tick() }
                     }
-                    .buttonStyle(PressDim())
-                    .accessibilityLabel("Why the sunnah")
-                }
-                GlowBar(progress: Double(doneCount) / Double(max(1, counted.count)), color: accent, height: 3)
-                    .padding(.top, 10)
-                Grid(horizontalSpacing: 4, verticalSpacing: 4) {
-                    ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { from in
-                        GridRow {
-                            ForEach(items[from..<min(from + columns, items.count)]) { item in
-                                card(item, done: done.contains(item), started: moment.hasStarted(item), accent: accent) {
-                                    let was = done.contains(item)
-                                    withAnimation(Motion.standard) { sunnah.toggle(item, on: day) }
-                                    if !was && item.counts && doneCount + 1 == counted.count { Haptics.confirm() }
-                                    else { Haptics.tick() }
-                                }
-                            }
-                        }
+                    if i < items.count - 1 {
+                        Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5).padding(.leading, 56)
                     }
                 }
-                .padding(.top, 14)
-                week(today: day, accent: accent)
-                    .padding(.top, 12)
             }
-            .padding(16)
-            .card()
-            .sheet(isPresented: $showReasons) { SunnahReferenceSheet(items: items) }
+            .clipShape(shape)
+            .background(GlassSurface(shape: shape))
         }
     }
 
-    private func card(_ item: SunnahItem, done: Bool, started: Bool, accent: Color, tap: @escaping () -> Void) -> some View {
+    private func row(_ item: SunnahItem, done: Bool, started: Bool, tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
-            VStack(spacing: 3) {
-                Image(systemName: done ? "checkmark.circle.fill" : item.symbol)
-                    .font(.system(size: done ? 12 : 10, weight: .semibold))
-                    .foregroundStyle(done ? accent : .white.opacity(0.65))
-                    .frame(height: 13)
+            HStack(spacing: 14) {
+                Image(systemName: item.referenceSymbol)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(done ? accent : .white.opacity(0.6))
+                    .frame(width: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text(item.moment)
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 25, weight: .regular))
+                    .foregroundStyle(done ? accent : .white.opacity(0.35))
                     .contentTransition(.symbolEffect(.replace))
-                Text(item.group)
-                    .font(HaloType.caption)
-                    .foregroundStyle(.white.opacity(done ? 1 : 0.75))
-                Text(item.detail)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity)
-            .frame(height: 60)
-            .opacity(started || done ? 1 : 0.55)
-            .card(accent: done ? accent : nil)
+            .opacity(started || done ? 1 : 0.5)
+            .padding(.horizontal, 16)
+            .frame(height: 61)
+            .background(accent.opacity(done ? 0.12 : 0))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressDim())
-        // Touch and hold: why this one matters, without leaving the page.
         .contextMenu {
             Button(done ? "Mark as not prayed" : "Mark as prayed", systemImage: done ? "circle" : "checkmark.circle", action: tap)
         } preview: {
@@ -158,56 +136,46 @@ struct SunnahSection: View {
                 .background(Color.black)
                 .environment(\.colorScheme, .dark)
         }
-        .accessibilityLabel(item.title)
         .accessibilityAddTraits(done ? .isSelected : [])
     }
 
-    private func week(today: Date, accent: Color) -> some View {
+    private func week(today: Date) -> some View {
         let cal = Calendar.current
         let days = (0..<7).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: today) }
         let letters = cal.veryShortStandaloneWeekdaySymbols
-        return HStack(spacing: 10) {
+        return HStack(spacing: 0) {
             ForEach(Array(days.enumerated()), id: \.offset) { i, d in
                 let isToday = i == days.count - 1
-                VStack(spacing: 5) {
+                VStack(spacing: 7) {
                     Text(letters[cal.component(.weekday, from: d) - 1])
-                        .font(.system(size: 9.5, weight: isToday ? .bold : .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(isToday ? 1 : 0.6))
-                    Capsule().fill(.white.opacity(0.14))
-                        .overlay(alignment: .leading) {
-                            GeometryReader { g in
-                                Capsule().fill(accent).frame(width: g.size.width * sunnah.part(d))
-                                    .shadow(color: accent.opacity(0.6), radius: 3)
-                            }
-                        }
-                        .clipShape(Capsule())
-                        .frame(height: 3)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(isToday ? 1 : 0.5))
+                    ZStack {
+                        Circle().stroke(.white.opacity(0.14), lineWidth: 4)
+                        Circle().trim(from: 0, to: sunnah.part(d))
+                            .stroke(accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    }
+                    .frame(width: 30, height: 30)
                 }
+                .frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("This week")
     }
 }
 
 private extension SunnahItem {
-    var detail: String {
+    /// When it's prayed, in a few words.
+    var moment: String {
         switch self {
-        case .fajrBefore: "2 before"
-        case .dhuhrBefore: "4 before"
-        case .dhuhrAfter, .maghribAfter, .ishaAfter: "2 after"
-        case .duha, .witr, .taraweeh, .qiyam: title
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .fajrBefore: PrayerKind.fajr.symbol
-        case .duha: PrayerKind.sunrise.symbol
-        case .dhuhrBefore, .dhuhrAfter: PrayerKind.dhuhr.symbol
-        case .maghribAfter: PrayerKind.maghrib.symbol
-        case .ishaAfter, .witr, .taraweeh, .qiyam: PrayerKind.isha.symbol
+        case .fajrBefore, .dhuhrBefore: "Between the adhan and the prayer"
+        case .duha: "After sunrise, until just before Dhuhr"
+        case .dhuhrAfter, .maghribAfter, .ishaAfter: "After the obligatory prayer"
+        case .witr: "An odd number, to close the night"
+        case .taraweeh: "The night prayer of Ramadan"
+        case .qiyam: "An extra, best in the last third of the night"
         }
     }
 }

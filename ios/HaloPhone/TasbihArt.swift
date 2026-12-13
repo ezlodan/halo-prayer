@@ -30,16 +30,16 @@ enum TasbihStyle: String, CaseIterable, Identifiable {
         }
     }
 
-    /// A line of why, shown quietly under the count.
-    var note: String {
+    /// A line of why, and where it's from, shown quietly under the count.
+    var note: (text: String, source: String) {
         switch self {
-        case .water, .frosted: "Sins forgiven, though they be like the foam of the sea. · Muslim 597"
-        case .ember: "Light upon light. · Quran 24:35"
-        case .olive: "A blessed olive tree, neither of the east nor of the west. · Quran 24:35"
-        case .palm: "SubhanAllahi wa bihamdihi plants a palm in Paradise. · Tirmidhi 3464"
-        case .sidr: "By the lote tree of the utmost boundary. · Quran 53:14"
-        case .wheat: "Seven ears, in each a hundred grains. · Quran 2:261"
-        case .moon: "And the moon, We have determined for it phases. · Quran 36:39"
+        case .water, .frosted: ("Sins forgiven, though they be like the foam of the sea.", "Muslim 597")
+        case .ember: ("Light upon light.", "Quran 24:35")
+        case .olive: ("A blessed olive tree, neither of the east nor of the west.", "Quran 24:35")
+        case .palm: ("SubhanAllahi wa bihamdihi plants a palm in Paradise.", "Tirmidhi 3464")
+        case .sidr: ("By the lote tree of the utmost boundary.", "Quran 53:14")
+        case .wheat: ("A seed sends up its shoot, and it stands firm on its stem.", "Quran 48:29")
+        case .moon: ("And the moon, We have determined for it phases.", "Quran 36:39")
         }
     }
 
@@ -61,26 +61,29 @@ extension TasbihModel {
         }
     }
 
-    /// Light rising from each tap to `to`, for the tree and the moon.
-    func motes(at t: Double, to target: CGPoint) -> [(CGPoint, Double)] {
-        drops.compactMap { d in
-            let a = (t - d.tapped) / max(0.2, d.lands - d.tapped)
-            guard a > 0, a < 1 else { return nil }
-            let e = a * a * (3 - 2 * a)
-            let x = d.x + (target.x - d.x) * CGFloat(e) + CGFloat(sin(a * .pi) * 18 * (Double(d.id % 3) - 1))
-            let y = d.y0 + 60 + (target.y - d.y0 - 60) * CGFloat(e)
-            return (CGPoint(x: x, y: y), sin(a * .pi))
-        }
-    }
 }
 
 private func ease(_ x: Double) -> Double { let t = min(1, max(0, x)); return t * t * (3 - 2 * t) }
+private func lerp(_ a: CGFloat, _ b: CGFloat, _ t: Double) -> CGFloat { a + (b - a) * CGFloat(t) }
 
-// MARK: - Trees
+/// Where the plants stand. Each rises from one point at the foot of the screen, dims as it passes
+/// behind the count, and has the space between the title and the count to itself.
+private enum PlantStage {
+    static func root(_ size: CGSize) -> CGPoint { CGPoint(x: size.width / 2, y: size.height + 10) }
+    /// Height above the foot where the count ends and the plant is in the clear.
+    static func clear(_ size: CGSize) -> CGFloat { size.height * 0.39 }
+    static var fade: LinearGradient {
+        LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.56),
+                               .init(color: .white.opacity(0.16), location: 0.64), .init(color: .white.opacity(0.16), location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+}
 
-/// A tree drawn in light: trunk and branches as glowing strokes, leaves as small marks of the
-/// hour's colour, fruit as brighter beads. It grows from a sapling as the count fills, and
-/// sways a little in a breeze.
+// MARK: - Branches
+
+/// One branch, large, rising from the foot of the screen: an olive or a lote with broad shaded
+/// leaves, or a palm's trunk under big fronds. It grows with the hundred, and every count lets
+/// one leaf go, which drifts down past the count.
 struct TreeLayer: View {
     let model: TasbihModel
     let style: TasbihStyle
@@ -88,266 +91,237 @@ struct TreeLayer: View {
     let colour: RGB
     let glow: RGB
 
+    private struct Leaf { let light: RGB, dark: RGB, length: CGFloat, width: CGFloat, belly: CGFloat }
+
+    private var leaf: Leaf {
+        switch style {
+        case .olive: Leaf(light: RGB(0xD5E2C4), dark: RGB(0x5F7D58), length: 104, width: 25, belly: 0.45)
+        case .sidr: Leaf(light: RGB(0xBFE39A), dark: RGB(0x3E7B3C), length: 82, width: 50, belly: 0.38)
+        default: Leaf(light: RGB(0xC9E29A), dark: RGB(0x46763A), length: 120, width: 30, belly: 0.4)
+        }
+    }
+
     var body: some View {
-        Canvas { ctx, size in
-            // Never empty: at zero it is already a sapling with its first leaves.
-            let g = 0.16 + 0.84 * pow(model.growth(at: t), 0.7)
-            let base = CGPoint(x: size.width / 2, y: size.height - 92)
-            drawGround(&ctx, size: size, y: base.y)
-            if style == .palm { drawPalm(&ctx, base: base, size: size, g: g) }
-            else { drawBranching(&ctx, base: base, size: size, g: g) }
-            ctx.blendMode = .plusLighter
-            for (p, a) in model.motes(at: t, to: CGPoint(x: base.x, y: base.y - size.height * 0.3 * CGFloat(0.4 + 0.6 * g))) {
-                spark(&ctx, at: p, alpha: a)
+        ZStack {
+            Canvas { ctx, size in
+                let g = ease(model.growth(at: t)) * 0.4 + model.growth(at: t) * 0.6
+                // A soft light behind the crown, so it stands off the black.
+                let c = CGPoint(x: size.width / 2, y: size.height * 0.36)
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x - 260, y: c.y - 260, width: 520, height: 520)),
+                         with: .radialGradient(Gradient(colors: [leaf.dark.color.opacity(0.26), leaf.dark.color.opacity(0)]),
+                                               center: c, startRadius: 0, endRadius: 260))
+                if style == .palm { palm(ctx, size, g) } else { sprig(ctx, size, g) }
             }
+            .mask(PlantStage.fade)
+            Canvas { ctx, size in falling(ctx, size) }
         }
         .allowsHitTesting(false)
     }
 
-    private func drawGround(_ ctx: inout GraphicsContext, size: CGSize, y: CGFloat) {
-        var line = Path()
-        line.move(to: CGPoint(x: 24, y: y))
-        line.addLine(to: CGPoint(x: size.width - 24, y: y))
-        ctx.stroke(line, with: .linearGradient(Gradient(colors: [.clear, .white.opacity(0.4), .clear]),
-                                               startPoint: CGPoint(x: 24, y: y), endPoint: CGPoint(x: size.width - 24, y: y)),
-                   lineWidth: 0.75)
-        ctx.fill(Path(ellipseIn: CGRect(x: size.width / 2 - 70, y: y - 6, width: 140, height: 12)),
-                 with: .radialGradient(Gradient(colors: [glow.color.opacity(0.25), .clear]), center: CGPoint(x: size.width / 2, y: y),
-                                       startRadius: 0, endRadius: 70))
+    // MARK: Olive and lote
+
+    /// The branch's centre line at `s` points above the foot.
+    private func stem(_ s: CGFloat, _ size: CGSize) -> CGPoint {
+        let root = PlantStage.root(size), u = Double(s / size.height)
+        let sway = sin(t * 0.55) * 5 * u * u
+        return CGPoint(x: root.x + CGFloat(sin(u * 6.2) * 15 * u + sway), y: root.y - s)
     }
 
-    private struct Branch { let a, b: CGPoint; let width: CGFloat; let birth: Double; let tip: Bool; let depth: Int; let seed: UInt64 }
-
-    private struct Spec { let depth: Int; let spread: Double; let decay: Double; let trunk: Double; let lean: Double }
-
-    private var spec: Spec {
-        switch style {
-        case .olive: Spec(depth: 5, spread: 0.62, decay: 0.74, trunk: 0.17, lean: 0.1)
-        default: Spec(depth: 6, spread: 0.72, decay: 0.7, trunk: 0.15, lean: 0.0)
+    private func sprig(_ ctx: GraphicsContext, _ size: CGSize, _ g: Double) {
+        let grown = lerp(size.height * 0.53, size.height * 0.755, g)
+        // The wood: a tapering body, lit from the left.
+        var left: [CGPoint] = [], right: [CGPoint] = []
+        var s: CGFloat = 0
+        while s <= grown {
+            let p = stem(s, size), half = max(0.9, 5.5 * (1 - s / grown * 0.86))
+            left.append(CGPoint(x: p.x - half, y: p.y)); right.append(CGPoint(x: p.x + half, y: p.y))
+            s += 6
         }
-    }
-
-    /// The tree's shape, the same every time for its kind: seeded.
-    private func branches(height: CGFloat) -> [Branch] {
-        let s = spec
-        var rng = SeededRandom(seed: style == .olive ? 23 : 57)
-        var out: [Branch] = []
-        func grow(_ from: CGPoint, _ angle: Double, _ length: CGFloat, _ width: CGFloat, _ depth: Int, _ birth: Double) {
-            let to = CGPoint(x: from.x + length * CGFloat(sin(angle)), y: from.y - length * CGFloat(cos(angle)))
-            let tip = depth == s.depth
-            out.append(Branch(a: from, b: to, width: width, birth: birth, tip: tip, depth: depth, seed: UInt64(out.count) &* 977))
-            guard !tip else { return }
-            let kids = depth == 0 ? 3 : (rng.chance(0.35) ? 3 : 2)
-            for k in 0..<kids {
-                let side = kids == 1 ? 0 : Double(k) / Double(kids - 1) * 2 - 1
-                let a = angle * 0.55 + side * s.spread * rng.range(0.7, 1.15) + rng.range(-0.12, 0.12)
-                let l = length * CGFloat(s.decay * rng.range(0.82, 1.08))
-                grow(to, a, l, width * 0.66, depth + 1, birth + 0.45 / Double(s.depth) + rng.range(0, 0.02))
+        var wood = Path()
+        wood.addLines(left + right.reversed())
+        wood.closeSubpath()
+        ctx.fill(wood, with: .linearGradient(Gradient(colors: [RGB(0xC9B490).color, RGB(0x6E5A3E).color]),
+                                             startPoint: CGPoint(x: size.width / 2 - 14, y: 0), endPoint: CGPoint(x: size.width / 2 + 16, y: 0)))
+        // Leaves in pairs (olive) or turn about (lote), each opening as the branch passes it.
+        let pairs = style == .olive
+        let gap: CGFloat = pairs ? 44 : 33
+        var i = 0
+        var at = PlantStage.clear(size) + 8
+        while at < grown - 6 {
+            let open = ease(Double((grown - at) / 110))
+            let sides: [CGFloat] = pairs ? [-1, 1] : [i % 2 == 0 ? -1 : 1]
+            for side in sides {
+                let breath = sin(t * 0.8 + Double(i) * 0.9 + Double(side)) * 0.035
+                let angle = Double(side) * (1.12 - 0.35 * Double(at / size.height)) + breath
+                drawLeaf(ctx, at: stem(at, size), angle: angle, scale: CGFloat(0.35 + 0.65 * open))
             }
+            let ripe = ease((g - 0.55 - 0.03 * Double(i)) / 0.2)
+            if ripe > 0, i % 2 == 1 { fruit(ctx, at: stem(at, size), side: i % 4 == 1 ? 1 : -1, scale: CGFloat(ripe)) }
+            at += gap; i += 1
         }
-        grow(.zero, s.lean, height * CGFloat(s.trunk), 7, 0, 0)
-        return out
+        // The newest leaf, at the tip.
+        drawLeaf(ctx, at: stem(grown - 3, size), angle: sin(t * 0.7) * 0.06 + 0.08, scale: 0.6)
     }
 
-    private func drawBranching(_ ctx: inout GraphicsContext, base: CGPoint, size: CGSize, g: Double) {
-        let scale = CGFloat(0.42 + 0.58 * ease(g / 0.85))
-        let all = branches(height: size.height)
-        let sway = sin(t * 0.7) * 0.012 + sin(t * 1.3) * 0.006
-        func place(_ p: CGPoint, depth: Int) -> CGPoint {
-            // Higher up, the breeze moves it more.
-            let lift = -p.y * scale
-            let dx = CGFloat(sway) * lift * CGFloat(depth) * 0.25
-            return CGPoint(x: base.x + p.x * scale + dx, y: base.y + p.y * scale)
-        }
-        // Branches: a soft glow, then the bright line.
-        var wood = Path(), thin = Path()
-        var tips: [(CGPoint, Double, UInt64)] = []
-        for br in all {
-            let f = ease((g - br.birth) / 0.16)
-            guard f > 0 else { continue }
-            let a = place(br.a, depth: br.depth), b0 = place(br.b, depth: br.depth + 1)
-            let b = CGPoint(x: a.x + (b0.x - a.x) * CGFloat(f), y: a.y + (b0.y - a.y) * CGFloat(f))
-            var p = Path()
-            p.move(to: a)
-            // A gentle bend, so the olive's wood twists.
-            let bend = CGFloat(style == .olive ? 0.18 : 0.08) * (br.depth % 2 == 0 ? 1 : -1)
-            let mid = CGPoint(x: (a.x + b.x) / 2 + (b.y - a.y) * bend, y: (a.y + b.y) / 2 - (b.x - a.x) * bend)
-            p.addQuadCurve(to: b, control: mid)
-            if br.depth < 2 { wood.addPath(p) } else { thin.addPath(p) }
-            if br.depth >= spec.depth - 2 { tips.append((b, f, br.seed)) }
-        }
-        let woodColour = RGB(0xFFF4E6).mix(colour, 0.25).color
-        ctx.drawLayer { l in
-            l.addFilter(.blur(radius: 5))
-            l.stroke(wood, with: .color(glow.color.opacity(0.5)), lineWidth: 7 * scale)
-            l.stroke(thin, with: .color(glow.color.opacity(0.35)), lineWidth: 3)
-        }
-        ctx.stroke(wood, with: .color(woodColour.opacity(0.85)), style: StrokeStyle(lineWidth: max(1.2, 3.4 * scale), lineCap: .round))
-        if style == .olive {
-            // The olive's trunk is several strands twisted together.
-            ctx.stroke(wood.offsetBy(dx: 2 * scale, dy: 0), with: .color(woodColour.opacity(0.4)),
-                       style: StrokeStyle(lineWidth: max(0.8, 1.4 * scale), lineCap: .round))
-        }
-        ctx.stroke(thin, with: .color(woodColour.opacity(0.7)), style: StrokeStyle(lineWidth: 1, lineCap: .round))
-
-        // Leaves: each tip grows a cluster as its branch arrives; the canopy fills with the count.
-        let leafColour = style == .olive ? colour.mix(RGB(0xE8F0F2), 0.45) : colour.mix(RGB(0xFFFFFF), 0.15)
-        ctx.drawLayer { l in
-            l.addFilter(.shadow(color: glow.color.opacity(0.8), radius: 4))
-            for (p, f, seed) in tips {
-                var rng = SeededRandom(seed: seed &+ 5)
-                let count = style == .olive ? 7 : 6
-                for k in 0..<count {
-                    let born = Double(k) / Double(count) * 0.5
-                    let lf = ease((f - born) / 0.4)
-                    guard lf > 0 else { continue }
-                    let ang = rng.range(0, 2 * .pi)
-                    let dist = CGFloat(rng.range(2, style == .olive ? 11 : 9))
-                    let c = CGPoint(x: p.x + cos(ang) * dist + CGFloat(sin(t * 1.4 + Double(k))) * 0.8,
-                                    y: p.y + sin(ang) * dist * 0.8)
-                    let flutter = sin(t * 2.1 + Double(seed % 13) + Double(k)) * 0.15
-                    if style == .olive {
-                        // Narrow, silvered leaves.
-                        let len = CGFloat(5.5 * lf), wid = CGFloat(1.6 * lf)
-                        let rect = CGRect(x: -len / 2, y: -wid / 2, width: len, height: wid)
-                        var leaf = Path(ellipseIn: rect)
-                        leaf = leaf.applying(CGAffineTransform(rotationAngle: CGFloat(ang + flutter)))
-                            .applying(CGAffineTransform(translationX: c.x, y: c.y))
-                        l.fill(leaf, with: .color(leafColour.color.opacity(0.85)))
-                    } else {
-                        // Sidr: small round leaves, dense.
-                        let r = CGFloat(1.35 * lf)
-                        l.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                               with: .color(leafColour.color.opacity(0.55)))
-                    }
-                }
-                // Fruit late in the count: dark olives, or the sidr's small golden nabq.
-                let fruit = ease((g - 0.72) / 0.2)
-                if fruit > 0, seed % 3 == 0 {
-                    let r = CGFloat((style == .olive ? 2.1 : 1.9) * fruit)
-                    let c = CGPoint(x: p.x + CGFloat(seed % 7) - 3, y: p.y + 5)
-                    let fc = style == .olive ? RGB(0x6A5A8C).mix(colour, 0.3) : RGB(0xFFC46B)
-                    l.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r * 1.2, width: r * 2, height: r * 2.4)),
-                           with: .color(fc.color))
-                    l.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.4, y: c.y - r * 0.8, width: r * 0.6, height: r * 0.6)),
-                           with: .color(.white.opacity(0.7)))
-                }
-            }
-        }
-        drawFalling(&ctx, canopy: tips.map(\.0), ground: base.y)
+    private func fruit(_ ctx: GraphicsContext, at p: CGPoint, side: CGFloat, scale: CGFloat) {
+        let olive = style == .olive
+        let w = (olive ? 15 : 17) * scale, h = (olive ? 21 : 17) * scale
+        let c = CGPoint(x: p.x + side * 15, y: p.y + 22)
+        var twig = Path()
+        twig.move(to: p)
+        twig.addQuadCurve(to: CGPoint(x: c.x, y: c.y - h / 2), control: CGPoint(x: c.x, y: p.y + 2))
+        ctx.stroke(twig, with: .color(RGB(0x9A8560).color), lineWidth: 1.4)
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - w / 2, y: c.y - h / 2, width: w, height: h)),
+                 with: .radialGradient(Gradient(colors: olive ? [RGB(0xC7D08A).color, RGB(0x6F7F36).color, RGB(0x3A4420).color]
+                                                              : [RGB(0xFFD59A).color, RGB(0xD9803A).color, RGB(0x8A4218).color]),
+                                       center: CGPoint(x: c.x - w * 0.2, y: c.y - h * 0.22), startRadius: 0, endRadius: h * 0.75))
     }
 
-    /// With each count, one leaf of light lets go and drifts down: the sins that fall away
-    /// with dhikr like leaves from a tree in winter (Tirmidhi 3533).
-    private func drawFalling(_ ctx: inout GraphicsContext, canopy: [CGPoint], ground: CGFloat) {
-        guard !canopy.isEmpty else { return }
-        let leafColour = style == .olive ? colour.mix(RGB(0xE8F0F2), 0.45) : colour.mix(RGB(0xFFFFFF), 0.15)
-        for d in model.drops {
-            let a = t - d.lands
-            guard a > 0, a < 3.6 else { continue }
-            let from = canopy[(d.id * 7) % canopy.count]
-            let q = a / 3.6
-            let y = from.y + (ground - from.y) * CGFloat(q)
-            let x = from.x + CGFloat(sin(a * 2.2 + Double(d.id)) * 14 * q) + CGFloat(q * 10 * (d.id % 2 == 0 ? 1 : -1))
-            let alpha = min(1, a * 4) * (1 - pow(q, 3)) * 0.85
-            let spin = CGFloat(a * 2.6 + Double(d.id))
-            var leaf = Path(ellipseIn: CGRect(x: -3, y: -1, width: 6, height: 2))
-            leaf = leaf.applying(CGAffineTransform(rotationAngle: spin)).applying(CGAffineTransform(translationX: x, y: y))
-            ctx.fill(leaf, with: .color(leafColour.color.opacity(alpha)))
+    /// One leaf, pointing up from `p` then turned: two halves either side of the midrib, the lit
+    /// one lighter, so it reads as a folded blade.
+    private func drawLeaf(_ ctx: GraphicsContext, at p: CGPoint, angle: Double, scale: CGFloat, alpha: Double = 1) {
+        let l = leaf, L = l.length * scale, W = l.width * scale / 2
+        var c = ctx
+        c.opacity = alpha
+        c.translateBy(x: p.x, y: p.y)
+        c.rotate(by: .radians(angle))
+        for side in [-1.0, 1.0] as [CGFloat] {
+            var half = Path()
+            half.move(to: .zero)
+            half.addCurve(to: CGPoint(x: 0, y: -L), control1: CGPoint(x: side * W * 1.5, y: -L * l.belly * 0.55),
+                          control2: CGPoint(x: side * W * 1.15, y: -L * (l.belly + 0.36)))
+            half.closeSubpath()
+            let lit = side < 0
+            c.fill(half, with: .linearGradient(
+                Gradient(colors: lit ? [l.dark.mix(l.light, 0.35).color, l.light.color] : [l.dark.mix(RGB(0x000000), 0.35).color, l.dark.mix(l.light, 0.35).color]),
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: -L)))
         }
+        var rib = Path()
+        rib.move(to: .zero); rib.addLine(to: CGPoint(x: 0, y: -L * 0.94))
+        c.stroke(rib, with: .color(l.light.mix(RGB(0xFFFFFF), 0.4).color.opacity(0.55)), lineWidth: max(0.5, scale))
     }
 
-    private func drawPalm(_ ctx: inout GraphicsContext, base: CGPoint, size: CGSize, g: Double) {
-        let height = size.height * 0.42 * CGFloat(0.2 + 0.8 * ease(g / 0.8))
-        let sway = CGFloat(sin(t * 0.6) * 3 + sin(t * 1.1) * 1.2)
-        // Young, it is a short straight shoot; the trunk's curve comes with height.
-        let bend = min(1, height / 120)
-        let top = CGPoint(x: base.x + (14 + sway) * bend, y: base.y - height)
-        let control = CGPoint(x: base.x - 10 * bend, y: base.y - height * 0.55)
+    // MARK: Palm
+
+    private func crown(_ size: CGSize, _ g: Double) -> CGPoint {
+        CGPoint(x: size.width / 2 + CGFloat(sin(t * 0.5)) * 3, y: lerp(size.height * 0.44, size.height * 0.37, g))
+    }
+
+    private func palm(_ ctx: GraphicsContext, _ size: CGSize, _ g: Double) {
+        let top = crown(size, g), root = PlantStage.root(size)
+        let wide = lerp(15, 20, g), narrow = lerp(9, 12, g)
         var trunk = Path()
-        trunk.move(to: base)
-        trunk.addQuadCurve(to: top, control: control)
-        let woodColour = RGB(0xFFF4E6).mix(colour, 0.25).color
-        ctx.drawLayer { l in
-            l.addFilter(.blur(radius: 5))
-            l.stroke(trunk, with: .color(glow.color.opacity(0.5)), lineWidth: 8)
+        trunk.move(to: CGPoint(x: root.x - wide, y: root.y))
+        trunk.addCurve(to: CGPoint(x: top.x - narrow, y: top.y), control1: CGPoint(x: root.x - narrow, y: root.y - 180),
+                       control2: CGPoint(x: top.x - narrow, y: top.y + 120))
+        trunk.addLine(to: CGPoint(x: top.x + narrow, y: top.y))
+        trunk.addCurve(to: CGPoint(x: root.x + wide, y: root.y), control1: CGPoint(x: top.x + narrow, y: top.y + 120),
+                       control2: CGPoint(x: root.x + narrow, y: root.y - 180))
+        trunk.closeSubpath()
+        ctx.fill(trunk, with: .linearGradient(Gradient(colors: [RGB(0xD2B587).color, RGB(0x8A6A43).color, RGB(0x453420).color]),
+                                              startPoint: CGPoint(x: top.x - narrow, y: 0), endPoint: CGPoint(x: top.x + narrow, y: 0)))
+        // The old frond scars, as soft bands.
+        var bands = ctx
+        bands.clip(to: trunk)
+        var y = top.y + 16
+        while y < root.y {
+            var band = Path()
+            band.move(to: CGPoint(x: root.x - 30, y: y - 5))
+            band.addQuadCurve(to: CGPoint(x: root.x + 30, y: y - 5), control: CGPoint(x: root.x, y: y + 9))
+            bands.stroke(band, with: .color(RGB(0x2E2114).color.opacity(0.45)), lineWidth: 2)
+            y += 17
         }
-        ctx.stroke(trunk, with: .color(woodColour.opacity(0.85)), style: StrokeStyle(lineWidth: 1.4 + 1.8 * bend, lineCap: .round))
-        // The trunk's rings, where old fronds fell.
-        let rings = Int(height / 7)
-        for i in 1..<max(2, rings) {
-            let q = CGFloat(i) / CGFloat(max(2, rings))
-            let p = CGPoint(x: (1 - q) * (1 - q) * base.x + 2 * (1 - q) * q * control.x + q * q * top.x,
-                            y: (1 - q) * (1 - q) * base.y + 2 * (1 - q) * q * control.y + q * q * top.y)
-            var r = Path()
-            r.move(to: CGPoint(x: p.x - 3.2, y: p.y + 1))
-            r.addLine(to: CGPoint(x: p.x + 3.2, y: p.y - 1))
-            ctx.stroke(r, with: .color(woodColour.opacity(0.45)), lineWidth: 0.8)
+        // Fronds, the far ones first; the crown fills out as it grows.
+        let reach = lerp(118, 178, g)
+        for (i, a) in [-1.95, 1.95, -1.5, 1.5, -1.02, 1.02, -0.44, 0.44].enumerated() {
+            let age = 1 - abs(a) / 1.9
+            let open = ease((g + 0.55 - 0.5 * (abs(a) / 1.9)) / 0.5)
+            guard open > 0 else { continue }
+            let breath = sin(t * 0.7 + Double(i) * 1.1) * 0.03
+            frond(ctx, from: top, angle: a + breath, length: reach * CGFloat(0.4 + 0.6 * open), shade: 0.25 + 0.75 * age)
         }
-        // Fronds: each arches out from the crown and droops, its leaflets drawn as fine lines.
-        let fronds = 11
-        let leafColour = colour.mix(RGB(0xFFFFFF), 0.15)
-        ctx.drawLayer { l in
-            l.addFilter(.shadow(color: glow.color.opacity(0.8), radius: 4))
-            for i in 0..<fronds {
-                // The first two fronds are there from the start.
-                let born = i < 2 ? -0.2 : Double(i) / Double(fronds) * 0.75
-                let f = ease((g - born) / 0.22)
-                guard f > 0 else { continue }
-                let side: Double = i % 2 == 0 ? 1 : -1
-                let spread = (Double(i / 2) / Double(fronds / 2)) * 1.5 + 0.15
-                let angle = side * spread + sin(t * 0.9 + Double(i)) * 0.03
-                let length = CGFloat(30 + 30 * f) * CGFloat(0.6 + 0.4 * ease(g))
-                let tip = CGPoint(x: top.x + CGFloat(sin(angle)) * length,
-                                  y: top.y - CGFloat(cos(angle)) * length * 0.55 + length * 0.45 * CGFloat(abs(sin(angle))))
-                let mid = CGPoint(x: top.x + CGFloat(sin(angle)) * length * 0.55, y: top.y - length * 0.42)
-                var rib = Path()
-                rib.move(to: top)
-                rib.addQuadCurve(to: tip, control: mid)
-                l.stroke(rib, with: .color(leafColour.color.opacity(0.9)), lineWidth: 1.1)
-                for k in 1..<10 {
-                    let q = CGFloat(k) / 10
-                    let p = CGPoint(x: (1 - q) * (1 - q) * top.x + 2 * (1 - q) * q * mid.x + q * q * tip.x,
-                                    y: (1 - q) * (1 - q) * top.y + 2 * (1 - q) * q * mid.y + q * q * tip.y)
-                    let len = CGFloat(7 * (1 - Double(q) * 0.6) * f)
-                    for s in [-1.0, 1.0] {
-                        var leaflet = Path()
-                        leaflet.move(to: p)
-                        leaflet.addLine(to: CGPoint(x: p.x + CGFloat(s) * len * 0.5, y: p.y + len))
-                        l.stroke(leaflet, with: .color(leafColour.color.opacity(0.6)), lineWidth: 0.7)
-                    }
-                }
-            }
-            // Dates hang in amber clusters once it's grown.
-            let fruit = ease((g - 0.75) / 0.2)
-            if fruit > 0 {
-                var rng = SeededRandom(seed: 9)
-                for c in [-1.0, 1.0] {
-                    for _ in 0..<9 {
-                        let r = CGFloat(1.8 * fruit)
-                        let p = CGPoint(x: top.x + CGFloat(c) * CGFloat(rng.range(3, 10)), y: top.y + CGFloat(rng.range(4, 14)))
-                        l.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r * 1.3, width: r * 2, height: r * 2.6)),
-                               with: .color(RGB(0xFFB45A).color))
-                    }
-                }
+        let ripe = ease((g - 0.6) / 0.3)
+        if ripe > 0 {
+            for i in 0..<14 {
+                let side: CGFloat = i % 2 == 0 ? -1 : 1
+                let row = CGFloat(i / 2), r = 5.5 * CGFloat(ripe)
+                let c = CGPoint(x: top.x + side * (9 + row.truncatingRemainder(dividingBy: 3) * 6), y: top.y + 10 + row * 7)
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.8, y: c.y - r, width: r * 1.6, height: r * 2)),
+                         with: .radialGradient(Gradient(colors: [RGB(0xFFC987).color, RGB(0xB5621F).color, RGB(0x6A3010).color]),
+                                               center: CGPoint(x: c.x - r * 0.3, y: c.y - r * 0.4), startRadius: 0, endRadius: r * 1.5))
             }
         }
     }
 
-    private func spark(_ ctx: inout GraphicsContext, at p: CGPoint, alpha: Double) {
-        let r: CGFloat = 7
-        ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
-                 with: .radialGradient(Gradient(colors: [glow.color.opacity(0.6 * alpha), .clear]), center: p, startRadius: 0, endRadius: r))
-        ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.2, y: p.y - 1.2, width: 2.4, height: 2.4)), with: .color(.white.opacity(alpha)))
+    /// One frond: a rib that rises and bows over, with long tapering leaflets along both sides.
+    private func frond(_ ctx: GraphicsContext, from p: CGPoint, angle: Double, length: CGFloat, shade: Double, alpha: Double = 1) {
+        let l = leaf
+        let dir = CGPoint(x: sin(angle), y: -cos(angle))
+        let droop = length * CGFloat(0.22 + 0.34 * abs(sin(angle)))
+        let end = CGPoint(x: p.x + dir.x * length, y: p.y + dir.y * length + droop)
+        let ctrl = CGPoint(x: p.x + dir.x * length * 0.55, y: p.y + dir.y * length * 0.75 - length * 0.12)
+        func at(_ u: CGFloat) -> CGPoint {
+            let v = 1 - u
+            return CGPoint(x: v * v * p.x + 2 * v * u * ctrl.x + u * u * end.x, y: v * v * p.y + 2 * v * u * ctrl.y + u * u * end.y)
+        }
+        func heading(_ u: CGFloat) -> Double {
+            let dx = 2 * (1 - u) * (ctrl.x - p.x) + 2 * u * (end.x - ctrl.x)
+            let dy = 2 * (1 - u) * (ctrl.y - p.y) + 2 * u * (end.y - ctrl.y)
+            return atan2(Double(dx), Double(-dy))
+        }
+        var c = ctx
+        c.opacity = alpha
+        let base = l.dark.mix(RGB(0x000000), 0.45 * (1 - shade))
+        let tip = l.dark.mix(l.light, 0.25 + 0.75 * shade)
+        var leaflets = Path()
+        let n = 17
+        for i in 1...n {
+            let u = CGFloat(i) / CGFloat(n)
+            let q = at(u), h = heading(u)
+            let len = length * 0.34 * CGFloat(sin(Double(u) * 2.3 + 0.65))
+            for side in [-1.0, 1.0] {
+                let a = h + side * (0.95 - 0.45 * Double(u))
+                let e = CGPoint(x: q.x + CGFloat(sin(a)) * len, y: q.y - CGFloat(cos(a)) * len + len * 0.16)
+                let nx = CGFloat(cos(a)) * 3.4, ny = CGFloat(sin(a)) * 3.4
+                let m = CGPoint(x: q.x + (e.x - q.x) * 0.4, y: q.y + (e.y - q.y) * 0.4)
+                leaflets.move(to: q)
+                leaflets.addQuadCurve(to: e, control: CGPoint(x: m.x + nx, y: m.y + ny))
+                leaflets.addQuadCurve(to: q, control: CGPoint(x: m.x - nx, y: m.y - ny))
+            }
+        }
+        c.fill(leaflets, with: .linearGradient(Gradient(colors: [base.color, tip.color]), startPoint: p, endPoint: end))
+        var rib = Path()
+        rib.move(to: p); rib.addQuadCurve(to: end, control: ctrl)
+        c.stroke(rib, with: .color(l.light.color.opacity(0.35 + 0.4 * shade)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+    }
+
+    // MARK: The leaf that falls
+
+    /// With each count one leaf lets go of the crown and drifts down, turning: the sins that fall
+    /// away like leaves from a dry branch.
+    private func falling(_ ctx: GraphicsContext, _ size: CGSize) {
+        let life = 2.6
+        for d in model.drops {
+            let a = (t - d.tapped) / life
+            guard a > 0, a < 1 else { continue }
+            let way: CGFloat = d.id % 2 == 0 ? -1 : 1
+            let spread = CGFloat((d.id * 37) % 50)
+            let from = CGPoint(x: size.width / 2 + way * (34 + spread), y: size.height * (0.36 + 0.02 * CGFloat(d.id % 4)))
+            let drop = CGFloat(0.35 * a + 0.65 * a * a) * size.height * 0.5
+            let swing = CGFloat(sin(a * 7 + Double(d.id)) * 26 * a)
+            let p = CGPoint(x: from.x + way * 46 * CGFloat(a) + swing, y: from.y + drop)
+            let turn = Double(way) * (0.9 + a * 1.9) + sin(a * 7 + Double(d.id)) * 0.4
+            let alpha = min(1, a * 12) * (1 - ease((a - 0.62) / 0.38))
+            if style == .palm { frond(ctx, from: p, angle: turn, length: 104, shade: 1, alpha: alpha) }
+            else { drawLeaf(ctx, at: p, angle: turn, scale: 0.95, alpha: alpha) }
+        }
     }
 }
 
 // MARK: - Moon
 
-/// The moon waxing across the hundred, drawn the way Apple draws space: deep black, fine
-/// stars, and a moon shaded by its own light. Grey highlands, the darker seas in their real
-/// places, the limb darkening toward the edge, a soft terminator, and the unlit side faintly
-/// there by earthshine.
+/// The moon waxing across the hundred, as Weather draws it: a smooth sphere, a crisp terminator,
+/// the seas barely there, over a still sky. Each count brightens it for a breath.
 struct MoonLayer: View {
     let model: TasbihModel
     let t: Double
@@ -355,84 +329,68 @@ struct MoonLayer: View {
     var body: some View {
         let g = model.growth(at: t)
         let phase = 0.06 + 0.44 * g
+        let pulse = model.drops.reduce(0.0) { sum, d in
+            let a = t - d.lands
+            return a > 0 && a < 1.4 ? max(sum, sin(min(1, a / 0.25) * .pi / 2) * (1 - ease((a - 0.25) / 1.15))) : sum
+        }
         GeometryReader { geo in
-            let r = min(geo.size.width, geo.size.height) * 0.3
-            let c = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.46)
+            let r = min(geo.size.width, geo.size.height) * 0.33
+            let c = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.39)
             ZStack {
                 Canvas { ctx, size in
                     var rng = SeededRandom(seed: 3)
-                    for _ in 0..<90 {
+                    for _ in 0..<110 {
                         let p = CGPoint(x: CGFloat(rng.next()) * size.width, y: CGFloat(rng.next()) * size.height)
-                        let s = CGFloat(rng.range(0.4, 1.3))
-                        let a = rng.range(0.15, 0.7) * (0.85 + 0.15 * sin(t * rng.range(0.4, 1.2) + rng.next() * 6))
-                        guard hypot(p.x - c.x, p.y - c.y) > r + 6 else { continue }
+                        let s = CGFloat(rng.range(0.5, 1.5)), a = rng.range(0.12, 0.6)
+                        guard hypot(p.x - c.x, p.y - c.y) > r + 8 else { continue }
                         ctx.fill(Path(ellipseIn: CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s)), with: .color(.white.opacity(a)))
                     }
-                    ctx.blendMode = .plusLighter
-                    for (p, a) in model.motes(at: t, to: c) {
-                        ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.1, y: p.y - 1.1, width: 2.2, height: 2.2)), with: .color(.white.opacity(a)))
-                        ctx.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)),
-                                 with: .radialGradient(Gradient(colors: [.white.opacity(0.25 * a), .clear]), center: p,
-                                                       startRadius: 0, endRadius: 6))
-                    }
+                    // Moonlight in the air around it.
+                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 2.2, y: c.y - r * 2.2, width: r * 4.4, height: r * 4.4)),
+                             with: .radialGradient(Gradient(stops: [.init(color: RGB(0xBFCBE6).color.opacity(0.05 + 0.09 * g + 0.07 * pulse), location: 0.42),
+                                                                    .init(color: RGB(0xBFCBE6).color.opacity(0), location: 1)]),
+                                                   center: c, startRadius: 0, endRadius: r * 2.2))
                 }
                 ZStack {
-                    // The unlit side, by earthshine.
-                    MoonFace(radius: r).opacity(0.07)
-                    // The lit side, its edge softened like a real terminator.
+                    Circle().fill(.black)
+                    MoonFace(radius: r).opacity(0.055)                // earthshine
                     MoonFace(radius: r)
-                        .mask(MoonLitShape(phase: phase).blur(radius: r * 0.035))
+                        .brightness(0.04 * pulse)
+                        .mask(MoonLitShape(phase: phase).blur(radius: r * 0.014))
                 }
                 .frame(width: r * 2, height: r * 2)
-                .shadow(color: .white.opacity(0.06 + 0.1 * g), radius: 18)
                 .position(c)
-                .animation(Motion.slow, value: phase)
             }
         }
         .allowsHitTesting(false)
     }
 }
 
-/// The full face of the moon: highlands, seas and a few bright craters, all soft gradients.
+/// The full face: a smooth sphere that darkens to its limb, the seas a faint cool shade on it.
 struct MoonFace: View {
     let radius: CGFloat
 
     var body: some View {
         Canvas { ctx, size in
-            let d = size.width, rect = CGRect(origin: .zero, size: size)
-            let disc = Path(ellipseIn: rect)
+            let d = size.width
+            let disc = Path(ellipseIn: CGRect(origin: .zero, size: size))
             ctx.clip(to: disc)
-            // Highlands, lit from the front, darkening to the limb.
             ctx.fill(disc, with: .radialGradient(Gradient(stops: [
-                .init(color: Color(hex: 0xEEEFF1), location: 0), .init(color: Color(hex: 0xD3D5DA), location: 0.6),
-                .init(color: Color(hex: 0x9A9DA6), location: 1)]),
-                center: CGPoint(x: d * 0.46, y: d * 0.44), startRadius: 0, endRadius: d * 0.56))
-            // The seas, where they are: Imbrium, Serenitatis, Tranquillitatis, Crisium,
-            // Procellarum, Nubium, Fecunditatis.
-            let seas: [(CGFloat, CGFloat, CGFloat, CGFloat, Double)] = [
-                (0.38, 0.30, 0.17, 0.13, 0.55), (0.56, 0.32, 0.09, 0.08, 0.5), (0.63, 0.44, 0.11, 0.08, 0.5),
-                (0.80, 0.36, 0.06, 0.05, 0.55), (0.22, 0.50, 0.13, 0.22, 0.42), (0.42, 0.66, 0.10, 0.07, 0.38),
-                (0.72, 0.58, 0.07, 0.09, 0.4), (0.50, 0.48, 0.06, 0.05, 0.35)]
+                .init(color: RGB(0xFBFBFC).color, location: 0), .init(color: RGB(0xE6E8ED).color, location: 0.55),
+                .init(color: RGB(0xBCC1CC).color, location: 0.86), .init(color: RGB(0x858B99).color, location: 1)]),
+                center: CGPoint(x: d * 0.5, y: d * 0.47), startRadius: 0, endRadius: d * 0.53))
+            // Procellarum and Imbrium running into Serenitatis, Tranquillitatis and Fecunditatis, as
+            // one connected shade; Crisium and Nubium apart.
+            var sea = Path()
+            for (x, y, w, h) in [(0.36, 0.30, 0.30, 0.24), (0.24, 0.46, 0.22, 0.34), (0.55, 0.32, 0.19, 0.17), (0.64, 0.45, 0.23, 0.17),
+                                 (0.73, 0.58, 0.13, 0.19), (0.40, 0.66, 0.24, 0.16), (0.80, 0.34, 0.11, 0.09)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                sea.addEllipse(in: CGRect(x: (x - w / 2) * d, y: (y - h / 2) * d, width: w * d, height: h * d))
+            }
             ctx.drawLayer { l in
-                l.addFilter(.blur(radius: d * 0.025))
-                for s in seas {
-                    let e = CGRect(x: (s.0 - s.2) * d, y: (s.1 - s.3) * d, width: s.2 * 2 * d, height: s.3 * 2 * d)
-                    l.fill(Path(ellipseIn: e), with: .radialGradient(
-                        Gradient(colors: [Color(hex: 0x7C808B).opacity(s.4), Color(hex: 0x8A8E98).opacity(s.4 * 0.5), .clear]),
-                        center: CGPoint(x: e.midX, y: e.midY), startRadius: 0, endRadius: max(e.width, e.height) * 0.6))
-                }
+                l.opacity = 0.13
+                l.addFilter(.blur(radius: d * 0.034))
+                l.fill(sea, with: .color(RGB(0x4A5468).color))
             }
-            // Tycho and Copernicus: small bright craters with a faint ray of light.
-            for (x, y, k) in [(0.44, 0.82, 1.0), (0.33, 0.47, 0.7), (0.24, 0.40, 0.5)] as [(CGFloat, CGFloat, Double)] {
-                let p = CGPoint(x: x * d, y: y * d), rr = d * 0.018
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - rr * 3, y: p.y - rr * 3, width: rr * 6, height: rr * 6)),
-                         with: .radialGradient(Gradient(colors: [.white.opacity(0.25 * k), .clear]), center: p, startRadius: 0, endRadius: rr * 3))
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - rr, y: p.y - rr, width: rr * 2, height: rr * 2)),
-                         with: .radialGradient(Gradient(colors: [.white.opacity(0.8 * k), Color(hex: 0xBFC2C9).opacity(0.4)]),
-                                               center: p, startRadius: 0, endRadius: rr))
-            }
-            // The limb: a last soft darkening at the very edge.
-            ctx.stroke(disc, with: .color(.black.opacity(0.18)), lineWidth: d * 0.02)
         }
         .frame(width: radius * 2, height: radius * 2)
     }
@@ -440,89 +398,91 @@ struct MoonFace: View {
 
 // MARK: - Wheat
 
-/// One grain sprouting seven ears (Quran 2:261): a fan of stalks rises from a single seed, and
-/// each ear fills with grains as the count grows. It moves in the wind like a field.
+/// One stalk of wheat, large, rising from the foot of the screen. Its ear is thirty-three
+/// grains: each count ripens the next, from the bottom up, so the ear is full when the round is.
 struct WheatLayer: View {
     let model: TasbihModel
     let t: Double
     let colour: RGB
     let glow: RGB
 
+    private static let grains = 33
+    private let gold = RGB(0xF2C56B), pale = RGB(0xFFEBB8), deep = RGB(0x9A6420), straw = RGB(0xC9A662)
+
     var body: some View {
         Canvas { ctx, size in
-            // At zero the first shoots are already up.
-            let g = 0.2 + 0.8 * pow(model.growth(at: t), 0.6)
-            let seed = CGPoint(x: size.width / 2, y: size.height - 92)
-            // The ground and the seed.
-            var line = Path()
-            line.move(to: CGPoint(x: 24, y: seed.y))
-            line.addLine(to: CGPoint(x: size.width - 24, y: seed.y))
-            ctx.stroke(line, with: .linearGradient(Gradient(colors: [.clear, .white.opacity(0.4), .clear]),
-                                                   startPoint: CGPoint(x: 24, y: seed.y),
-                                                   endPoint: CGPoint(x: size.width - 24, y: seed.y)), lineWidth: 0.75)
-            ctx.fill(Path(ellipseIn: CGRect(x: seed.x - 3, y: seed.y - 2, width: 6, height: 4)), with: .color(colour.color))
-
-            let stem = RGB(0xFFF4E6).mix(colour, 0.3).color
-            let grainColour = colour.mix(RGB(0xFFFFFF), 0.25).color
-            ctx.drawLayer { l in
-                l.addFilter(.shadow(color: glow.color.opacity(0.8), radius: 4))
-                for i in 0..<7 {
-                    let born = Double(i) / 7 * 0.35
-                    let f = ease((g - born) / 0.35)
-                    guard f > 0 else { continue }
-                    let side = Double(i) / 6 * 2 - 1
-                    let wind = sin(t * 0.8 + Double(i) * 0.5) * 0.05 + sin(t * 1.7 + Double(i)) * 0.02
-                    let angle = side * 0.42 + wind
-                    let height = CGFloat(125 + 85 * (1 - abs(side) * 0.4)) * CGFloat(0.35 + 0.65 * f)
-                    let top = CGPoint(x: seed.x + CGFloat(sin(angle)) * height, y: seed.y - CGFloat(cos(angle)) * height)
-                    let ctrl = CGPoint(x: seed.x + CGFloat(sin(angle * 0.4)) * height * 0.5, y: seed.y - height * 0.55)
-                    var stalk = Path()
-                    stalk.move(to: seed)
-                    stalk.addQuadCurve(to: top, control: ctrl)
-                    l.stroke(stalk, with: .color(stem.opacity(0.75)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-                    // A blade of leaf low on the stalk.
-                    var blade = Path()
-                    let lb = CGPoint(x: (seed.x + ctrl.x) / 2, y: (seed.y + ctrl.y) / 2)
-                    blade.move(to: lb)
-                    blade.addQuadCurve(to: CGPoint(x: lb.x + CGFloat(side >= 0 ? 16 : -16) * CGFloat(f), y: lb.y - 14 * CGFloat(f)),
-                                       control: CGPoint(x: lb.x + CGFloat(side >= 0 ? 4 : -4), y: lb.y - 12))
-                    l.stroke(blade, with: .color(stem.opacity(0.45)), lineWidth: 0.9)
-                    // The ear: grains along the top, filling with the count.
-                    let ear = ease((g - 0.15 - born) / 0.7)
-                    guard ear > 0 else { continue }
-                    let grains = Int((20 * ear).rounded())
-                    let dir = CGPoint(x: CGFloat(sin(angle)), y: -CGFloat(cos(angle)))
-                    for k in 0..<grains {
-                        let along = CGFloat(k / 2) * 4.6
-                        let s: CGFloat = k % 2 == 0 ? 1 : -1
-                        let c = CGPoint(x: top.x - dir.x * along + dir.y * s * 2.8, y: top.y - dir.y * along - dir.x * s * 2.8 * -1)
-                        let rot = CGFloat(angle) + s * 0.45
-                        var grain = Path(ellipseIn: CGRect(x: -1.8, y: -3.4, width: 3.6, height: 6.8))
-                        grain = grain.applying(CGAffineTransform(rotationAngle: rot)).applying(CGAffineTransform(translationX: c.x, y: c.y))
-                        l.fill(grain, with: .color(grainColour.opacity(0.9)))
-                    }
-                    // Awns, fine as hair, once the ear is full.
-                    if ear > 0.7 {
-                        for k in 0..<5 {
-                            let along = CGFloat(k) * 4
-                            let base = CGPoint(x: top.x - dir.x * along, y: top.y - dir.y * along)
-                            var awn = Path()
-                            awn.move(to: base)
-                            awn.addLine(to: CGPoint(x: base.x + dir.x * 12 + CGFloat(k % 2 == 0 ? 3 : -3), y: base.y + dir.y * 12))
-                            l.stroke(awn, with: .color(stem.opacity(0.35 * (ear - 0.7) / 0.3)), lineWidth: 0.5)
-                        }
-                    }
-                }
+            let root = PlantStage.root(size)
+            let filled = model.level(at: t).shown * Double(Self.grains)
+            let g = model.growth(at: t)
+            let tall = lerp(size.height * 0.755, size.height * 0.785, g)      // the ear's top
+            let rows = Self.grains / 2
+            let step: CGFloat = 17
+            let foot = tall - CGFloat(rows) * step - 20                        // the ear's foot
+            func stem(_ s: CGFloat) -> CGPoint {
+                let u = Double(s / size.height)
+                return CGPoint(x: root.x + CGFloat((sin(t * 0.6) * 7 + sin(t * 1.3) * 2) * u * u), y: root.y - s)
             }
-            ctx.blendMode = .plusLighter
-            for (p, a) in model.motes(at: t, to: CGPoint(x: seed.x, y: seed.y - 90)) {
-                let r: CGFloat = 7
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
-                         with: .radialGradient(Gradient(colors: [glow.color.opacity(0.6 * a), .clear]), center: p,
-                                               startRadius: 0, endRadius: r))
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.2, y: p.y - 1.2, width: 2.4, height: 2.4)), with: .color(.white.opacity(a)))
+            // Light behind the ear, warming as it ripens.
+            let c = stem((tall + foot) / 2)
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - 220, y: c.y - 220, width: 440, height: 440)),
+                     with: .radialGradient(Gradient(colors: [gold.color.opacity(0.1 + 0.16 * filled / Double(Self.grains)), gold.color.opacity(0)]),
+                                           center: c, startRadius: 0, endRadius: 220))
+            // The stalk and its two long blades.
+            var stalk = Path()
+            stalk.move(to: root)
+            var s: CGFloat = 0
+            while s <= tall - 10 { stalk.addLine(to: stem(s)); s += 8 }
+            ctx.stroke(stalk, with: .linearGradient(Gradient(colors: [pale.mix(straw, 0.5).color, deep.mix(straw, 0.4).color]),
+                                                    startPoint: CGPoint(x: root.x - 3, y: 0), endPoint: CGPoint(x: root.x + 3, y: 0)),
+                       style: StrokeStyle(lineWidth: 5, lineCap: .round))
+            for (at, side, len) in [(0.37, -1.0, 132.0), (0.40, 1.0, 112.0)] as [(CGFloat, CGFloat, CGFloat)] {
+                let p = stem(size.height * at)
+                let e = CGPoint(x: p.x + side * len, y: p.y - len * 0.42 + CGFloat(sin(t * 0.7 + Double(side))) * 4)
+                var blade = Path()
+                blade.move(to: p)
+                blade.addQuadCurve(to: e, control: CGPoint(x: p.x + side * len * 0.34, y: p.y - len * 0.86))
+                blade.addQuadCurve(to: p, control: CGPoint(x: p.x + side * len * 0.36, y: p.y - len * 0.62))
+                ctx.fill(blade, with: .linearGradient(Gradient(colors: [deep.mix(straw, 0.5).color, pale.mix(straw, 0.4).color]),
+                                                      startPoint: p, endPoint: e))
+            }
+            // Awns first, behind the grains.
+            for k in 0..<Self.grains where k < Self.grains - 1 {
+                let side: CGFloat = k % 2 == 0 ? -1 : 1
+                let p = stem(foot + CGFloat(k / 2) * step + 22)
+                let ripe = ease(filled - Double(k))
+                var awn = Path()
+                awn.move(to: CGPoint(x: p.x + side * 14, y: p.y))
+                awn.addQuadCurve(to: CGPoint(x: p.x + side * 46, y: p.y - 78), control: CGPoint(x: p.x + side * 22, y: p.y - 40))
+                ctx.stroke(awn, with: .linearGradient(Gradient(colors: [pale.color.opacity(0.22 + 0.4 * ripe), pale.color.opacity(0)]),
+                                                      startPoint: CGPoint(x: p.x, y: p.y), endPoint: CGPoint(x: p.x + side * 46, y: p.y - 78)), lineWidth: 1)
+            }
+            // The grains, from the top down so each tucks under the one above.
+            for k in (0..<Self.grains).reversed() {
+                let last = k == Self.grains - 1
+                let side: CGFloat = last ? 0 : k % 2 == 0 ? -1 : 1
+                let p = stem(foot + CGFloat(k / 2) * step)
+                let ripe = ease(filled - Double(k))
+                let taper = 1 - 0.28 * CGFloat(k / 2) / CGFloat(rows)
+                grain(ctx, at: CGPoint(x: p.x + side * 4, y: p.y), angle: Double(side) * 0.42, scale: taper, ripe: ripe)
             }
         }
+        .mask(PlantStage.fade)
         .allowsHitTesting(false)
+    }
+
+    private func grain(_ ctx: GraphicsContext, at p: CGPoint, angle: Double, scale: CGFloat, ripe: Double) {
+        let L = 38 * scale, W = 11 * scale
+        var c = ctx
+        c.translateBy(x: p.x, y: p.y)
+        c.rotate(by: .radians(angle))
+        var body = Path()
+        body.move(to: .zero)
+        body.addCurve(to: CGPoint(x: 0, y: -L), control1: CGPoint(x: W * 1.25, y: -L * 0.2), control2: CGPoint(x: W * 0.95, y: -L * 0.8))
+        body.addCurve(to: .zero, control1: CGPoint(x: -W * 0.95, y: -L * 0.8), control2: CGPoint(x: -W * 1.25, y: -L * 0.2))
+        let dim = RGB(0x3A3020)
+        c.fill(body, with: .radialGradient(Gradient(colors: [dim.mix(pale, ripe).color, dim.mix(RGB(0x1C170F), 0.4).mix(gold, ripe).color,
+                                                             RGB(0x15110A).mix(deep, ripe).color]),
+                                           center: CGPoint(x: -W * 0.3, y: -L * 0.62), startRadius: 0, endRadius: L * 0.78))
+        c.stroke(body, with: .color(RGB(0x6B5836).mix(RGB(0x5A3810), ripe).color.opacity(0.7)), lineWidth: 0.75)
     }
 }
