@@ -1,8 +1,8 @@
 import AVFoundation
 
-/// The intro's choir: a soft "aah" that swells with the sun and settles at dusk, made entirely
-/// from oscillators and filters. It is rendered once, reverb included, on a background queue,
-/// then played against the same clock as the haptics.
+/// The intro's choir: one soft "aah" chord that swells and brightens with the sun, eases down
+/// into dusk, and fades out exactly as the setup card fades in. Made entirely from oscillators
+/// and filters, rendered once, reverb included, on a background queue.
 ///
 /// Turn it off with the `introSound` user default (default true).
 final class IntroSound: @unchecked Sendable {
@@ -12,16 +12,11 @@ final class IntroSound: @unchecked Sendable {
 
     /// The moments the sound is shaped to, in seconds since the intro began.
     struct Cues: Sendable {
-        /// The sun starts to move, clears the skyline, moves fastest, and sets behind the skyline.
-        var start, clear, peak, set: Double
-        /// The sweep is over, and the sky has landed on now.
-        var end, landed: Double
-        /// The sun's speed at a given time, 0 (at rest) to 1 (fastest).
-        var speed: @Sendable (Double) -> Double
+        /// The horizon warms, and the sun is at its fastest.
+        var start, peak: Double
+        /// The setup card starts to appear, and is fully in.
+        var cardIn, cardDone: Double
     }
-
-    /// Length of the whole sound, including its last echo.
-    static let length: Double = 9.5
 
     private static let rate: Double = 44_100
     private static let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!
@@ -37,32 +32,44 @@ final class IntroSound: @unchecked Sendable {
 
     // MARK: Playing
 
-    /// Renders the sound and plays it so that its time zero falls at `zero` (system uptime).
-    /// If zero has already passed, it joins in at the right place; the opening is silent.
-    func play(_ cues: Cues, zero: TimeInterval, log: (@Sendable (String) -> Void)? = nil) {
+    /// Renders the sound and starts the audio device, so that `play` can be exact. The intro
+    /// waits for this before its clock starts, but never for more than a second.
+    func prepare(_ cues: Cues, log: (@Sendable (String) -> Void)? = nil) async {
         guard Self.isOn else { log?("Sound is off (introSound = false)."); return }
-        queue.async { [self] in
-            do {
-                let began = ProcessInfo.processInfo.systemUptime
-                let sound = try Self.render(cues)
-                buffer = sound
-                log?(String(format: "Rendered %.1f s of sound in %.0f ms, peak %.1f dBFS.", Self.length,
-                            (ProcessInfo.processInfo.systemUptime - began) * 1000, 20 * log10(Self.peak(of: sound))))
-                let from = try start(sound, zero: zero)
-                log?(String(format: "Playing from %.3f s.", from))
-            } catch {
-                log?("Intro sound failed: \(error)")
-                NSLog("Intro sound: \(error)")
-            }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await withCheckedContinuation { done in self.queue.async { self.load(cues, log: log); done.resume() } } }
+            group.addTask { try? await Task.sleep(for: .seconds(1)) }
+            await group.next()
+            group.cancelAll()
         }
     }
 
-    /// Skip: fades what's playing, then picks up where the intro's clock jumps to.
-    func jump(zero: TimeInterval) {
+    private func load(_ cues: Cues, log: (@Sendable (String) -> Void)?) {
+        do {
+            let began = ProcessInfo.processInfo.systemUptime
+            let sound = try Self.render(cues)
+            buffer = sound
+            if !wired {
+                engine.attach(player)
+                engine.connect(player, to: engine.mainMixerNode, format: Self.format)
+                wired = true
+            }
+            if !engine.isRunning { try engine.start() }
+            log?(String(format: "Ready in %.0f ms: %.2f s of sound, peak %.1f dBFS, output delay %.1f ms.",
+                        (ProcessInfo.processInfo.systemUptime - began) * 1000, Double(sound.frameLength) / Self.rate,
+                        20 * log10(Self.peak(of: sound)), engine.outputNode.presentationLatency * 1000))
+        } catch {
+            log?("Intro sound failed: \(error)")
+            NSLog("Intro sound: \(error)")
+        }
+    }
+
+    /// Plays the prepared sound so that its time zero is heard at `zero` (system uptime). If
+    /// that has already passed, it joins in at the right place; the opening is silent.
+    func play(zero: TimeInterval, log: (@Sendable (String) -> Void)? = nil) {
         queue.async { [self] in
-            guard let buffer, player.isPlaying else { return }
-            fade(over: 0.2)
-            do { _ = try start(buffer, zero: zero) } catch { NSLog("Intro sound: \(error)") }
+            guard let buffer, engine.isRunning else { return }
+            log?(String(format: "Playing from %.3f s.", start(buffer, zero: zero)))
         }
     }
 
@@ -70,22 +77,16 @@ final class IntroSound: @unchecked Sendable {
     func stop() {
         queue.async { [self] in
             generation += 1
-            if player.isPlaying { fade(over: 0.5) }
+            if player.isPlaying { fade(over: 0.3) }
             release()
         }
     }
 
-    private func start(_ sound: AVAudioPCMBuffer, zero: TimeInterval) throws -> Double {
-        if !wired {
-            engine.attach(player)
-            engine.connect(player, to: engine.mainMixerNode, format: Self.format)
-            wired = true
-        }
-        if !engine.isRunning { try engine.start() }
+    private func start(_ sound: AVAudioPCMBuffer, zero: TimeInterval) -> Double {
         // Hand samples over early by the output's own delay, which is large on Bluetooth.
         let latency = engine.outputNode.presentationLatency
         let at = max(ProcessInfo.processInfo.systemUptime + 0.04, zero - latency)
-        let from = at + latency - zero
+        let from = max(0, at + latency - zero)
         guard let rest = Self.tail(of: sound, from: from) else { release(); return from }
         player.volume = 1
         player.scheduleBuffer(rest)
@@ -93,7 +94,7 @@ final class IntroSound: @unchecked Sendable {
 
         generation += 1
         let mine = generation
-        queue.asyncAfter(deadline: .now() + Self.length - from + 0.5) { [self] in
+        queue.asyncAfter(deadline: .now() + Double(sound.frameLength) / Self.rate - from + 0.7) { [self] in
             if generation == mine { release() }
         }
         return from
@@ -134,7 +135,7 @@ final class IntroSound: @unchecked Sendable {
     static func render(_ cues: Cues) throws -> AVAudioPCMBuffer {
         let dry = synthesize(cues)
         let wet = try reverberate(dry)
-        finish(wet)
+        finish(wet, cues)
         return wet
     }
 
@@ -146,93 +147,65 @@ final class IntroSound: @unchecked Sendable {
         return top
     }
 
-    /// One held chord: when it enters, when it gives way to the next, and its notes (MIDI).
-    private struct Chord {
-        let from, to, attack, release: Double
-        let notes: [Double]
-    }
+    /// D major, open and low (MIDI notes).
+    private static let chord: [Double] = [50, 57, 62, 66, 69]
 
     private static func synthesize(_ cues: Cues) -> AVAudioPCMBuffer {
-        let n = Int(length * rate)
+        let n = Int((cues.cardDone + 0.05) * rate)
         let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))!
         out.frameLength = AVAudioFrameCount(n)
-
-        // Home, one lift, and home again: D as the sun comes up, G over the same D while it is
-        // high, and back to D as it sets, to fade from there. Each change crossfades over about
-        // 0.4 s, centred on the moment it is seen and felt.
-        let home: [Double] = [50, 57, 62, 66, 69], lift: [Double] = [50, 59, 62, 67, 71]
-        let chords = [
-            Chord(from: cues.start - 0.2, to: cues.clear - 0.2, attack: 0.7, release: 0.4, notes: home),
-            Chord(from: cues.clear - 0.2, to: cues.set - 0.2, attack: 0.4, release: 0.4, notes: lift),
-            Chord(from: cues.set - 0.2, to: length, attack: 0.4, release: 0.1, notes: home),
-        ]
 
         // Saw voices and warm sines are kept apart: only the saws go through the vowel.
         var saw = [[Float]](repeating: [Float](repeating: 0, count: n), count: 2)
         var sine = saw
         var random = Random(seed: 7)
-        for chord in chords {
-            let first = max(0, Int(chord.from * rate))
-            let last = min(n, Int((chord.to + chord.release) * rate))
-            for note in chord.notes {
-                let hz = 440 * pow(2, (note - 69) / 12)
-                // Lower parts carry more weight; the top ones only shine through.
-                let weight = Float(pow(220 / max(hz, 110), 0.45))
-                for v in 0..<6 {
-                    let side: Double = v % 2 == 0 ? -1 : 1
-                    let cents = side * random.next(in: 6...10) * (v < 2 ? 0.35 : 1)
-                    let pan = side * random.next(in: 0.1...0.6)
-                    let left = Float(cos((pan + 1) * .pi / 4)), right = Float(sin((pan + 1) * .pi / 4))
-                    let vibratoHz = random.next(in: 4.6...5.4), vibratoPhase = random.next(in: 0...(2 * .pi))
-                    let late = random.next(in: 0...0.05)
-                    var phase = random.next(in: 0...1), step = 0.0
-                    var gain: Float = 0, gainStep: Float = 0
-                    // Pitch and level move every 64 samples, the level interpolated between.
-                    for i in first..<last {
-                        if (i - first) % 64 == 0 {
-                            let t = Double(i) / rate, into = t - chord.from
-                            let depth = 7 * smooth(into, 0.1, 0.7)
-                            let bend = cents + depth * sin(2 * .pi * vibratoHz * t + vibratoPhase)
-                            step = hz * pow(2, bend / 1200) / rate
-                            let level = smooth(into - late, 0, chord.attack)
-                                * (1 - smooth(t, chord.to, chord.to + chord.release))
-                            gainStep = (Float(level) * weight - gain) / 64
-                        }
-                        gain += gainStep
-                        phase += step
-                        if phase >= 1 { phase -= 1 }
-                        // A sawtooth with its corner rounded (PolyBLEP), so it doesn't alias.
-                        var s = 2 * phase - 1
-                        if phase < step {
-                            let x = phase / step
-                            s -= x + x - x * x - 1
-                        } else if phase > 1 - step {
-                            let x = (phase - 1) / step
-                            s -= x * x + x + x + 1
-                        }
-                        let x = Float(s) * gain
-                        saw[0][i] += x * left
-                        saw[1][i] += x * right
-                        if v < 2 {
-                            let w = Float(sin(2 * .pi * phase)) * gain
-                            sine[0][i] += w * left
-                            sine[1][i] += w * right
-                        }
+        for note in chord {
+            let hz = 440 * pow(2, (note - 69) / 12)
+            // Lower parts carry more weight; the top ones only shine through.
+            let weight = Float(pow(220 / max(hz, 110), 0.45))
+            for v in 0..<6 {
+                let side: Double = v % 2 == 0 ? -1 : 1
+                let cents = side * random.next(in: 6...10) * (v < 2 ? 0.35 : 1)
+                let pan = side * random.next(in: 0.1...0.6)
+                let left = Float(cos((pan + 1) * .pi / 4)) * weight, right = Float(sin((pan + 1) * .pi / 4)) * weight
+                let vibratoHz = random.next(in: 4.6...5.4), vibratoPhase = random.next(in: 0...(2 * .pi))
+                var phase = random.next(in: 0...1), step = 0.0
+                for i in 0..<n {
+                    if i % 64 == 0 {
+                        let t = Double(i) / rate
+                        let depth = 7 * smooth(t, cues.start, cues.start + 0.7)
+                        step = hz * pow(2, (cents + depth * sin(2 * .pi * vibratoHz * t + vibratoPhase)) / 1200) / rate
+                    }
+                    phase += step
+                    if phase >= 1 { phase -= 1 }
+                    // A sawtooth with its corner rounded (PolyBLEP), so it doesn't alias.
+                    var s = 2 * phase - 1
+                    if phase < step {
+                        let x = phase / step
+                        s -= x + x - x * x - 1
+                    } else if phase > 1 - step {
+                        let x = (phase - 1) / step
+                        s -= x * x + x + x + 1
+                    }
+                    saw[0][i] += Float(s) * left
+                    saw[1][i] += Float(s) * right
+                    if v < 2 {
+                        let w = Float(sin(2 * .pi * phase))
+                        sine[0][i] += w * left
+                        sine[1][i] += w * right
                     }
                 }
             }
         }
 
-        // The vowel "aah": three resonances, the upper ones opening as the sun speeds up.
+        // The vowel "aah": three resonances, the upper ones opening with the swell.
+        let lead = 0.1
         let swell = (0..<n / 64 + 2).map { k -> (level: Float, open: Float) in
             let t = Double(k * 64) / rate
             // A little ahead of the sun, since the echo builds up behind the voices.
-            let speed = cues.speed(t + 0.2)
-            let rise = smooth(t, cues.start - 0.3, cues.clear - 0.2)
-            let settled = 0.38 * smooth(t, cues.peak, cues.end)
-            let away = 1 - smooth(t, cues.landed, length - 1.6)
-            return (Float((0.42 * rise * (1 - smooth(t, cues.peak, cues.set + 0.1)) + settled + 0.58 * speed * rise) * away),
-                    Float(0.25 + 0.75 * speed))
+            let ahead = t + lead
+            let swell = smooth(ahead, cues.start, cues.peak) * (1 - 0.75 * smooth(ahead, cues.peak, cues.cardIn))
+            return (Float(swell), Float(0.2 + 0.8 * swell))
         }
         for c in 0..<2 {
             var f1 = Biquad.bandpass(700, q: 4, rate), f2 = Biquad.bandpass(1200, q: 6, rate)
@@ -283,15 +256,15 @@ final class IntroSound: @unchecked Sendable {
         return out
     }
 
-    /// Takes the edge off above 6 kHz, fades the last second, and sets the peak to -14 dBFS.
-    private static func finish(_ b: AVAudioPCMBuffer) {
-        let n = Int(b.frameLength), fade = Int(1.2 * rate)
+    /// Takes the edge off above 6 kHz, fades out, echo and all, as the card fades in, and sets
+    /// the peak to -14 dBFS.
+    private static func finish(_ b: AVAudioPCMBuffer, _ cues: Cues) {
+        let n = Int(b.frameLength)
         for c in 0..<2 {
             var low = Biquad.lowpass(6000, q: 0.707, rate)
             let d = b.floatChannelData![c]
             for i in 0..<n {
-                let left = min(1, Float(n - 1 - i) / Float(fade))
-                d[i] = low.run(d[i]) * left * left
+                d[i] = low.run(d[i]) * Float(1 - smooth(Double(i) / rate, cues.cardIn, cues.cardDone))
             }
         }
         let scale = pow(10, -14 / 20) / max(peak(of: b), 1e-6)
