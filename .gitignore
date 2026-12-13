@@ -19,3 +19,6 @@ xcuserdata/
 *.cer
 *.key
 *.mobileprovision
+
+# The iPhone app icon is a real asset.
+!ios/HaloPhone/Assets.xcassets/**/*.png
