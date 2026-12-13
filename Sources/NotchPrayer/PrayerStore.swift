@@ -10,10 +10,20 @@ struct SavedPlace: Codable, Equatable, Identifiable {
     var id: String { name }
 }
 
+/// The app's clock. `--shift <seconds>` moves it, to check moments that are hours away.
+enum Clock {
+    private static let shift: TimeInterval = {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--shift"), i + 1 < args.count else { return 0 }
+        return TimeInterval(args[i + 1]) ?? 0
+    }()
+    static var now: Date { Date().addingTimeInterval(shift) }
+}
+
 /// Owns location, settings and today's schedule, and ticks once a second.
 @MainActor
 final class PrayerStore: ObservableObject {
-    @Published private(set) var now = Date()
+    @Published private(set) var now = Clock.now
     @Published private(set) var today: DaySchedule?
     @Published private(set) var tomorrow: DaySchedule?
     @Published private(set) var placeName: String
@@ -82,7 +92,7 @@ final class PrayerStore: ObservableObject {
 
     private func tick() {
         let previous = now
-        let current = Date()
+        let current = Clock.now
         now = current
 
         if let today, !Calendar.current.isDate(today.day, inSameDayAs: current) {
@@ -188,7 +198,7 @@ final class PrayerStore: ObservableObject {
         params.highLatitudeRule = HighLatitudeRule.recommended(for: coords)
 
         let cal = Calendar.current
-        let start = cal.startOfDay(for: Date())
+        let start = cal.startOfDay(for: Clock.now)
         let next = cal.date(byAdding: .day, value: 1, to: start)!
         today = DaySchedule(day: start, coordinates: coords, params: params)
         tomorrow = DaySchedule(day: next, coordinates: coords, params: params)

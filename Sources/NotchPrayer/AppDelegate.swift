@@ -163,12 +163,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Same names as the setup guide.
         styles.addItem(.sectionHeader(title: "Closed Notch"))
-        styles.addItem(StayOpenMenuRow.item("Detailed", isOn: { !n.state.minimal }, onHover: showClosed) {
-            withAnimation(Motion.close) { n.state.minimal = false }
-        })
-        styles.addItem(StayOpenMenuRow.item("Minimal", isOn: { n.state.minimal }, onHover: showClosed) {
-            withAnimation(Motion.close) { n.state.minimal = true }
-        })
+        for style in ClosedStyle.allCases {
+            styles.addItem(StayOpenMenuRow.item(style.title, isOn: { n.state.closedStyle == style }, onHover: showClosed) {
+                withAnimation(Motion.close) { n.state.closedStyle = style }
+            })
+        }
         return styles
     }
 
