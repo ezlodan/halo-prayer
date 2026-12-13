@@ -45,7 +45,11 @@ final class NotchState: ObservableObject {
     /// "Maghrib" is 46 pt at 11.5 semibold rounded, plus 6 pt each side.
     static let wing: CGFloat = 58
     /// Wider while a niyyah runs: the left wing then holds both the prayer and its time.
-    var wingWidth: CGFloat { hasNiyyah ? 96 : Self.wing }
+    var wingWidth: CGFloat {
+        hasNiyyah ? (fast == .suhoor ? 124 : 104) : fast == nil ? Self.wing : 84
+    }
+    /// In Ramadan, the wings count down to the end of suhoor or to iftar.
+    @Published var fast: PrayerStore.Fast?
     /// Open: the expanded notch keeps its original width.
     static let openWing: CGFloat = 86
     /// Strip below the notch that carries the progress line. Kept slim so the closed shape
@@ -275,6 +279,7 @@ final class NotchController {
         reposition()
         panel.orderFrontRegardless()
         followNiyyah()
+        followFast()
 
         store.$arrival
             .map { $0 != nil }
@@ -375,6 +380,12 @@ final class NotchController {
     }
 
     func endPreview() { setPreview(open: false, immediately: true) }
+
+    /// The wings make room for Ramadan's longer words.
+    func followFast() {
+        guard state.fast != store.fast else { return }
+        withAnimation(Motion.standard) { state.fast = store.fast }
+    }
 
     /// Follows the niyyah: its light in the closed notch, the keyboard while its intention is
     /// typed, and the notch held open when it needs you.

@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = args.firstIndex(of: "--niyyah"), i + 3 < args.count, let a = Double(args[i + 1]), let b = Double(args[i + 2]) {
             notch.niyyah.preview(elapsed: a, length: b, text: args[i + 3])
         }
+        // `--toggle-ramadan`: the same as its menu item.
+        if args.contains("--toggle-ramadan") { DispatchQueue.main.async { self.toggleRamadan() } }
         if args.contains("--niyyah-side") { notch.niyyah.isShowing = true }
         // `--niyyah-type`: puts the cursor in the intention field for half a second.
         if args.contains("--niyyah-type") {
@@ -39,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             // The second before, so a mark in a window's last moments still belongs to it.
             self.notch.niyyah.tick(now)
+            self.notch.followFast()
             self.reminders.tick(from: previous, to: now, window: self.store.window(at: previous))
         }
         store.start(requestLocation: !firstRun)
@@ -149,6 +152,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         reminders.state = Reminders.isOn ? .on : .off
         reminders.toolTip = "A soft signal 10 and 5 minutes before each prayer's time ends."
         menu.addItem(reminders)
+        let ramadan = NSMenuItem(title: "Preview Ramadan", action: #selector(toggleRamadan), keyEquivalent: "")
+        ramadan.target = self
+        ramadan.state = Ramadan.previewStart != nil ? .on : .off
+        ramadan.toolTip = "Treats today as 27 Ramadan, in the last ten nights."
+        menu.addItem(ramadan)
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -250,6 +258,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func pickMadhab(_ sender: NSMenuItem) {
         store.madhab = sender.tag == 2 ? .hanafi : .shafi
+    }
+
+    @objc private func toggleRamadan() {
+        store.setRamadanPreview(Ramadan.previewStart == nil)
+        notch.followFast()
     }
 
     @objc private func toggleReminders() { Reminders.isOn.toggle() }

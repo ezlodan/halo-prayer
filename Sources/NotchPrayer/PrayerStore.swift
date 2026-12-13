@@ -1,5 +1,6 @@
 import CoreLocation
 import SwiftUI
+import WidgetKit
 import Adhan
 
 struct SavedPlace: Codable, Equatable, Identifiable {
@@ -247,6 +248,22 @@ final class PrayerStore: ObservableObject {
         return nil
     }
 
+    /// In Ramadan, the hours that lead to a meal's end or start: up to Fajr and up to Maghrib.
+    enum Fast { case suhoor, iftar }
+    var fast: Fast? {
+        guard let w = window(at: now), Ramadan.contains(Calendar.current.startOfDay(for: w.end)) else { return nil }
+        return w.isWaiting ? .suhoor : w.kind == .asr ? .iftar : nil
+    }
+
+    /// "Preview Ramadan" in the menu.
+    func setRamadanPreview(_ on: Bool) {
+        let today = Calendar.current.startOfDay(for: now)
+        let beforeFajr = self.today.map { now < $0[.fajr] } ?? false
+        Ramadan.previewStart = on ? (beforeFajr ? Calendar.current.date(byAdding: .day, value: -1, to: today) : today) : nil
+        objectWillChange.send()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     /// The prayers that begin in a stretch of time.
     func prayers(from a: Date, to b: Date) -> [Upcoming] {
         [today, tomorrow].compactMap { $0 }.flatMap { d in PrayerKind.prayers.map { Upcoming(kind: $0, time: d[$0]) } }
@@ -326,7 +343,7 @@ final class PrayerStore: ObservableObject {
         f.calendar = Calendar(identifier: .islamicUmmAlQura)
         f.locale = Locale(identifier: "en")
         f.setLocalizedDateFormatFromTemplate("d MMMM")
-        return f.string(from: now)
+        return f.string(from: Ramadan.hijriDate(for: now))
     }
 }
 
