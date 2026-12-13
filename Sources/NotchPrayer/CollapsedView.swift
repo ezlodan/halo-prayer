@@ -5,44 +5,55 @@ import SwiftUI
 struct CollapsedView: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var state: NotchState
+    @EnvironmentObject var niyyah: NiyyahModel
     let palette: Palette
 
     var body: some View {
-        // The current prayer, the time left in it, and a bar that fills as it passes.
+        // The current prayer, the time left in it, and a bar that fills as it passes. While a
+        // niyyah runs they share the notch: the prayer on the left, the niyyah on the right.
         let window = store.window(at: store.now)
         let accent = palette.light(for: window)
+        let name = window?.title ?? "Locating"
+        let left = window.map { store.countdown(to: $0.end, compact: true) } ?? ""
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Text(window?.title ?? "Locating")
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .foregroundStyle(.white.opacity(0.92))
-                    .contentTransition(.opacity)
-                    .animation(Motion.standard, value: window?.title ?? "Locating")
-                    .frame(width: NotchState.wing)
-
+                wing(state.hasNiyyah ? "\(name) \(left)" : name)
                 Color.clear.frame(width: state.notchSize.width)
-
-                Text(window.map { store.countdown(to: $0.end, compact: true) } ?? "")
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .foregroundStyle(.white.opacity(0.92))
-                    .contentTransition(.numericText(countsDown: true))
-                    .animation(Motion.standard, value: window.map { store.countdown(to: $0.end, compact: true) } ?? "")
-                    .frame(width: NotchState.wing)
+                if let session = niyyah.session, state.hasNiyyah {
+                    let time = store.countdown(to: session.end, compact: true)
+                    wing(state.isOverWing && !session.text.isEmpty ? session.text : time, counts: !state.isOverWing)
+                } else {
+                    wing(left, counts: true)
+                }
             }
             .offset(y: NotchState.textDrop)
             .frame(height: state.notchSize.height)
 
             // Sits low in the strip (the line 1 pt above the bottom edge) and glows downward,
             // so none of its light is lost behind the hardware notch above it.
-            GlowBar(progress: window?.progress(at: store.now) ?? 0, color: accent, height: 2, drop: 1.5, bloom: 0.85, pulse: store.pulse)
-                .padding(.horizontal, 12)
-                .frame(height: NotchState.chin, alignment: .bottom)
+            HStack(spacing: 10) {
+                GlowBar(progress: window?.progress(at: store.now) ?? 0, color: accent, height: 2, drop: 1.5, bloom: 0.85,
+                        pulse: store.pulse)
+                if state.hasNiyyah, let progress = niyyah.progress(at: store.now) {
+                    CandleBar(progress: progress, drop: 1.5, pulse: niyyah.pulse)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: NotchState.chin, alignment: .bottom)
         }
+    }
+
+    private func wing(_ text: String, counts: Bool = false) -> some View {
+        Text(text)
+            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .foregroundStyle(.white.opacity(0.92))
+            .contentTransition(counts ? .numericText(countsDown: true) : .opacity)
+            .animation(Motion.standard, value: text)
+            .padding(.horizontal, state.hasNiyyah ? 6 : 0)
+            .frame(width: state.wingWidth)
     }
 }
 
@@ -111,6 +122,7 @@ struct GlowBar: View {
 /// current prayer's time passes. Only the filled part is drawn, so only it glows.
 struct MinimalCollapsedView: View {
     @EnvironmentObject var store: PrayerStore
+    @EnvironmentObject var niyyah: NiyyahModel
     @EnvironmentObject var state: NotchState
     let palette: Palette
     @ViewState private var shown: Double = -1
@@ -132,6 +144,11 @@ struct MinimalCollapsedView: View {
             .padding(.bottom, -gap)
             .onAppear { shown = progress }
             .onChange(of: progress) { _, new in GlowBar.advance(from: shown, to: new, animated: true) { shown = $0 } }
+            .overlay {
+                if let progress = niyyah.progress(at: store.now) {
+                    CandleTrace(progress: progress, pulse: niyyah.pulse).transition(.opacity)
+                }
+            }
             .allowsHitTesting(false)
     }
 }
@@ -140,6 +157,7 @@ struct MinimalCollapsedView: View {
 /// right that fills from the bottom as the prayer's time passes.
 struct TinyCollapsedView: View {
     @EnvironmentObject var store: PrayerStore
+    @EnvironmentObject var niyyah: NiyyahModel
     @EnvironmentObject var state: NotchState
     let palette: Palette
 
@@ -147,6 +165,14 @@ struct TinyCollapsedView: View {
         LightCapsule(progress: store.window(at: store.now)?.progress(at: store.now) ?? 0, color: palette.light(for: store.window(at: store.now)),
                      width: NotchState.capsuleWidth, breathing: store.isApproaching,
                      pulse: store.pulse, rise: store.pulseRise)
+            .overlay(alignment: .trailing) {
+                if let progress = niyyah.progress(at: store.now) {
+                    LightCapsule(progress: progress, color: Palette.niyyah.accentColor, width: 2.4,
+                                 pulse: niyyah.pulse, rise: niyyah.pulseRise, core: true)
+                        .offset(x: NotchState.capsuleWidth + 3)
+                        .transition(.opacity)
+                }
+            }
             .frame(height: state.notchSize.height * 2 / 3)
             .frame(height: state.notchSize.height)
             .frame(width: state.notchSize.width, alignment: .trailing)
@@ -165,6 +191,8 @@ struct LightCapsule: View {
     var still = false
     var pulse: Double = 0
     var rise: Double = 1
+    /// The niyyah's bright core.
+    var core = false
     @ViewState private var shown: Double = -1
 
     var body: some View {
@@ -177,6 +205,7 @@ struct LightCapsule: View {
                 Breathing(active: breathing) {
                     Capsule()
                         .fill(color)
+                        .overlay { if core { Capsule().fill(Palette.candleCore).padding(width * 0.27) } }
                         .frame(height: max(width, g.size.height * value))
                         .shadow(color: color.opacity(0.75), radius: 2.5)
                         .shadow(color: color.opacity(0.6), radius: 7)

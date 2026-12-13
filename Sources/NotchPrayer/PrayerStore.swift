@@ -247,6 +247,12 @@ final class PrayerStore: ObservableObject {
         return nil
     }
 
+    /// The prayers that begin in a stretch of time.
+    func prayers(from a: Date, to b: Date) -> [Upcoming] {
+        [today, tomorrow].compactMap { $0 }.flatMap { d in PrayerKind.prayers.map { Upcoming(kind: $0, time: d[$0]) } }
+            .filter { $0.time > a && $0.time < b }
+    }
+
     var currentPrayer: PrayerKind? {
         guard let today else { return nil }
         return PrayerKind.prayers.last { today[$0] <= now } ?? .isha

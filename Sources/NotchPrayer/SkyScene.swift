@@ -10,8 +10,6 @@ struct SkyScene: View {
 
     let schedule: DaySchedule
     let palette: Palette
-    /// How far the ground should continue below the scene (under the cards).
-    var groundBelow: CGFloat = 90
     /// Experimental style: let the ground fade out so the glass below shows through.
     var glassFade = false
     @ViewState private var labelWidth: CGFloat = 100
@@ -23,19 +21,10 @@ struct SkyScene: View {
             let sun = path.point(t)
             let above = sun.y < path.horizonY
             let high = contrast == .increased
-            let rise: CGFloat = 62   // headroom so tall landmarks aren't cut off
 
             ZStack(alignment: .topLeading) {
-                Landscape(palette: palette, seed: daySeed, horizon: rise, city: store.city,
-                          orbX: sun.x + 20, orbAbove: above, waterfront: state.waterfront)
-                    .frame(width: geo.size.width + 40, height: rise + (geo.size.height - path.horizonY) + groundBelow)
-                    .mask(LinearGradient(stops: glassFade
-                                         ? [.init(color: .white, location: 0), .init(color: .white, location: 0.36),
-                                            .init(color: .white.opacity(0.35), location: 0.46),
-                                            .init(color: .clear, location: 0.56)]
-                                         : [0, 0.36, 0.46, 0.56].map { .init(color: .white, location: $0) },
-                                         startPoint: .top, endPoint: .bottom))
-                    .offset(x: -20, y: path.horizonY - rise)
+                SceneGround(palette: palette, schedule: schedule, size: geo.size, horizonY: path.horizonY,
+                            orbX: sun.x, orbAbove: above, glassFade: glassFade)
 
                 PathLines(path: path, schedule: schedule, accent: palette.accentColor, highContrast: high)
 
@@ -67,16 +56,41 @@ struct SkyScene: View {
         }
     }
 
-    private var daySeed: UInt64 {
-        UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400)))
-    }
-
     private func label(_ t: Date) -> String {
         if let m = scrub.snapped {
             let title = m == .lastThird ? "Last third" : m.title
             return "\(title) · \(store.timeString(t))"
         }
         return store.timeString(t)
+    }
+}
+
+/// The city and its ground, behind either side of the open view.
+struct SceneGround: View {
+    @EnvironmentObject var store: PrayerStore
+    @EnvironmentObject var state: NotchState
+    let palette: Palette
+    let schedule: DaySchedule
+    let size: CGSize
+    let horizonY: CGFloat
+    let orbX: CGFloat
+    let orbAbove: Bool
+    /// Experimental style: let the ground fade out so the glass below shows through.
+    var glassFade = false
+
+    var body: some View {
+        let rise: CGFloat = 62   // headroom so tall landmarks aren't cut off
+        let below: CGFloat = 90  // the ground goes on under the cards
+        Landscape(palette: palette, seed: UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400))),
+                  horizon: rise, city: store.city, orbX: orbX + 20, orbAbove: orbAbove, waterfront: state.waterfront)
+            .frame(width: size.width + 40, height: rise + (size.height - horizonY) + below)
+            .mask(LinearGradient(stops: glassFade
+                                 ? [.init(color: .white, location: 0), .init(color: .white, location: 0.36),
+                                    .init(color: .white.opacity(0.35), location: 0.46),
+                                    .init(color: .clear, location: 0.56)]
+                                 : [0, 0.36, 0.46, 0.56].map { .init(color: .white, location: $0) },
+                                 startPoint: .top, endPoint: .bottom))
+            .offset(x: -20, y: horizonY - rise)
     }
 }
 

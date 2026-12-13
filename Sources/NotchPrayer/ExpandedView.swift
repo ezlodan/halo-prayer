@@ -1,14 +1,17 @@
 import SwiftUI
 
-/// Open state: where you are and the madhab beside the notch, the current prayer with the
+/// Open state: where you are and the Prayer | Niyyah switch beside the notch, the current prayer with the
 /// time left in it, the sun's path over today's landscape, and a row of prayer cards.
 struct ExpandedView: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var state: NotchState
     @EnvironmentObject var scrub: ScrubModel
+    @EnvironmentObject var niyyah: NiyyahModel
     @Environment(\.colorSchemeContrast) private var contrast
     let palette: Palette
     var glassFade = false
+    /// The Niyyah side is up.
+    var showsNiyyah = false
     @ViewState private var locationHover = false
 
     var body: some View {
@@ -18,13 +21,19 @@ struct ExpandedView: View {
                 locationButton(high: high)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Color.clear.frame(width: state.notchSize.width)
-                MadhabFlip(accent: palette.accentColor)
+                SideToggle(showsNiyyah: showsNiyyah) { niyyah in
+                    withAnimation(Motion.standard) { self.niyyah.isShowing = niyyah; state.isArrival = false }
+                }
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .frame(height: state.notchSize.height)
             .padding(.horizontal, 14)
 
-            if let today = store.today {
+            if let today = store.today, showsNiyyah {
+                NiyyahView(schedule: today, glassFade: glassFade)
+                    .transition(.opacity)
+            } else if let today = store.today {
+              VStack(spacing: 0) {
                 hero(high: high)
                     .padding(.horizontal, 22)
                     .padding(.top, 8)
@@ -35,11 +44,14 @@ struct ExpandedView: View {
                 PrayerCards(schedule: today, accent: palette.accentColor)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
+              }
+              .transition(.opacity)
             } else {
                 EmptyLocationView().frame(maxHeight: .infinity)
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        .overlay(Motes())
     }
 
     private func locationButton(high: Bool) -> some View {

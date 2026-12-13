@@ -108,6 +108,20 @@ enum Haptics {
         later(0.11, 4, .alignment)
     }
 
+    /// The press-and-hold's light growing, 0 to 1.
+    static func gather(_ level: Float) {
+        guard !isMuted else { return }
+        TrackpadActuator.shared.fire(level < 0.35 ? 4 : 6, strength: 0.25 + 1.0 * level, length: 1)
+    }
+
+    /// The hold is complete: one full, round hit.
+    static func complete() {
+        HapticLog.note("niyyah", "hold complete")
+        if !TrackpadActuator.shared.fire(6, strength: 2, length: 2) {
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        }
+    }
+
     static func flip() { play(4, fallback: .alignment) }
     static func open() { play(3, fallback: .alignment) }
     /// A prayer begins and the notch opens for it.

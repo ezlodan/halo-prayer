@@ -1,5 +1,4 @@
 import SwiftUI
-import Adhan
 
 /// Liquid Glass on macOS 26+, so it follows the system's Clear / Tinted choice.
 /// Falls back to a solid, high-contrast surface when Increase Contrast or Reduce Transparency
@@ -38,50 +37,4 @@ struct GlassCapsule: View {
     var tint: Color? = nil
     var interactive = false
     var body: some View { GlassSurface(shape: Capsule(), tint: tint, interactive: interactive) }
-}
-
-/// One button for the Asr madhab. Hovering rolls the label to the other option with a soft
-/// slide; clicking switches.
-struct MadhabFlip: View {
-    @EnvironmentObject var store: PrayerStore
-    let accent: Color
-    @ViewState private var hovering = false
-    @ViewState private var justSwitched = false
-
-    private var showOther: Bool { hovering && !justSwitched }
-    private func name(_ m: Madhab) -> String { m == .hanafi ? "Hanafi" : "Shafiʿi" }
-
-    var body: some View {
-        let current = store.madhab
-        let other: Madhab = current == .shafi ? .hanafi : .shafi
-        let text = showOther ? "Switch to \(name(other))" : "Asr · \(name(current))"
-
-        ZStack {
-            Text(text)
-                .id(text)
-                .transition(.asymmetric(
-                    insertion: .offset(y: 7).combined(with: .opacity),
-                    removal: .offset(y: -7).combined(with: .opacity)))
-        }
-        .font(.system(size: 11, weight: .semibold, design: .rounded))
-        .foregroundStyle(.white)
-        .frame(height: 14)
-        .clipped()
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(GlassCapsule(tint: showOther ? accent : nil, interactive: true))
-        .fixedSize()
-        .animation(Motion.standard, value: text)
-        .contentShape(Capsule())
-        .pointerHover { inside in
-            hovering = inside
-            if inside { Haptics.flip() } else { justSwitched = false }
-        }
-        .onTapGesture {
-            store.madhab = other
-            justSwitched = true
-            Haptics.confirm()
-        }
-        .help("Asr time. Shafiʿi, Maliki and Hanbali use a shadow of 1×, Hanafi uses 2×.")
-    }
 }

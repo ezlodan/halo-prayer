@@ -5,6 +5,7 @@ struct NotchRootView: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var state: NotchState
     @EnvironmentObject var scrub: ScrubModel
+    @EnvironmentObject var niyyah: NiyyahModel
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -21,7 +22,9 @@ struct NotchRootView: View {
         // visible difference.
         let minute = Date(timeIntervalSinceReferenceDate: (store.now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
         let steady = store.palette(at: minute)
-        let palette = scrub.time.map(store.palette) ?? steady
+        // A prayer's arrival takes the notch, whatever was showing.
+        let showsNiyyah = expanded && niyyah.isShowing && !state.isArrival
+        let palette = showsNiyyah ? .niyyah : scrub.time.map(store.palette) ?? steady
         let shape = NotchShape(topRadius: flare, bottomRadius: radius)
         let glassStyle = state.glassFade && !reduceTransparency && !high
         let glassFade = expanded && glassStyle
@@ -91,7 +94,7 @@ struct NotchRootView: View {
                     // uncovers it, so the open is one motion instead of a squeeze then a fill.
                     // The clip sits on the container below: a view that is just being inserted
                     // gets its final frame at once, so a clip of its own would not grow.
-                    ExpandedView(palette: palette, glassFade: glassFade)
+                    ExpandedView(palette: palette, glassFade: glassFade, showsNiyyah: showsNiyyah)
                         .frame(width: state.expandedSize.width, height: state.expandedSize.height, alignment: .top)
                         .transition(Motion.reveal)
                 }
@@ -118,6 +121,7 @@ struct NotchRootView: View {
         // Each minute's small step in colour, and the bigger one when the place changes, fades.
         // Between steps nothing runs.
         .animation(Motion.slow, value: steady)
+        .animation(Motion.standard, value: showsNiyyah)
         .animation(Motion.slow, value: store.isApproaching)
         .environment(\.colorScheme, .dark)
     }
