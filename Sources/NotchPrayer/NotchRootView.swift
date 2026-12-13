@@ -20,7 +20,8 @@ struct NotchRootView: View {
         // re-renders the blurred glow and the sky, which kept the GPU busy all day for no
         // visible difference.
         let minute = Date(timeIntervalSinceReferenceDate: (store.now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
-        let palette = store.palette(at: scrub.time ?? minute)
+        let steady = store.palette(at: minute)
+        let palette = scrub.time.map(store.palette) ?? steady
         let shape = NotchShape(topRadius: flare, bottomRadius: radius)
         let glassStyle = state.glassFade && !reduceTransparency && !high
         let glassFade = expanded && glassStyle
@@ -45,6 +46,9 @@ struct NotchRootView: View {
                 if glassStyle {
                     GlassNotchBase(shape: shape, tint: palette.hills[1].mix(palette.skyBottom, 0.45),
                                    visible: expanded)
+                        // Switched to solid, the glass stays until the sky has closed over it.
+                        .transition(.asymmetric(insertion: .identity,
+                                                removal: .opacity.animation(Motion.quick.delay(Motion.standardTime))))
                 }
                 ZStack {
                     // In the minimal style the closed notch is just the hardware notch: nothing drawn.
@@ -63,7 +67,7 @@ struct NotchRootView: View {
                                         .init(color: .white.opacity(0.6), location: 0.56),
                                         .init(color: .white.opacity(0.22), location: 0.7),
                                         .init(color: .clear, location: 0.84)]
-                                     : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
+                                     : [0, 0.46, 0.56, 0.7, 0.84].map { .init(color: .white, location: $0) },
                                      startPoint: .top, endPoint: .bottom))
             }
             .frame(width: outer.width, height: outer.height)
@@ -110,6 +114,10 @@ struct NotchRootView: View {
         }
         .frame(width: NotchController.canvas.width, height: NotchController.canvas.height, alignment: .top)
         .coordinateSpace(name: "canvas")
+        // Each minute's small step in colour, and the bigger one when the place changes, fades.
+        // Between steps nothing runs.
+        .animation(Motion.slow, value: steady)
+        .animation(Motion.slow, value: store.isApproaching)
         .environment(\.colorScheme, .dark)
     }
 }
@@ -256,7 +264,7 @@ struct SystemGlass: NSViewRepresentable {
             if visible {
                 view.alphaValue = 1
             } else {
-                NSAnimationContext.runAnimationGroup { $0.duration = 0.16; view.animator().alphaValue = 0 }
+                NSAnimationContext.runAnimationGroup { $0.duration = Motion.quickTime; view.animator().alphaValue = 0 }
             }
         }
         view.outlines = (closed, open, closedHeight, openHeight)

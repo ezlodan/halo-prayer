@@ -92,11 +92,11 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         w.freeFrame = true
         w.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
         w.hasShadow = false
-        // Stepped by hand (about 0.5 s, eased in and out) rather than through the window's
+        // Stepped by hand (eased in and out) rather than through the window's
         // animator: the animator resizes the window without laying the SwiftUI content out
         // again, so the scene was cropped instead of shrinking with it.
         let from = w.frame
-        let duration = 0.5
+        let duration = Motion.slowTime
         let began = CACurrentMediaTime()
         func lerp(_ a: CGFloat, _ b: CGFloat, _ x: CGFloat) -> CGFloat { a + (b - a) * x }
         let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { timer in
@@ -296,7 +296,7 @@ struct OnboardingView: View {
             .overlay(Color.black.opacity(veil).allowsHitTesting(false))
             .onAppear {
                 veil = 1
-                withAnimation(.easeInOut(duration: 0.6)) { veil = 0 }
+                withAnimation(Motion.slow) { veil = 0 }
             }
     }
 
@@ -391,10 +391,10 @@ struct OnboardingView: View {
     private func skipIntro() {
         skipping = true
         IntroSound.shared.stop()
-        withAnimation(.easeInOut(duration: 0.22)) { veil = 1 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+        withAnimation(Motion.quick) { veil = 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.quickTime + 0.02) {
             start = Date().addingTimeInterval(-Beat.skipTo)
-            withAnimation(.easeInOut(duration: 0.4)) { veil = 0 }
+            withAnimation(Motion.standard) { veil = 0 }
         }
     }
 }
@@ -646,6 +646,9 @@ private struct SetupCard: View {
         }
         .font(.system(size: 12.5))
         .lineLimit(1)
+        .transition(.opacity)
+        .animation(Motion.standard, value: [cityFailed, store.locationDenied, store.hasLocation])
+        .animation(Motion.standard, value: store.placeName)
     }
 
     private var methodLabel: String {
@@ -708,10 +711,10 @@ private struct SetupCard: View {
             HStack(spacing: 10) {
                 StyleTile(title: "Detailed", selected: !state.minimal) {
                     MiniNotch(store: store, minimal: false, accent: palette.accentColor)
-                } action: { withAnimation(Motion.close) { state.minimal = false } }
+                } action: { withAnimation(Motion.standard) { state.minimal = false } }
                 StyleTile(title: "Minimal", selected: state.minimal) {
                     MiniNotch(store: store, minimal: true, accent: palette.accentColor)
-                } action: { withAnimation(Motion.close) { state.minimal = true } }
+                } action: { withAnimation(Motion.standard) { state.minimal = true } }
             }
             .padding(.top, 12)
             HStack {
@@ -748,7 +751,7 @@ private struct SetupCard: View {
             }
             Spacer()
             if step > 0 {
-                Button("Back") { withAnimation(Motion.snappy) { step = 0 } }
+                Button("Back") { withAnimation(Motion.standard) { step = 0 } }
                     .buttonStyle(.plain)
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.65))
@@ -756,6 +759,7 @@ private struct SetupCard: View {
             }
             Button(action: next) {
                 Text(step == 0 ? "Continue" : "Done")
+                    .contentTransition(.opacity)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.black)
                     .padding(.horizontal, 18)
@@ -766,7 +770,7 @@ private struct SetupCard: View {
             .buttonStyle(.plain)
             .keyboardShortcut(.defaultAction)
             .disabled(!canContinue)
-            .animation(Motion.snappy, value: canContinue)
+            .animation(Motion.quick, value: canContinue)
         }
     }
 
@@ -777,7 +781,7 @@ private struct SetupCard: View {
         if step == 1 {
             onFinish(openAtLogin)
         } else {
-            withAnimation(Motion.snappy) { step = 1 }
+            withAnimation(Motion.standard) { step = 1 }
         }
     }
 }
@@ -820,7 +824,7 @@ private struct StyleTile<Preview: View>: View {
                     .strokeBorder(.white.opacity(selected ? 0.5 : 0.1), lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: 12))
-            .animation(Motion.snappy, value: selected)
+            .animation(Motion.quick, value: selected)
         }
         .buttonStyle(.plain)
     }

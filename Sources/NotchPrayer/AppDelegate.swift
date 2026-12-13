@@ -136,18 +136,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Rows keep the menu open when clicked, so several options can be tried in one go.
         styles.addItem(.sectionHeader(title: "Open Notch Background"))
         styles.addItem(StayOpenMenuRow.item("Frosted Glass", isOn: { n.state.glassFade }, onHover: showOpen) {
-            n.state.glassFade = true; n.updateBackdrop()
+            withAnimation(Motion.standard) { n.state.glassFade = true }; n.updateBackdrop()
         })
         styles.addItem(StayOpenMenuRow.item("Solid", isOn: { !n.state.glassFade }, onHover: showOpen) {
-            n.state.glassFade = false; n.updateBackdrop()
+            withAnimation(Motion.standard) { n.state.glassFade = false }; n.updateBackdrop()
         })
 
         styles.addItem(.sectionHeader(title: "Scenery"))
         styles.addItem(StayOpenMenuRow.item("City Skyline", isOn: { !n.state.waterfront }, onHover: showOpen) {
-            n.state.waterfront = false
+            withAnimation(Motion.standard) { n.state.waterfront = false }
         })
         styles.addItem(StayOpenMenuRow.item("City on the Water", isOn: { n.state.waterfront }, onHover: showOpen) {
-            n.state.waterfront = true
+            withAnimation(Motion.standard) { n.state.waterfront = true }
         })
 
         // Same names as the setup guide.
