@@ -130,7 +130,7 @@ final class IntroSound: @unchecked Sendable {
 
     // MARK: Rendering
 
-    /// Choir and bell, then a cathedral around them, then a gentle low-pass and a fixed peak.
+    /// The choir, then a cathedral around them, then a gentle low-pass and a fixed peak.
     static func render(_ cues: Cues) throws -> AVAudioPCMBuffer {
         let dry = synthesize(cues)
         let wet = try reverberate(dry)
@@ -157,14 +157,14 @@ final class IntroSound: @unchecked Sendable {
         let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))!
         out.frameLength = AVAudioFrameCount(n)
 
-        // Each change lands on something seen and felt: D at first light, G/D as the sun clears
-        // the skyline, A sus into the fastest stretch, and home to D add9 as it sets.
-        let rush = max(cues.clear + 0.2, cues.peak - 0.2)
+        // Home, one lift, and home again: D as the sun comes up, G over the same D while it is
+        // high, and back to D as it sets, to fade from there. Each change crossfades over about
+        // 0.4 s, centred on the moment it is seen and felt.
+        let home: [Double] = [50, 57, 62, 66, 69], lift: [Double] = [50, 59, 62, 67, 71]
         let chords = [
-            Chord(from: cues.start - 0.2, to: cues.clear, attack: 0.7, release: 0.35, notes: [50, 57, 62, 66]),
-            Chord(from: cues.clear - 0.08, to: rush, attack: 0.28, release: 0.3, notes: [50, 59, 62, 67, 71]),
-            Chord(from: rush - 0.08, to: cues.set, attack: 0.28, release: 0.4, notes: [45, 57, 64, 69, 74, 76]),
-            Chord(from: cues.set - 0.1, to: length, attack: 0.35, release: 0.1, notes: [50, 57, 64, 66, 69, 74]),
+            Chord(from: cues.start - 0.2, to: cues.clear - 0.2, attack: 0.7, release: 0.4, notes: home),
+            Chord(from: cues.clear - 0.2, to: cues.set - 0.2, attack: 0.4, release: 0.4, notes: lift),
+            Chord(from: cues.set - 0.2, to: length, attack: 0.4, release: 0.1, notes: home),
         ]
 
         // Saw voices and warm sines are kept apart: only the saws go through the vowel.
@@ -248,21 +248,6 @@ final class IntroSound: @unchecked Sendable {
             }
         }
 
-        // A soft bell on the landing: a few partials over D, the higher the quicker they die.
-        let bell: [(ratio: Double, level: Double, decay: Double, pan: Double)] = [
-            (1, 1, 1.5, 0), (2.0, 0.45, 1.0, -0.3), (2.76, 0.22, 0.6, 0.3), (4.07, 0.08, 0.3, 0.1),
-        ]
-        let hit = max(0, Int(cues.landed * rate))
-        let loudest = peak(of: out)
-        for p in bell where hit < n {
-            let left = cos((p.pan + 1) * .pi / 4), right = sin((p.pan + 1) * .pi / 4)
-            for i in hit..<n {
-                let t = Double(i - hit) / rate
-                let x = sin(2 * .pi * 587.33 * p.ratio * t) * p.level * exp(-t / p.decay) * min(1, t / 0.006)
-                out.floatChannelData![0][i] += Float(x * left) * loudest * 0.22
-                out.floatChannelData![1][i] += Float(x * right) * loudest * 0.22
-            }
-        }
         // Well below full scale on the way into the reverb.
         let scale = 0.4 / max(peak(of: out), 1e-6)
         for c in 0..<2 { for i in 0..<n { out.floatChannelData![c][i] *= scale } }
