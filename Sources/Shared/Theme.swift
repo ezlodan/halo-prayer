@@ -17,6 +17,29 @@ struct RGB: Equatable {
     }
 
     var color: Color { Color(.sRGB, red: r, green: g, blue: b, opacity: 1) }
+
+    /// A blend through OKLab, where equal steps look equal: dusk to night doesn't go muddy or
+    /// seem to hurry halfway.
+    static func blend(_ parts: [(RGB, Double)]) -> RGB {
+        func lin(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        func gam(_ c: Double) -> Double {
+            let c = min(1, max(0, c))
+            return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1 / 2.4) - 0.055
+        }
+        let total = parts.reduce(0) { $0 + $1.1 }
+        // OKLab is linear in these three cube roots, so they can be averaged directly.
+        var l = 0.0, m = 0.0, s = 0.0
+        for (c, w) in parts {
+            let r = lin(c.r), g = lin(c.g), b = lin(c.b), w = w / total
+            l += w * cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+            m += w * cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+            s += w * cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        }
+        l = l * l * l; m = m * m * m; s = s * s * s
+        return RGB(r: gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+                   g: gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+                   b: gam(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s))
+    }
 }
 
 /// One colour story per moment of the day, in the spirit of layered, saturated landscape art.
@@ -33,14 +56,18 @@ struct Palette: Equatable {
     var dust: Double
 
     func mix(_ o: Palette, _ t: Double) -> Palette {
-        Palette(skyTop: skyTop.mix(o.skyTop, t),
-                skyBottom: skyBottom.mix(o.skyBottom, t),
-                glow: glow.mix(o.glow, t),
-                accent: accent.mix(o.accent, t),
-                hills: zip(hills, o.hills).map { $0.mix($1, t) },
-                haze: haze.mix(o.haze, t),
-                stars: stars + (o.stars - stars) * t,
-                dust: dust + (o.dust - dust) * t)
+        t <= 0 ? self : t >= 1 ? o : Palette.blend([(self, 1 - t), (o, t)])
+    }
+
+    /// A weighted blend of any number of palettes.
+    static func blend(_ parts: [(Palette, Double)]) -> Palette {
+        let parts = parts.filter { $0.1 > 0.0005 }
+        let total = parts.reduce(0) { $0 + $1.1 }
+        func color(_ k: (Palette) -> RGB) -> RGB { RGB.blend(parts.map { (k($0.0), $0.1) }) }
+        func number(_ k: (Palette) -> Double) -> Double { parts.reduce(0) { $0 + k($1.0) * $1.1 } / total }
+        return Palette(skyTop: color(\.skyTop), skyBottom: color(\.skyBottom), glow: color(\.glow),
+                       accent: color(\.accent), hills: (0..<4).map { i in color { $0.hills[i] } },
+                       haze: color(\.haze), stars: number(\.stars), dust: number(\.dust))
     }
 
     // MARK: Key palettes

@@ -1,9 +1,9 @@
 import AVFoundation
 import os
 
-/// The intro's choir: one soft "aah" chord that swells and brightens with the sun, eases down
-/// into dusk, and fades out exactly as the setup card fades in. Made entirely from oscillators
-/// and filters, rendered once, reverb included, on a background queue.
+/// The intro's choir: one soft "aah" chord whose loudness and brightness follow the sun. It is
+/// handed that curve (`IntroDay.voice`) and has no timings of its own. Made entirely from
+/// oscillators and filters, rendered once, reverb included, on a background queue.
 ///
 /// Turn it off with the `introSound` user default (default true).
 final class IntroSound: @unchecked Sendable {
@@ -11,12 +11,14 @@ final class IntroSound: @unchecked Sendable {
 
     static var isOn: Bool { UserDefaults.standard.object(forKey: "introSound") as? Bool ?? true }
 
-    /// The moments the sound is shaped to, in seconds since the intro began.
-    struct Cues: Sendable {
-        /// The horizon warms, and the sun is at its fastest.
-        var start, peak: Double
-        /// The setup card starts to appear, and is fully in.
-        var cardIn, cardDone: Double
+    /// What to sing: the curve to follow, in seconds since the intro began.
+    struct Score: Sendable {
+        var length: Double
+        /// The curve's landmarks, for checking the sound against: where it leaves silence, is at
+        /// its highest, and starts its last fade.
+        var rise, peak, fade: Double
+        /// 0 silent, 1 loudest and brightest.
+        var level: @Sendable (Double) -> Double
     }
 
     /// `log show --predicate 'subsystem == "com.weeklybuild.notchprayer"'` tells how it went.
@@ -37,25 +39,27 @@ final class IntroSound: @unchecked Sendable {
     private var buffer: AVAudioPCMBuffer?
     /// Bumped by every play and stop, so an old play's clean-up can't cut off a newer one.
     private var generation = 0
+    /// The second of the sound that the current play began at.
+    private var playedFrom = 0.0
 
     // MARK: Playing
 
     /// Renders the sound and starts the audio device, so that `play` can be exact. The intro
     /// waits for this before its clock starts, but never for more than a second.
-    func prepare(_ cues: Cues, log: (@Sendable (String) -> Void)? = nil) async {
+    func prepare(_ score: Score, log: (@Sendable (String) -> Void)? = nil) async {
         guard Self.isOn else { Self.note("Sound is off (introSound = false).", log); return }
         await withTaskGroup(of: Void.self) { group in
-            group.addTask { await withCheckedContinuation { done in self.queue.async { self.load(cues, log: log); done.resume() } } }
+            group.addTask { await withCheckedContinuation { done in self.queue.async { self.load(score, log: log); done.resume() } } }
             group.addTask { try? await Task.sleep(for: .seconds(1)) }
             await group.next()
             group.cancelAll()
         }
     }
 
-    private func load(_ cues: Cues, log: (@Sendable (String) -> Void)?) {
+    private func load(_ score: Score, log: (@Sendable (String) -> Void)?) {
         do {
             let began = ProcessInfo.processInfo.systemUptime
-            let sound = try Self.render(cues)
+            let sound = try Self.render(score)
             buffer = sound
             if !wired {
                 engine.attach(player)
@@ -66,6 +70,13 @@ final class IntroSound: @unchecked Sendable {
             Self.note(String(format: "Ready in %.0f ms: %.2f s of sound, peak %.1f dBFS, output delay %.1f ms.",
                         (ProcessInfo.processInfo.systemUptime - began) * 1000, Double(sound.frameLength) / Self.rate,
                         20 * log10(Self.peak(of: sound)), engine.outputNode.presentationLatency * 1000), log)
+            guard log != nil else { return }
+            Self.note(String(format: "Score: sunrise %.2f s, highest %.2f s, fades %.2f to %.2f s.",
+                             score.rise, score.peak, score.fade, score.length), log)
+            Self.note(String(format: "Measured against it: rise %+.0f ms, descent %+.0f ms, fade %+.0f ms.",
+                             Self.lag(sound, score, from: score.rise, to: score.peak),
+                             Self.lag(sound, score, from: score.peak, to: score.fade),
+                             Self.lag(sound, score, from: score.fade - 0.2, to: score.length)), log)
         } catch {
             Self.note("Intro sound failed: \(error)", log)
         }
@@ -85,6 +96,18 @@ final class IntroSound: @unchecked Sendable {
         }
     }
 
+    /// Notes how far apart the picture and the sound are, as a frame showing second `t` of the
+    /// intro goes up at `due`: where the speakers really are in the sound at that moment.
+    func compare(_ moment: String, frame t: Double, due: Date) {
+        let due = ProcessInfo.processInfo.systemUptime + due.timeIntervalSinceNow
+        queue.async { [self] in
+            guard player.isPlaying, let node = player.lastRenderTime, let at = player.playerTime(forNodeTime: node) else { return }
+            let rendered = AVAudioTime.seconds(forHostTime: node.hostTime)
+            let heard = playedFrom + Double(at.sampleTime) / at.sampleRate + due - rendered - engine.outputNode.presentationLatency
+            Self.note(String(format: "%@: picture at %.3f s, sound at %.3f s, apart %.1f ms.", moment, t, heard, (heard - t) * 1000), nil)
+        }
+    }
+
     /// Fades out and lets go of the audio device.
     func stop() {
         queue.async { [self] in
@@ -100,6 +123,7 @@ final class IntroSound: @unchecked Sendable {
         let at = max(ProcessInfo.processInfo.systemUptime + 0.04, zero - latency)
         let from = max(0, at + latency - zero)
         guard let rest = Self.tail(of: sound, from: from) else { release(); return from }
+        playedFrom = from
         player.volume = 1
         player.scheduleBuffer(rest)
         player.play(at: AVAudioTime(hostTime: AVAudioTime.hostTime(forSeconds: at)))
@@ -144,10 +168,10 @@ final class IntroSound: @unchecked Sendable {
     // MARK: Rendering
 
     /// The choir, then a cathedral around them, then a gentle low-pass and a fixed peak.
-    static func render(_ cues: Cues) throws -> AVAudioPCMBuffer {
-        let dry = synthesize(cues)
+    static func render(_ score: Score) throws -> AVAudioPCMBuffer {
+        let dry = synthesize(score)
         let wet = try reverberate(dry)
-        finish(wet, cues)
+        finish(wet, score)
         return wet
     }
 
@@ -162,8 +186,8 @@ final class IntroSound: @unchecked Sendable {
     /// D major, open and low (MIDI notes).
     private static let chord: [Double] = [50, 57, 62, 66, 69]
 
-    private static func synthesize(_ cues: Cues) -> AVAudioPCMBuffer {
-        let n = Int((cues.cardDone + 0.05) * rate)
+    private static func synthesize(_ score: Score) -> AVAudioPCMBuffer {
+        let n = Int(score.length * rate)
         let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))!
         out.frameLength = AVAudioFrameCount(n)
 
@@ -185,8 +209,7 @@ final class IntroSound: @unchecked Sendable {
                 for i in 0..<n {
                     if i % 64 == 0 {
                         let t = Double(i) / rate
-                        let depth = 7 * smooth(t, cues.start, cues.start + 0.7)
-                        step = hz * pow(2, (cents + depth * sin(2 * .pi * vibratoHz * t + vibratoPhase)) / 1200) / rate
+                                                step = hz * pow(2, (cents + 7 * sin(2 * .pi * vibratoHz * t + vibratoPhase)) / 1200) / rate
                     }
                     phase += step
                     if phase >= 1 { phase -= 1 }
@@ -210,26 +233,19 @@ final class IntroSound: @unchecked Sendable {
             }
         }
 
-        // The vowel "aah": three resonances, the upper ones opening with the swell.
-        let lead = 0.1
-        let swell = (0..<n / 64 + 2).map { k -> (level: Float, open: Float) in
-            let t = Double(k * 64) / rate
-            // A little ahead of the sun, since the echo builds up behind the voices.
-            let ahead = t + lead
-            let swell = smooth(ahead, cues.start, cues.peak) * (1 - 0.75 * smooth(ahead, cues.peak, cues.cardIn))
-            return (Float(swell), Float(0.2 + 0.8 * swell))
-        }
+        // The vowel "aah": three resonances, the upper ones opening as the sun climbs. Only the
+        // brightness moves here; the loudness is set after the reverb, where it can be exact.
+        let open = (0..<n / 64 + 2).map { Float(0.2 + 0.8 * score.level(Double($0 * 64) / rate)) }
         for c in 0..<2 {
             var f1 = Biquad.bandpass(700, q: 4, rate), f2 = Biquad.bandpass(1200, q: 6, rate)
             var f3 = Biquad.bandpass(2600, q: 7, rate), body = Biquad.lowpass(420, q: 0.6, rate)
             let dst = out.floatChannelData![c]
             for i in 0..<n {
                 let k = i / 64, f = Float(i % 64) / 64
-                let level = swell[k].level + (swell[k + 1].level - swell[k].level) * f
-                let open = swell[k].open + (swell[k + 1].open - swell[k].open) * f
+                let open = open[k] + (open[k + 1] - open[k]) * f
                 let x = saw[c][i]
                 let vowel = f1.run(x) + f2.run(x) * (0.35 + 0.45 * open) + f3.run(x) * 0.3 * open
-                dst[i] = (vowel + body.run(x) * 0.22 + sine[c][i] * 0.22) * level
+                dst[i] = vowel + body.run(x) * 0.22 + sine[c][i] * 0.22
             }
         }
 
@@ -268,25 +284,51 @@ final class IntroSound: @unchecked Sendable {
         return out
     }
 
-    /// Takes the edge off above 6 kHz, fades out, echo and all, as the card fades in, and sets
-    /// the peak to -14 dBFS.
-    private static func finish(_ b: AVAudioPCMBuffer, _ cues: Cues) {
+    /// Takes the edge off above 6 kHz, evens out the voices' own swells and the echo's lag, then
+    /// gives the whole sound the score's loudness, sample by sample, with its peak at -14 dBFS.
+    private static func finish(_ b: AVAudioPCMBuffer, _ score: Score) {
         let n = Int(b.frameLength)
         for c in 0..<2 {
             var low = Biquad.lowpass(6000, q: 0.707, rate)
             let d = b.floatChannelData![c]
-            for i in 0..<n {
-                d[i] = low.run(d[i]) * Float(1 - smooth(Double(i) / rate, cues.cardIn, cues.cardDone))
-            }
+            for i in 0..<n { d[i] = low.run(d[i]) }
+        }
+        let natural = loudness(b, window: 0.3, hop: 64)
+        func at(_ x: [Double], _ i: Int) -> Double { x[i / 64] + (x[i / 64 + 1] - x[i / 64]) * Double(i % 64) / 64 }
+        for i in 0..<n {
+            let gain = Float(score.level(Double(i) / rate) / max(at(natural, i), 1e-4))
+            for c in 0..<2 { b.floatChannelData![c][i] *= gain }
         }
         let scale = pow(10, -14 / 20) / max(peak(of: b), 1e-6)
         for c in 0..<2 { for i in 0..<n { b.floatChannelData![c][i] *= scale } }
     }
 
-    /// 0 → 1 between `a` and `b`, eased in and out.
-    private static func smooth(_ t: Double, _ a: Double, _ b: Double) -> Double {
-        let x = min(1, max(0, (t - a) / (b - a)))
-        return x * x * (3 - 2 * x)
+    /// Loudness (RMS over `window` seconds, centred) every `hop` samples.
+    private static func loudness(_ b: AVAudioPCMBuffer, window: Double, hop: Int) -> [Double] {
+        let n = Int(b.frameLength), half = Int(window * rate / 2)
+        let l = b.floatChannelData![0], r = b.floatChannelData![1]
+        var sum = [Double](repeating: 0, count: n + 1)
+        for i in 0..<n { sum[i + 1] = sum[i] + Double(l[i] * l[i] + r[i] * r[i]) }
+        return (0...(n / hop + 1)).map { k in
+            let i = min(n, k * hop), a = max(0, i - half), z = min(n, i + half)
+            return sqrt((sum[z] - sum[a]) / Double(max(1, z - a)))
+        }
+    }
+
+    /// How late the finished sound runs against its score, in milliseconds, between `a` and `b`
+    /// seconds: the shift that lines its measured loudness up best with the curve.
+    static func lag(_ sound: AVAudioPCMBuffer, _ score: Score, from a: Double, to b: Double) -> Double {
+        let hop = 44, heard = loudness(sound, window: 0.1, hop: hop)
+        let ks = Int(a * rate) / hop..<min(heard.count, Int(b * rate) / hop)
+        func miss(_ ms: Int) -> Double {
+            var hh = 0.0, hw = 0.0, ww = 0.0
+            for k in ks {
+                let w = score.level(Double(k * hop) / rate - Double(ms) / 1000)
+                hh += heard[k] * heard[k]; hw += heard[k] * w; ww += w * w
+            }
+            return hh - hw * hw / max(ww, 1e-12)
+        }
+        return Double((-150...150).min { miss($0) < miss($1) } ?? 0)
     }
 
     /// The same "random" voices every time, so the sound never varies.

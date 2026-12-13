@@ -127,92 +127,6 @@ final class WelcomeWindow: NSWindow {
     }
 }
 
-// MARK: - Intro timing
-
-/// Every beat of the intro, as a function of seconds since the window opened.
-private enum Beat {
-    static let end: Double = 5.5
-
-    /// 0 → 1 between `a` and `b`, eased in and out.
-    static func ease(_ t: Double, _ a: Double, _ b: Double) -> Double {
-        let x = min(1, max(0, (t - a) / (b - a)))
-        return x * x * (3 - 2 * x)
-    }
-
-    // The day: one pass of the sun from left to right, just before sunrise to just after
-    // sunset, then a short cross-fade from dusk to the sky as it is now.
-    static let sweepStart: Double = 0.9
-    static let sweepEnd: Double = 4.1
-    static let landed: Double = 4.9
-    /// The setup card fades in over this stretch, and the music fades out over the same one.
-    static let cardIn: Double = 4.85
-    static let cardDone: Double = 5.45
-    /// Where Skip jumps to: just before the landing, with the card on its way.
-    static let skipTo: Double = 4.8
-
-    /// Steepness of the sweep's ramp: its peak speed, as a multiple of the average.
-    static let ramp: Double = 2.4
-
-    /// Sweep progress (0 → 1): u^k / (u^k + (1 − u)^k), a strong, symmetric ease in and out.
-    /// The sun starts from rest and lingers just after rising, whips through midday at
-    /// `ramp` times the average speed, then brakes smoothly into sunset.
-    static func sweep(_ t: Double) -> Double {
-        let u = min(1, max(0, (t - sweepStart) / (sweepEnd - sweepStart)))
-        let a = pow(u, ramp), b = pow(1 - u, ramp)
-        return a + b > 0 ? a / (a + b) : u
-    }
-
-    /// Relative speed of the sweep at `t` (1 = average).
-    static func speed(_ t: Double) -> Double {
-        let u = min(1, max(0, (t - sweepStart) / (sweepEnd - sweepStart)))
-        guard u > 0, u < 1 else { return 0 }
-        let f = sweep(t)
-        return ramp * f * (1 - f) / (u * (1 - u))
-    }
-
-    /// Dusk to now, as the title appears.
-    static func toNow(_ t: Double) -> Double { ease(t, sweepEnd, landed) }
-}
-
-/// The intro's day: the sun crosses the window once, from the far left before sunrise to the
-/// far right after sunset, low behind the skyline at both ends.
-struct IntroDay {
-    let rise: Date
-    let set: Date
-    let from: Date
-    let to: Date
-
-    static let margin: TimeInterval = 35 * 60
-    /// Elevation (in points) at which the sun clears the skyline.
-    static let clearance: CGFloat = 34
-
-    init(schedule d: DaySchedule) {
-        rise = d[.sunrise]
-        set = max(d[.maghrib], rise.addingTimeInterval(3600))
-        from = rise.addingTimeInterval(-Self.margin)
-        to = set.addingTimeInterval(Self.margin)
-    }
-
-    /// The virtual clock for sweep progress `p` (0 → 1).
-    func time(_ p: Double) -> Date { from.addingTimeInterval(to.timeIntervalSince(from) * p) }
-
-    func isDay(_ date: Date) -> Bool { date > rise && date < set }
-
-    /// Height above the horizon, 0 at sunrise and sunset and 1 at its highest; negative
-    /// (behind the ground) in the margins.
-    func elevation(_ date: Date) -> Double {
-        sin(.pi * date.timeIntervalSince(rise) / set.timeIntervalSince(rise))
-    }
-
-    static func peak(horizonY: CGFloat) -> CGFloat { horizonY - 40 }
-
-    func point(_ date: Date, width: CGFloat, horizonY: CGFloat) -> CGPoint {
-        let q = date.timeIntervalSince(from) / to.timeIntervalSince(from)
-        return CGPoint(x: 18 + (width - 36) * CGFloat(q),
-                       y: horizonY - Self.peak(horizonY: horizonY) * CGFloat(elevation(date)))
-    }
-}
-
 // MARK: - Haptics
 
 /// The intro's haptics, in time with the choir: strong single taps that gather as the sun speeds
@@ -221,8 +135,8 @@ struct IntroDay {
 /// now; and a medium one as the card settles. After Skip, only the landing.
 @MainActor
 enum IntroHapticTrack {
-    /// Sweep taps per second: 6 while the sun is slow, 18 at its fastest (one every 55 ms).
-    private static func rate(_ t: Double) -> Double { 6 + 12 * Beat.speed(t) / Beat.ramp }
+    /// Sweep taps per second: 3 while the sun is slow, 11 at its fastest (one every 90 ms).
+    private static func rate(_ t: Double) -> Double { 3 + 8 * Beat.speed(t) }
 
     static func play(start: () -> Date, skipping: () -> Bool, schedule: () -> DaySchedule?) async {
         let clear = Double(IntroDay.clearance / IntroDay.peak(horizonY: IntroScene.horizonY))
@@ -261,20 +175,22 @@ enum IntroHapticTrack {
         }
     }
 
-    /// The moments the music is shaped to: it enters as the horizon warms.
-    static let cues = IntroSound.Cues(start: 0.65, peak: (Beat.sweepStart + Beat.sweepEnd) / 2,
-                                      cardIn: Beat.cardIn, cardDone: Beat.cardDone)
+    /// The choir for this day: it follows the sun.
+    static func score(_ schedule: DaySchedule?) -> IntroSound.Score? {
+        schedule.map(IntroDay.init).map { day in
+            IntroSound.Score(length: Beat.cardDone, rise: day.sunrise, peak: Beat.noon, fade: Beat.cardIn) { day.voice($0) }
+        }
+    }
 
     /// `--sound-test`: the intro's sound alone, with no window or haptics, twice: as on a first
     /// run and then a replay.
     static func soundTest() async {
         setvbuf(stdout, nil, _IOLBF, 0)
-        print(String(format: "Swells from %.2f s, highest at %.2f s, fades out from %.2f to %.2f s with the card.",
-                     cues.start, cues.peak, cues.cardIn, cues.cardDone))
+        guard let score = score(OnboardingView.fallbackSchedule) else { return }
         for _ in 1...2 {
-            await IntroSound.shared.prepare(cues) { print($0) }
+            await IntroSound.shared.prepare(score) { print($0) }
             IntroSound.shared.play(zero: ProcessInfo.processInfo.systemUptime + 0.1) { print($0) }
-            try? await Task.sleep(for: .seconds(IntroSound.isOn ? cues.cardDone + 1 : 0.1))
+            try? await Task.sleep(for: .seconds(IntroSound.isOn ? score.length + 1 : 0.1))
         }
     }
 
@@ -286,7 +202,9 @@ enum IntroHapticTrack {
         let store = PrayerStore()
         store.start(requestLocation: false)
         try? await Task.sleep(for: .seconds(1))
-        await IntroSound.shared.prepare(cues) { print($0) }
+        if let score = score(store.today ?? OnboardingView.fallbackSchedule) {
+            await IntroSound.shared.prepare(score) { print($0) }
+        }
         let start = Date(), zero = ProcessInfo.processInfo.systemUptime
         IntroHaptics.log = { print(String(format: "%.3fs ", $0 - zero), $1) }
         IntroSound.shared.play(zero: zero) { print($0) }
@@ -338,6 +256,10 @@ struct OnboardingView: View {
         TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: finished)) { tl in
             let t = finished ? Beat.end : max(0, start.map(tl.date.timeIntervalSince) ?? 0)
             frame(at: t)
+                .onChange(of: Self.moments.lastIndex { t >= $0.1 }) { _, i in
+                    guard let i, !skipping, !finished else { return }
+                    IntroSound.shared.compare(Self.moments[i].0, frame: t, due: tl.date)
+                }
         }
         .overlay(Color.black.opacity(veil).allowsHitTesting(false))
         .task(id: start) {
@@ -350,9 +272,14 @@ struct OnboardingView: View {
         .task { await begin() }
     }
 
+    /// When to note how well the sound keeps to the picture.
+    private static let moments = [("Sun moving", Beat.sweepStart), ("Sun highest", Beat.noon), ("Card arriving", Beat.cardIn)]
+
     /// Starts everything from one moment, once the sound is ready to play on cue.
     private func begin() async {
-        await IntroSound.shared.prepare(IntroHapticTrack.cues)
+        if let score = IntroHapticTrack.score(store.today ?? Self.fallbackSchedule) {
+            await IntroSound.shared.prepare(score)
+        }
         guard !Task.isCancelled else { IntroSound.shared.stop(); return }
         if !skipping {
             let lead = 0.1
@@ -378,9 +305,8 @@ struct OnboardingView: View {
         let day = schedule.map(IntroDay.init)
         let virtual = day?.time(Beat.sweep(t)) ?? store.now
         let palette: Palette = schedule.map { d in
-            guard let day, t >= Beat.sweepEnd else { return PrayerStore.palette(at: virtual, schedule: d) }
-            let dusk = PrayerStore.palette(at: day.to, schedule: d)
-            return dusk.mix(PrayerStore.palette(at: store.now, schedule: d), Beat.toNow(t))
+            let day = Palette.intro(Beat.sweep(t))
+            return t < Beat.sweepEnd ? day : day.mix(PrayerStore.palette(at: store.now, schedule: d), Beat.toNow(t))
         } ?? .isha
 
         return ZStack(alignment: .topLeading) {
@@ -413,9 +339,9 @@ struct OnboardingView: View {
 
     /// "Halo" fades in as the day settles, then drifts up and shrinks for the card.
     private func titleBlock(at t: Double) -> some View {
-        let appear = Beat.ease(t, 3.95, 4.45)
-        let sub = Beat.ease(t, 4.2, 4.7)
-        let drift = Beat.ease(t, 4.6, 5.25)
+        let appear = Beat.ease(t, Beat.titleIn, Beat.titleIn + 0.8)
+        let sub = Beat.ease(t, Beat.titleIn + 0.3, Beat.titleIn + 1.1)
+        let drift = Beat.ease(t, Beat.cardIn - 0.2, Beat.cardDone)
         let y = Self.skyTextY + (60 - Self.skyTextY) * drift
         return VStack(spacing: 6) {
             Text("Halo")
@@ -438,16 +364,16 @@ struct OnboardingView: View {
     private static let cardHeight: CGFloat = 250
 
     private func card(at t: Double) -> some View {
-        let a = Beat.ease(t, Beat.cardIn, Beat.cardDone)
+        let a = Beat.card(t)
         return SetupCard(store: store, state: state, onFinish: onFinish)
             .frame(width: Self.size.width - 32, height: Self.cardHeight)
-            .offset(x: 16, y: Self.size.height - 16 - Self.cardHeight + 70 * (1 - a))
+            .offset(x: 16, y: Self.size.height - 16 - Self.cardHeight + 36 * (1 - a))
             .opacity(a)
             .allowsHitTesting(a > 0.9)
     }
 
     @ViewBuilder private func skip(at t: Double) -> some View {
-        let a = Beat.ease(t, 0.33, 0.74) * (1 - Beat.ease(t, 3.7, 4.1))
+        let a = Beat.ease(t, 0.33, 0.74) * (1 - Beat.ease(t, Beat.sweepEnd - 0.6, Beat.sweepEnd))
         if a > 0.001 && !skipping {
             Button("Skip") { skipIntro() }
                 .buttonStyle(.plain)
@@ -503,13 +429,13 @@ private struct IntroScene: View {
         let moon = path.point(fraction: (path.fraction(now) + 0.5).truncatingRemainder(dividingBy: 1))
         // How far each body is above the horizon, faded over its last few points so it
         // slips behind the skyline rather than popping.
-        let sunShown = sweeping ? Beat.ease(t, 0.49, 1.31) : (day.isDay(now) ? toNow : 0)
-        let sunUp = smoothstep(-4, 18, horizonY - sun.y) * sunShown
-        let moonUp = sweeping || day.isDay(now) ? 0 : smoothstep(-4, 18, horizonY - moon.y) * toNow
+        let sunShown = sweeping ? 1 : (day.isDay(now) ? toNow : 0)
+        let sunUp = smoothstep(-4, 34, horizonY - sun.y) * sunShown
+        let moonUp = sweeping || day.isDay(now) ? 0 : smoothstep(-4, 34, horizonY - moon.y) * toNow
         let headroom: CGFloat = 110
-        let iris = Beat.ease(t, 0, 1.02)
-        let reveal = Beat.ease(t, 0, 0.57)
-        let warm = Beat.ease(t, 0.65, 1.47) * (1 - Beat.ease(t, 1.68, 2.25))
+        let iris = Beat.ease(t, 0, Beat.irisDone)
+        let reveal = Beat.ease(t, 0, 0.8)
+        let warm = Beat.ease(t, 0.4, 1.5) * (1 - Beat.ease(t, 1.7, Beat.noon))
 
         ZStack(alignment: .topLeading) {
             SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: reduceTransparency,
@@ -521,8 +447,6 @@ private struct IntroScene: View {
                                center: UnitPoint(x: 0.5, y: horizonY / size.height),
                                startRadiusFraction: 0, endRadiusFraction: 0.75)
                 .frame(width: size.width, height: size.height)
-
-            ShootingStar(t: t)
 
             // The sun and moon: soft glows with no path, behind the skyline.
             if moonUp > 0 {
@@ -561,9 +485,10 @@ private struct IntroScene: View {
 
     /// Far haze city first, then the skyline, then the near rooftops, up before the sun rises.
     private var layerRise: Landscape.LayerRise {
-        let far = Beat.ease(t, 0.74, 1.35), mid = Beat.ease(t, 0.86, 1.47), near = Beat.ease(t, 0.98, 1.6)
-        return .init(far: 60 * (1 - far), mid: 40 * (1 - mid), near: 25 * (1 - near),
-                     farAlpha: min(1, far * 1.6), midAlpha: min(1, mid * 1.6), nearAlpha: min(1, near * 1.6))
+        let a = Beat.cityIn, b = Beat.cityDone
+        let far = Beat.ease(t, a, b - 0.2), mid = Beat.ease(t, a + 0.1, b - 0.1), near = Beat.ease(t, a + 0.2, b)
+        return .init(far: 36 * (1 - far), mid: 26 * (1 - mid), near: 16 * (1 - near),
+                     farAlpha: far, midAlpha: mid, nearAlpha: near)
     }
 
     private var daySeed: UInt64 {
@@ -607,37 +532,6 @@ private struct IntroMoon: View {
                 .shadow(color: Color(hex: 0xDDE4FF).opacity(0.4), radius: 5)
         }
         .allowsHitTesting(false)
-    }
-}
-
-/// One faint meteor crossing the night sky, about 0.6 s.
-private struct ShootingStar: View {
-    let t: Double
-
-    var body: some View {
-        let s = (t - 0.7) / 0.6
-        if s > 0 && s < 1 {
-            Canvas { ctx, size in
-                let e = s * s * (3 - 2 * s)
-                let from = CGPoint(x: size.width * 0.22, y: size.height * 0.08)
-                let to = CGPoint(x: size.width * 0.62, y: size.height * 0.34)
-                let head = CGPoint(x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e)
-                let dx = to.x - from.x, dy = to.y - from.y
-                let len = (dx * dx + dy * dy).squareRoot()
-                let tail = 70 * CGFloat(sin(.pi * s))
-                let back = CGPoint(x: head.x - dx / len * tail, y: head.y - dy / len * tail)
-                let alpha = sin(.pi * s) * 0.75
-                var line = Path()
-                line.move(to: back)
-                line.addLine(to: head)
-                ctx.stroke(line, with: .linearGradient(Gradient(colors: [.white.opacity(0), .white.opacity(alpha)]),
-                                                       startPoint: back, endPoint: head),
-                           style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-                ctx.fill(Path(ellipseIn: CGRect(x: head.x - 1.2, y: head.y - 1.2, width: 2.4, height: 2.4)),
-                         with: .color(.white.opacity(alpha)))
-            }
-            .allowsHitTesting(false)
-        }
     }
 }
 
