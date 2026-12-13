@@ -33,7 +33,7 @@ struct SkyScene: View {
                                          ? [.init(color: .white, location: 0), .init(color: .white, location: 0.36),
                                             .init(color: .white.opacity(0.35), location: 0.46),
                                             .init(color: .clear, location: 0.56)]
-                                         : [.init(color: .white, location: 0), .init(color: .white, location: 1)],
+                                         : [0, 0.36, 0.46, 0.56].map { .init(color: .white, location: $0) },
                                          startPoint: .top, endPoint: .bottom))
                     .offset(x: -20, y: path.horizonY - rise)
 
@@ -157,8 +157,8 @@ struct SunLabel: View {
             }
             .fixedSize()
             .opacity(visible ? 1 : 0)
-            .animation(Motion.pop, value: snapped)
-            .animation(Motion.snappy, value: visible)
+            .animation(Motion.quick, value: snapped)
+            .animation(Motion.quick, value: visible)
             .allowsHitTesting(false)
     }
 }
@@ -190,8 +190,8 @@ struct CelestialOrb: View {
                 .opacity(sun)
         }
         .scaleEffect(snapped ? 1.22 : (grabbed ? 1.12 : 1))
-        .animation(Motion.pop, value: snapped)
-        .animation(Motion.snappy, value: grabbed)
+        .animation(Motion.quick, value: snapped)
+        .animation(Motion.quick, value: grabbed)
         .allowsHitTesting(false)
     }
 }

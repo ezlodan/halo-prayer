@@ -149,34 +149,34 @@ extension Palette {
     }
 }
 
-/// Everything eases in and out; no bouncy overshoot.
+/// All of the app's motion: one curve, eased in and out, at three lengths, plus the notch's own
+/// opening. No springs and no overshoot.
 enum Motion {
-    static let open = Animation.timingCurve(0.32, 0.0, 0.18, 1.0, duration: 0.5)
-    static let close = Animation.timingCurve(0.4, 0.0, 0.2, 1.0, duration: 0.38)
-    static let snappy = Animation.easeInOut(duration: 0.28)
-    static let pop = Animation.easeInOut(duration: 0.32)
-    static let flip = Animation.timingCurve(0.45, 0.0, 0.2, 1.0, duration: 0.42)
+    static let quickTime = 0.2, standardTime = 0.35, slowTime = 0.6
 
-    /// Open/close choreography: the sky, the content and the glow appear together
-    /// and leave together.
-    static let fadeIn = Animation.timingCurve(0.25, 0.0, 0.2, 1.0, duration: 0.42).delay(0.04)
-    static let fadeOut = Animation.timingCurve(0.4, 0.0, 1.0, 1.0, duration: 0.16)
-    static var layer: AnyTransition {
-        .asymmetric(insertion: .opacity.animation(fadeIn), removal: .opacity.animation(fadeOut))
+    private static func eased(_ duration: Double) -> Animation {
+        .timingCurve(0.4, 0, 0.2, 1, duration: duration)
     }
-    /// The sky, glass and rim appear at once on open: the growing notch outline reveals them,
-    /// so nothing semi-transparent stacks up mid-animation (that stacking read as a ghost).
+
+    /// Hovers, buttons and small text changes.
+    static let quick = eased(quickTime)
+    /// One thing becoming another: a step, a label, a style, the notch closing.
+    static let standard = eased(standardTime)
+    /// Light and colour: the sky, the glow, a new prayer.
+    static let slow = eased(slowTime)
+
+    static let open = eased(0.5)
+    static let close = standard
+
+    /// The sky, glass, rim and open content appear at once on open: the growing notch outline
+    /// reveals them, so nothing semi-transparent stacks up mid-animation (that stacking read as
+    /// a ghost). On close they fade as the notch shrinks.
     static var reveal: AnyTransition {
-        .asymmetric(insertion: .identity, removal: .opacity.animation(fadeOut))
-    }
-    /// Text, cards and the scene arrive once the notch is mostly open, over a solid sky.
-    static var content: AnyTransition {
-        .asymmetric(insertion: .opacity.animation(.timingCurve(0.25, 0, 0.2, 1, duration: 0.22).delay(0.14)),
-                    removal: .opacity.animation(.timingCurve(0.4, 0, 1, 1, duration: 0.1)))
+        .asymmetric(insertion: .identity, removal: .opacity.animation(quick))
     }
     /// The closed content waits until the notch has nearly finished shrinking.
     static var collapsedLayer: AnyTransition {
-        .asymmetric(insertion: .opacity.animation(.timingCurve(0.25, 0, 0.2, 1, duration: 0.3).delay(0.2)),
-                    removal: .opacity.animation(.linear(duration: 0.08)))
+        .asymmetric(insertion: .opacity.animation(standard.delay(0.2)),
+                    removal: .opacity.animation(eased(0.1)))
     }
 }

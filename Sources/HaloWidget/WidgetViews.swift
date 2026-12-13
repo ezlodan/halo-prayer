@@ -78,7 +78,7 @@ struct HaloWidget: View {
     private var small: some View {
         VStack(alignment: .leading, spacing: 0) {
             title(19)
-            Text(data.count).modifier(Quiet(size: 12))
+            Text(data.count).modifier(Quiet(size: 12)).contentTransition(.numericText(value: Double(data.done)))
                 .padding(.top, 2)
             WidgetLine(value: Double(data.done) / Double(max(1, data.total)), color: accent)
                 .padding(.top, 8)
@@ -112,7 +112,7 @@ struct HaloWidget: View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
                 title(19)
-                Text(data.count).modifier(Quiet(size: 12))
+                Text(data.count).modifier(Quiet(size: 12)).contentTransition(.numericText(value: Double(data.done)))
                     .padding(.top, 2)
                 WidgetLine(value: Double(data.done) / Double(max(1, data.total)), color: accent)
                     .padding(.top, 8)
@@ -135,7 +135,7 @@ struct HaloWidget: View {
             HStack(alignment: .firstTextBaseline) {
                 title(23)
                 Spacer(minLength: 8)
-                Text(data.count).modifier(Quiet(size: 12))
+                Text(data.count).modifier(Quiet(size: 12)).contentTransition(.numericText(value: Double(data.done)))
             }
             .padding(.horizontal, 10)
             .padding(.top, 9)

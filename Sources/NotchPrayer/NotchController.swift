@@ -80,6 +80,22 @@ final class ScrubModel: ObservableObject {
 
     func pin(_ m: Marker?) { pinned = m }
 
+    /// The sun's speed, in seconds of the day per second, and when it last moved.
+    private var velocity = 0.0
+    private var lastGlide: TimeInterval?
+
+    /// One step of a critically damped glide: the sun gathers speed, slows into place and never
+    /// overshoots, at the same pace whatever the frame rate. `over` is roughly half the time.
+    private func glide(from: Date, to goal: Date, over time: Double) -> Date {
+        let now = ProcessInfo.processInfo.systemUptime
+        let dt = min(0.05, max(0.001, now - (lastGlide ?? now - 1.0 / 60)))
+        lastGlide = now
+        let w = 2 / time, decay = exp(-w * dt)
+        let gap = from.timeIntervalSince(goal), push = (velocity + w * gap) * dt
+        velocity = (velocity - w * push) * decay
+        return goal.addingTimeInterval((gap + push) * decay)
+    }
+
     func update(pointer: CGPoint?, store: PrayerStore) {
         guard let d = store.today, sceneFrame.width > 0 else { reset(); return }
         let noon = d[.dhuhr]
@@ -125,18 +141,18 @@ final class ScrubModel: ObservableObject {
 
         let active = target != nil
         if isActive != active {
-            withAnimation(Motion.snappy) { isActive = active }
+            withAnimation(Motion.quick) { isActive = active }
         }
         if snap != snapped {
-            withAnimation(Motion.pop) { snapped = snap }
+            withAnimation(Motion.quick) { snapped = snap }
             if snap != nil { Haptics.snap() }
         }
 
         // Ease towards the target, or back to now on release.
         let goal = target ?? store.now
-        let k = target != nil ? (pinned != nil ? 0.16 : (snap != nil ? 0.35 : 0.24)) : 0.11
-        let next = shown.addingTimeInterval(goal.timeIntervalSince(shown) * k)
+        let next = glide(from: shown, to: goal, over: grabbed ? (snap != nil ? 0.04 : 0.06) : (target != nil ? 0.14 : 0.2))
         if target == nil && abs(goal.timeIntervalSince(next)) < 120 {
+            velocity = 0; lastGlide = nil
             if time != nil { time = nil }
             lastHalfHour = nil; lastAbove = nil
             return
@@ -400,7 +416,8 @@ final class NotchController {
         if state.isExpanded {
             scrub.update(pointer: pointer.location, store: store)
         } else if scrub.time != nil || scrub.isActive {
-            scrub.reset()
+            // Closed mid-drag: the sun and its colours glide home instead of snapping back.
+            scrub.update(pointer: nil, store: store)
         }
 
         if inside {

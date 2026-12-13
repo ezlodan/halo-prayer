@@ -19,7 +19,7 @@ struct CollapsedView: View {
                     .minimumScaleFactor(0.8)
                     .foregroundStyle(.white.opacity(0.92))
                     .contentTransition(.opacity)
-                    .animation(Motion.snappy, value: window?.kind.windowTitle ?? "Locating")
+                    .animation(Motion.standard, value: window?.kind.windowTitle ?? "Locating")
                     .frame(width: NotchState.wing)
 
                 Color.clear.frame(width: state.notchSize.width)
@@ -31,7 +31,7 @@ struct CollapsedView: View {
                     .minimumScaleFactor(0.8)
                     .foregroundStyle(.white.opacity(0.92))
                     .contentTransition(.numericText(countsDown: true))
-                    .animation(Motion.snappy, value: window.map { store.countdown(to: $0.end, compact: true) } ?? "")
+                    .animation(Motion.standard, value: window.map { store.countdown(to: $0.end, compact: true) } ?? "")
                     .frame(width: NotchState.wing)
             }
             .offset(y: NotchState.textDrop)
@@ -46,8 +46,8 @@ struct CollapsedView: View {
     }
 }
 
-/// A thin progress line with a bright head. Glides a second at a time; jumps (a new prayer,
-/// scrubbing) are applied without animation so it never swings wildly.
+/// A thin progress line with a bright head. It glides, also when a new prayer fills it again;
+/// only while the sun is being moved does it follow directly.
 struct GlowBar: View {
     let progress: Double
     let color: Color
@@ -94,8 +94,8 @@ struct GlowBar: View {
     static func advance(from shown: Double, to new: Double, animated: Bool, set: (Double) -> Void) {
         let delta = abs(new - shown)
         if shown >= 0 && delta < 0.002 { return }
-        if animated && shown >= 0 && delta < 0.02 {
-            withAnimation(.easeInOut(duration: 0.8)) { set(new) }
+        if animated && shown >= 0 {
+            withAnimation(Motion.slow) { set(new) }
         } else {
             var t = Transaction(); t.disablesAnimations = true
             withTransaction(t) { set(new) }

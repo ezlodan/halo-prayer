@@ -71,7 +71,7 @@ struct MadhabFlip: View {
         .padding(.vertical, 5)
         .background(GlassCapsule(tint: showOther ? accent : nil, interactive: true))
         .fixedSize()
-        .animation(Motion.flip, value: text)
+        .animation(Motion.standard, value: text)
         .contentShape(Capsule())
         .pointerHover { inside in
             hovering = inside

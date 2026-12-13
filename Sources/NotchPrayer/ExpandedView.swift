@@ -46,6 +46,8 @@ struct ExpandedView: View {
         HStack(spacing: 4) {
             Image(systemName: "location.fill").font(.system(size: 8.5, weight: .semibold))
             Text(store.placeName).lineLimit(1).truncationMode(.tail)
+                .contentTransition(.opacity)
+                .animation(Motion.standard, value: store.placeName)
             Image(systemName: "chevron.down").font(.system(size: 7.5, weight: .bold))
                 .opacity(locationHover ? 0.9 : 0.4)
         }
@@ -54,7 +56,7 @@ struct ExpandedView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background { if locationHover { GlassCapsule().transition(.opacity) } }
-        .animation(Motion.snappy, value: locationHover)
+        .animation(Motion.quick, value: locationHover)
         .contentShape(Capsule())
         .pointerHover { locationHover = $0 }
         .onTapGesture { state.showLocationMenu?() }
@@ -78,7 +80,7 @@ struct ExpandedView: View {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(accent)
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(.opacity)
                 Text(title)
                     .font(.system(size: 23, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
@@ -90,7 +92,9 @@ struct ExpandedView: View {
                     .foregroundStyle(.white.opacity(high ? 0.95 : 0.7))
                     .contentTransition(.numericText())
             }
-            .animation(Motion.snappy, value: title)
+            .animation(Motion.standard, value: title)
+            // The minutes and "has begun" ease over; while the sun is moving they just keep up.
+            .animation(Motion.standard, value: scrub.time == nil ? trailing(t, window: window) : "")
 
             GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 3, trackOpacity: 0.16,
                     animated: !scrub.isActive && scrub.time == nil)
@@ -125,7 +129,7 @@ struct PrayerCards: View {
             ForEach(Marker.cards, id: \.self) { m in
                 card(m, isCurrent: m == current)
                     .pointerHover { inside in
-                        withAnimation(Motion.snappy) {
+                        withAnimation(Motion.quick) {
                             if inside { hovered = m } else if hovered == m { hovered = nil }
                         }
                         // Hovering a card sends the sun to that moment.
@@ -133,6 +137,7 @@ struct PrayerCards: View {
                     }
             }
         }
+        .animation(Motion.slow, value: current)
     }
 
     /// The last third shown is the next one to come.
