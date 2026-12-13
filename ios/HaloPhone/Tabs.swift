@@ -225,8 +225,12 @@ struct TodayScreen: View {
             SceneGround(palette: palette, schedule: today, size: scene, orbX: sun.x, orbAbove: sun.y < path.horizonY,
                         candle: 0, warmth: 0)
                 // Out of the notch the city's ground has no edge to stop at: let it fall away into the sky.
-                .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.72),
-                                             .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                .mask {
+                    // Wider than the scene: the city runs past both screen edges, so only its foot fades.
+                    LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.72),
+                                           .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .padding(.horizontal, -60)
+                }
             PhoneSkyScene(schedule: today, palette: palette)
         }
         .frame(width: scene.width, height: height)
@@ -390,8 +394,12 @@ struct NiyyahScreen: View {
                 SceneGround(palette: store.steadyPalette, schedule: today, size: scene,
                             orbX: NiyyahArc.point(niyyah.sun(at: store.now), scene).x, orbAbove: true,
                             candle: 1, warmth: niyyah.warmth)
-                    .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.72),
-                                                 .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .mask {
+                        // Wider than the scene: the city runs past both screen edges, so only its foot fades.
+                        LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.72),
+                                               .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                            .padding(.horizontal, -60)
+                    }
             }
             .padding(.top, 8 + PanelMetrics.header + 4)
             .padding(.horizontal, 12)

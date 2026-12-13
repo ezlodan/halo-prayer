@@ -145,6 +145,13 @@ struct TasbihScreen: View {
                     .padding(.horizontal, 22)
                     .padding(.top, safeTop + 14)
 
+                // A quiet shade under the count, so it reads over the brightest water.
+                if style.isLiquid {
+                    LinearGradient(colors: [.black.opacity(0), .black.opacity(0.42)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 300)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .allowsHitTesting(false)
+                }
                 counter
                     .padding(.horizontal, 22)
                     .frame(maxHeight: .infinity, alignment: .bottom)
