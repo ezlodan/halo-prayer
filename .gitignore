@@ -11,3 +11,11 @@ screenshots/
 *.pem
 *.xcodeproj/
 .team
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.jpg
+*.p8
+*.cer
+*.key
+*.mobileprovision
