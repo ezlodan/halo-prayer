@@ -8,7 +8,7 @@ struct CollapsedView: View {
     let palette: Palette
 
     var body: some View {
-        // The current prayer, the time left in it, and a bar that empties as it runs out.
+        // The current prayer, the time left in it, and a bar that fills as it passes.
         let window = store.window(at: store.now)
         let accent = palette.accentColor
         VStack(spacing: 0) {
@@ -39,7 +39,7 @@ struct CollapsedView: View {
 
             // Sits low in the strip (the line 1 pt above the bottom edge) and glows downward,
             // so none of its light is lost behind the hardware notch above it.
-            GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 2, drop: 1.5, bloom: 0.85)
+            GlowBar(progress: window?.progress ?? 0, color: accent, height: 2, drop: 1.5, bloom: 0.85)
                 .padding(.horizontal, 12)
                 .frame(height: NotchState.chin, alignment: .bottom)
         }
