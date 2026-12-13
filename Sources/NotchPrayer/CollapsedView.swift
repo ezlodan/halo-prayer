@@ -131,6 +131,72 @@ struct MinimalCollapsedView: View {
     }
 }
 
+/// Tiny closed state: the hardware notch as it is, with one small capsule of light just to its
+/// right that fills from the bottom as the prayer's time passes.
+struct TinyCollapsedView: View {
+    @EnvironmentObject var store: PrayerStore
+    @EnvironmentObject var state: NotchState
+    let palette: Palette
+
+    var body: some View {
+        LightCapsule(progress: store.window(at: store.now)?.progress ?? 0, color: palette.accentColor,
+                     width: NotchState.capsuleWidth, breathing: store.isApproaching)
+            .frame(height: state.notchSize.height * 2 / 3)
+            .frame(height: state.notchSize.height)
+            .frame(width: state.notchSize.width, alignment: .trailing)
+            .offset(x: NotchState.capsuleGap + NotchState.capsuleWidth)
+            .allowsHitTesting(false)
+    }
+}
+
+/// A small upright capsule that fills from the bottom, glowing like the minimal line.
+struct LightCapsule: View {
+    let progress: Double
+    let color: Color
+    let width: CGFloat
+    /// Slowly dims and brightens: the last ten minutes.
+    var breathing = false
+    var still = false
+    @ViewState private var shown: Double = -1
+
+    var body: some View {
+        GeometryReader { g in
+            let value = shown < 0 || still ? progress : shown
+            ZStack(alignment: .bottom) {
+                // Dark under light, so the empty part reads on any menu bar.
+                Capsule().fill(.black.opacity(0.25))
+                Capsule().fill(.white.opacity(0.36))
+                Breathing(active: breathing) {
+                    Capsule()
+                        .fill(color)
+                        .frame(height: max(width, g.size.height * value))
+                        .shadow(color: color.opacity(0.75), radius: 2.5)
+                        .shadow(color: color.opacity(0.6), radius: 7)
+                }
+            }
+        }
+        .frame(width: width)
+        .onAppear { shown = progress }
+        .onChange(of: progress) { _, new in GlowBar.advance(from: shown, to: new, animated: true) { shown = $0 } }
+    }
+}
+
+/// Breathes its content slowly while `active`, at a low frame rate; otherwise draws nothing extra.
+struct Breathing<Content: View>: View {
+    let active: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if active {
+            TimelineView(.animation(minimumInterval: 1.0 / 15)) { tl in
+                content().opacity(0.725 + 0.275 * cos(tl.date.timeIntervalSinceReferenceDate * 2 * .pi / 4))
+            }
+        } else {
+            content()
+        }
+    }
+}
+
 /// The notch outline as one open line: from the top of the left side, down, round the bottom
 /// corners, and up the right side. Trimmed from 0 it fills left to right.
 struct NotchTrace: Shape {

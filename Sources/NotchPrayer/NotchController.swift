@@ -2,6 +2,26 @@ import AppKit
 import SwiftUI
 import Combine
 
+/// How the notch looks when it's closed.
+enum ClosedStyle: String, CaseIterable {
+    case detailed, minimal, tiny
+
+    var title: String { rawValue.capitalized }
+
+    private static let key = "style.closed"
+
+    /// The saved choice. Before there were three it was a Bool, carried over once.
+    static func load(from d: UserDefaults = .standard) -> ClosedStyle {
+        if let s = d.string(forKey: key).flatMap(ClosedStyle.init) { return s }
+        let s: ClosedStyle = d.bool(forKey: "style.minimal") ? .minimal : .detailed
+        s.save(to: d)
+        d.removeObject(forKey: "style.minimal")
+        return s
+    }
+
+    func save(to d: UserDefaults = .standard) { d.set(rawValue, forKey: Self.key) }
+}
+
 /// Geometry and open/closed state of the notch surface.
 @MainActor
 final class NotchState: ObservableObject {
@@ -29,9 +49,12 @@ final class NotchState: ObservableObject {
     static let textDrop: CGFloat = 1
     /// Minimal style: how far outside the hardware notch the traced line runs.
     static let traceGap: CGFloat = 1.5
+    /// Tiny style: the capsule's width, and its distance from the notch's edge.
+    static let capsuleWidth: CGFloat = 3
+    static let capsuleGap: CGFloat = 5
 
     var collapsedSize: CGSize {
-        if minimal { return notchSize }
+        if isBare { return notchSize }
         return CGSize(width: notchSize.width + Self.wing * 2, height: notchSize.height + Self.chin)
     }
 
@@ -52,10 +75,12 @@ final class NotchState: ObservableObject {
         didSet { UserDefaults.standard.set(waterfront, forKey: "style.waterfront") }
     }
 
-    /// Minimal style: when closed, no text or time, only a progress line tracing the notch.
-    @Published var minimal = UserDefaults.standard.bool(forKey: "style.minimal") {
-        didSet { UserDefaults.standard.set(minimal, forKey: "style.minimal") }
+    @Published var closedStyle = ClosedStyle.load() {
+        didSet { closedStyle.save() }
     }
+
+    /// Minimal and Tiny leave the hardware notch as it is and only add a line of light.
+    var isBare: Bool { closedStyle != .detailed }
 }
 
 /// The time the sun is showing. Hover the arc (or the sun) to pick it up; it then follows the

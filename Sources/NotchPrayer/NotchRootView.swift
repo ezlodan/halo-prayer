@@ -10,10 +10,10 @@ struct NotchRootView: View {
 
     var body: some View {
         let expanded = state.isExpanded
-        let minimal = state.minimal && !expanded
+        let bare = state.isBare && !expanded
         let size = expanded ? state.expandedSize : state.collapsedSize
-        let flare: CGFloat = expanded ? 14 : (minimal ? 0 : 7)
-        let radius: CGFloat = expanded ? 30 : (minimal ? 12 : NotchState.closedRadius)
+        let flare: CGFloat = expanded ? 14 : (bare ? 0 : 7)
+        let radius: CGFloat = expanded ? 30 : (bare ? 12 : NotchState.closedRadius)
         let high = contrast == .increased
         // While scrubbing, the whole notch takes on the colours of the moment under the cursor.
         // Outside a scrub the colours step once a minute, not every second: a colour change
@@ -37,7 +37,7 @@ struct NotchRootView: View {
             // with the scene instead of matching it exactly.
             NotchGlow(shape: shape, size: outer, color: palette.accent.mix(palette.skyBottom, 0.35).color,
                       radius: expanded ? 13 : 8, drop: expanded ? 5 : 3,
-                      opacity: expanded ? 0.34 : (minimal ? 0 : (store.isApproaching ? 0.15 : 0.07)))
+                      opacity: expanded ? 0.34 : (bare ? 0 : (store.isApproaching ? 0.15 : 0.07)))
 
             ZStack {
                 // Kept in place while closed (hidden), not inserted on open: an inserted view gets
@@ -51,8 +51,8 @@ struct NotchRootView: View {
                                                 removal: .opacity.animation(Motion.quick.delay(Motion.standardTime))))
                 }
                 ZStack {
-                    // In the minimal style the closed notch is just the hardware notch: nothing drawn.
-                    shape.fill(Color.black).opacity(minimal ? 0 : 1)
+                    // In the minimal and tiny styles the closed notch is just the hardware notch: nothing drawn.
+                    shape.fill(Color.black).opacity(bare ? 0 : 1)
                     if expanded {
                         SkyBackground(palette: palette, notchHeight: state.notchSize.height,
                                       reduceTransparency: reduceTransparency, highContrast: high)
@@ -102,12 +102,12 @@ struct NotchRootView: View {
             // outside the hardware notch and glow past its outline, so a clip to the notch shape
             // would cut them away.
             ZStack(alignment: .top) {
-                if minimal {
-                    MinimalCollapsedView(palette: palette)
-                        .transition(Motion.collapsedLayer)
-                } else if !expanded {
-                    CollapsedView(palette: palette)
-                        .transition(Motion.collapsedLayer)
+                if !expanded {
+                    switch state.closedStyle {
+                    case .detailed: CollapsedView(palette: palette).transition(Motion.collapsedLayer)
+                    case .minimal: MinimalCollapsedView(palette: palette).transition(Motion.collapsedLayer)
+                    case .tiny: TinyCollapsedView(palette: palette).transition(Motion.collapsedLayer)
+                    }
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
@@ -174,7 +174,7 @@ struct GlassNotchBase: View {
             }
         } else {
             ZStack {
-                SystemGlass(closed: NotchShape(topRadius: state.minimal ? 0 : 7, bottomRadius: state.minimal ? 12 : NotchState.closedRadius),
+                SystemGlass(closed: NotchShape(topRadius: state.isBare ? 0 : 7, bottomRadius: state.isBare ? 12 : NotchState.closedRadius),
                             open: NotchShape(topRadius: 14, bottomRadius: 30),
                             closedHeight: state.collapsedSize.height, openHeight: state.expandedSize.height,
                             tint: tint, visible: visible)
