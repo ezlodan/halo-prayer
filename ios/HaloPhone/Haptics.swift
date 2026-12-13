@@ -1,48 +1,98 @@
 import CoreHaptics
 import UIKit
 
-/// Every haptic the app plays, by name. Soft and short, like the Mac's trackpad detents.
+/// Every haptic Halo plays, by the Mac's names. The Mac's trackpad waveforms map onto the
+/// Taptic Engine as transients: id 3 weak, id 4 a detent, id 5 firm, id 6 solid. One click per
+/// meaning, never per pixel: each keeps a minimum gap from the one before.
 enum Haptics {
-    private static let soft = UIImpactFeedbackGenerator(style: .soft)
-    private static let light = UIImpactFeedbackGenerator(style: .light)
-    private static let rigid = UIImpactFeedbackGenerator(style: .rigid)
-    private static let selection = UISelectionFeedbackGenerator()
-    private static let notice = UINotificationFeedbackGenerator()
-
-    /// A tab, a toggle, a step on a dial.
-    static func detent() { selection.selectionChanged() }
-    /// A sunnah prayer ticked.
-    static func tick() { rigid.impactOccurred(intensity: 0.7) }
-    static func untick() { soft.impactOccurred(intensity: 0.5) }
-    /// The madhab flipping.
-    static func flip() { light.impactOccurred(intensity: 0.8) }
-    static func confirm() { notice.notificationOccurred(.success) }
-    /// A prayer time arriving while the app is open.
-    static func arrival() { Pattern.shared.play(Pattern.arrival) }
-
-    /// One droplet landing: a little firmer as the round fills, and softer drops otherwise.
-    static func droplet(progress: Double) {
-        Pattern.shared.play(Pattern.drop(intensity: 0.45 + 0.35 * progress, sharpness: 0.25 + 0.3 * progress))
+    /// A half hour crossed while dragging the sun, a step of the Niyyah's length (id 4).
+    static func tick() { play(0.45, 0.55, minGap: 0.045) }
+    /// Picking the sun up (id 5).
+    static func grab() { play(0.7, 0.35, minGap: 0) }
+    /// Landing on a marker or a card (id 6).
+    static func snap() { play(0.9, 0.6, minGap: 0.06) }
+    /// The sun crossing the horizon: a click and an echo.
+    static func horizon() {
+        play(0.9, 0.6, minGap: 0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.11) { play(0.45, 0.55, minGap: 0) }
     }
-    /// A round of tasbih complete: a swell and two taps.
-    static func roundDone() { Pattern.shared.play(Pattern.swell) }
+    /// Prayer · Niyyah, Done, +15 min, a style (id 4).
+    static func flip() { play(0.5, 0.5) }
+    /// A sheet or the Qibla opening (id 3).
+    static func open() { play(0.3, 0.3) }
+    /// A prayer arriving: one firm click as its words appear (id 5).
+    static func arrive(after delay: TimeInterval = 0) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { play(0.85, 0.4, minGap: 0) }
+    }
+    /// A sunnah ticked, a city chosen.
+    static func confirm() {
+        play(0.9, 0.6, minGap: 0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { play(0.35, 0.3, minGap: 0) }
+    }
 
-    // MARK: Hold to begin
+    /// The Niyyah's hold: taps that gather and grow with it (id 4 under 35%, id 6 above).
+    static func gather(_ level: Double) {
+        play(Float(min(1, 0.25 + level)), level < 0.35 ? 0.5 : 0.6, minGap: 0.03)
+    }
+    /// The hold catching: one full, round hit.
+    static func complete() {
+        Engine.shared.play([Engine.tap(0, 1, 0.45), Engine.tap(0.05, 0.6, 0.2)])
+    }
 
-    /// A continuous hum that rises while a finger holds, for the Niyyah's hold-to-begin.
-    static func beginHold() { Pattern.shared.startHold() }
-    static func updateHold(_ progress: Double) { Pattern.shared.updateHold(progress) }
-    static func endHold(completed: Bool) {
-        Pattern.shared.stopHold()
-        if completed { Pattern.shared.play(Pattern.begin) }
+    /// The Halo signal: two taps and a swell, like a heartbeat and a breath.
+    static func signal(strong: Bool = false) {
+        let k: Float = strong ? 1 : 0.8
+        var events = [Engine.tap(0, 0.6 * k, 0.5), Engine.tap(0.24, 0.5 * k, 0.5)]
+        for (i, s) in [0.3, 0.5, 0.8, 1, 0.8, 0.5, 0.3].enumerated() {
+            events.append(Engine.tap(0.62 + 0.11 * Double(i), Float(s) * k, 0.6))
+        }
+        Engine.shared.play(events)
+    }
+
+    /// One drop landing in the tasbih's water: firmer as the round fills.
+    static func droplet(progress: Double) {
+        Engine.shared.play([Engine.tap(0, Float(0.4 + 0.4 * progress), Float(0.25 + 0.3 * progress)),
+                            Engine.tap(0.06, Float(0.15 + 0.1 * progress), 0.1)])
+    }
+    /// The liquid meeting the card's wall as you tilt: a soft, low thud, its weight with the wave.
+    static func slosh(_ strength: Double) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastSlosh > 0.18 else { return }
+        lastSlosh = now
+        let k = Float(min(1, strength))
+        Engine.shared.play([Engine.tap(0, 0.15 + 0.4 * k, 0.05), Engine.tap(0.05, 0.1 + 0.2 * k, 0.02)])
+    }
+    private static var lastSlosh: TimeInterval = 0
+    /// A tree or the wheat growing a little: a soft rustle, two light taps.
+    static func rustle(progress: Double) {
+        Engine.shared.play([Engine.tap(0, Float(0.3 + 0.3 * progress), 0.15),
+                            Engine.tap(0.045, Float(0.18 + 0.2 * progress), 0.2)])
+    }
+    /// The moon waxing a little, or an ember catching: one soft, round tap.
+    static func glow(progress: Double) {
+        Engine.shared.play([Engine.tap(0, Float(0.3 + 0.45 * progress), 0.12)])
+    }
+    /// A round of tasbih full: the signal's swell, once.
+    static func roundDone() {
+        Engine.shared.play([0.3, 0.5, 0.8, 1, 0.8, 0.5, 0.3].enumerated().map { i, s in
+            Engine.tap(0.11 * Double(i), Float(s) * 0.8, 0.55)
+        })
+    }
+
+    private static var last: TimeInterval = 0
+    private static func play(_ intensity: Float, _ sharpness: Float, minGap: TimeInterval = 0.025) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - last >= minGap else { return }
+        last = now
+        Engine.shared.play([Engine.tap(0, intensity, sharpness)])
     }
 }
 
-/// Core Haptics where it exists, quietly nothing where it doesn't.
-private final class Pattern {
-    static let shared = Pattern()
+/// Core Haptics where it exists, a plain impact where it doesn't.
+private final class Engine {
+    static let shared = Engine()
     private var engine: CHHapticEngine?
-    private var hold: CHHapticAdvancedPatternPlayer?
+    private let fallback = UIImpactFeedbackGenerator(style: .rigid)
 
     private init() {
         guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
@@ -52,52 +102,17 @@ private final class Pattern {
         try? engine?.start()
     }
 
-    func play(_ events: [CHHapticEvent], curves: [CHHapticParameterCurve] = []) {
-        guard let engine, let pattern = try? CHHapticPattern(events: events, parameterCurves: curves) else { return }
-        try? engine.start()
-        try? engine.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
-    }
-
-    private static func tap(_ t: TimeInterval, _ i: Float, _ s: Float) -> CHHapticEvent {
+    static func tap(_ t: TimeInterval, _ i: Float, _ s: Float) -> CHHapticEvent {
         CHHapticEvent(eventType: .hapticTransient, parameters: [
             .init(parameterID: .hapticIntensity, value: i), .init(parameterID: .hapticSharpness, value: s)], relativeTime: t)
     }
 
-    static func drop(intensity: Double, sharpness: Double) -> [CHHapticEvent] {
-        [tap(0, Float(intensity), Float(sharpness)), tap(0.06, Float(intensity * 0.3), 0.1)]
-    }
-
-    static let swell: [CHHapticEvent] = [
-        CHHapticEvent(eventType: .hapticContinuous, parameters: [
-            .init(parameterID: .hapticIntensity, value: 0.5), .init(parameterID: .hapticSharpness, value: 0.1)],
-                      relativeTime: 0, duration: 0.35),
-        tap(0.38, 0.8, 0.4), tap(0.52, 0.5, 0.3),
-    ]
-
-    static let arrival: [CHHapticEvent] = [tap(0, 0.6, 0.3), tap(0.18, 0.4, 0.2), tap(0.36, 0.25, 0.1)]
-
-    static let begin: [CHHapticEvent] = [tap(0, 1, 0.5), tap(0.12, 0.4, 0.2)]
-
-    func startHold() {
-        guard let engine else { return }
-        let hum = CHHapticEvent(eventType: .hapticContinuous, parameters: [
-            .init(parameterID: .hapticIntensity, value: 1), .init(parameterID: .hapticSharpness, value: 0.15)],
-                                relativeTime: 0, duration: 30)
-        guard let pattern = try? CHHapticPattern(events: [hum], parameters: []) else { return }
+    func play(_ events: [CHHapticEvent]) {
+        guard let engine, let pattern = try? CHHapticPattern(events: events, parameters: []) else {
+            fallback.impactOccurred(intensity: CGFloat(events.first?.parameters.first?.value ?? 0.6))
+            return
+        }
         try? engine.start()
-        hold = try? engine.makeAdvancedPlayer(with: pattern)
-        updateHold(0)
-        try? hold?.start(atTime: CHHapticTimeImmediate)
-    }
-
-    func updateHold(_ p: Double) {
-        let i = CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: Float(0.08 + 0.55 * p * p), relativeTime: 0)
-        let s = CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: Float(0.05 + 0.35 * p), relativeTime: 0)
-        try? hold?.sendParameters([i, s], atTime: CHHapticTimeImmediate)
-    }
-
-    func stopHold() {
-        try? hold?.stop(atTime: CHHapticTimeImmediate)
-        hold = nil
+        try? engine.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
     }
 }

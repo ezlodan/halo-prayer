@@ -22,7 +22,7 @@ struct PlaceSheet: View {
                         if searching { ProgressView() }
                     }
                     Button {
-                        Haptics.detent()
+                        Haptics.flip()
                         store.useCurrentLocation()
                         dismiss()
                     } label: { Label("Use current location", systemImage: "location.fill") }

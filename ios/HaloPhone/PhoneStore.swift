@@ -1,10 +1,23 @@
 import Adhan
 import CoreLocation
-import Foundation
+import SwiftUI
 import WidgetKit
 
-/// Owns the place, the calculation settings and today's schedule, ticks once a second, and
-/// shares the settings with the widgets through the App Group.
+/// The island's closed style, as the Mac's Style › Closed Notch.
+enum IslandStyle: String, CaseIterable, Identifiable, Codable {
+    case detailed, minimal, tiny
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .detailed: "Detailed"
+        case .minimal: "Minimal"
+        case .tiny: "Tiny"
+        }
+    }
+}
+
+/// Owns the place, the calculation settings and today's schedule, ticks once a second, pulses
+/// when a window turns, and shares the settings with the widgets through the App Group.
 @MainActor
 final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var now = Date()
@@ -13,8 +26,11 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var placeName: String
     @Published private(set) var hasLocation: Bool
     @Published private(set) var locationDenied = false
-    /// Set for a few seconds when a prayer time arrives.
+    /// Set for 9 s once a prayer has begun: "Asr has begun".
     @Published private(set) var arrival: PrayerKind?
+    /// The light swelling as a window turns: up in `slow`, down over `fade`.
+    @Published private(set) var pulse = 0.0
+    @Published private(set) var pulseRise = 0.0
 
     @Published var method: MethodChoice {
         didSet { defaults.set(method.rawValue, forKey: Keys.method); recompute() }
@@ -25,27 +41,32 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var waterfront: Bool {
         didSet { defaults.set(waterfront, forKey: Keys.waterfront); share() }
     }
+    @Published var islandStyle: IslandStyle {
+        didSet { defaults.set(islandStyle.rawValue, forKey: Keys.style); NextPrayerActivity.refresh(self) }
+    }
 
     private(set) var isManualLocation: Bool
-    private var latitude: Double
-    private var longitude: Double
+    private(set) var latitude: Double
+    private(set) var longitude: Double
     private var countryCode: String?
 
     /// The App Group, so the widgets see the same place; plain defaults in builds without one.
     let defaults = HaloShared.defaults ?? .standard
     private let manager = CLLocationManager()
     private var timer: Timer?
+    private var arrivalWork: DispatchWorkItem?
 
     private enum Keys {
         static let method = "method", madhab = "madhab", lat = "lat", lon = "lon", waterfront = "waterfront"
-        static let place = "place", country = "country", manual = "manualLocation"
+        static let place = "place", country = "country", manual = "manualLocation", style = "islandStyle"
     }
 
     override init() {
         let defaults = HaloShared.defaults ?? .standard
         method = MethodChoice(rawValue: defaults.string(forKey: Keys.method) ?? "") ?? .auto
         madhab = Madhab(rawValue: defaults.integer(forKey: Keys.madhab)) ?? .shafi
-        waterfront = defaults.bool(forKey: Keys.waterfront)
+        waterfront = defaults.object(forKey: Keys.waterfront) as? Bool ?? true
+        islandStyle = IslandStyle(rawValue: defaults.string(forKey: Keys.style) ?? "") ?? .minimal
         hasLocation = defaults.object(forKey: Keys.lat) != nil
         latitude = defaults.double(forKey: Keys.lat)
         longitude = defaults.double(forKey: Keys.lon)
@@ -60,6 +81,7 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     // MARK: Lifecycle
 
     func start() {
+        now = Date()
         recompute()
         if !isManualLocation { requestLocation() }
         guard timer == nil else { return }
@@ -75,15 +97,47 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         let current = Date()
         now = current
         if let today, !Calendar.current.isDate(today.day, inSameDayAs: current) { recompute() }
-        for schedule in [today, tomorrow].compactMap({ $0 }) {
-            for kind in PrayerKind.prayers where previous < schedule[kind] && schedule[kind] <= current {
-                arrival = kind
-                Haptics.arrival()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in
-                    if self?.arrival == kind { self?.arrival = nil }
+        // A window turning: the light swells; a prayer beginning then says so for 9 s.
+        guard let today else { return }
+        let w = today.window(at: current)
+        guard previous < w.start, w.start <= current else { return }
+        let wait = swell()
+        NextPrayerActivity.refresh(self)
+        guard PrayerKind.prayers.contains(w.kind), !w.isWaiting else { return }
+        announce(w.kind, after: wait)
+    }
+
+    private func announce(_ kind: PrayerKind, after wait: TimeInterval) {
+        arrivalWork?.cancel()
+        Haptics.arrive(after: wait)
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                withAnimation(Motion.standard) { self?.arrival = kind }
+                let end = DispatchWorkItem { [weak self] in
+                    MainActor.assumeIsolated { withAnimation(Motion.standard) { self?.arrival = nil } }
                 }
+                self?.arrivalWork = end
+                DispatchQueue.main.asyncAfter(deadline: .now() + 9, execute: end)
             }
         }
+        arrivalWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+    }
+
+    /// The light swells, then fades; returns how long that takes.
+    @discardableResult
+    func swell() -> TimeInterval {
+        pulseRise = 0
+        withAnimation(Motion.slow) { pulse = 1; pulseRise = 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.slowTime) { [weak self] in
+            MainActor.assumeIsolated { withAnimation(Motion.fade) { self?.pulse = 0 } }
+        }
+        return Motion.slowTime + Motion.fadeTime
+    }
+
+    /// `-HaloArrival YES` on launch plays a prayer's arrival, for checking.
+    func previewArrival() {
+        announce(window(at: now)?.kind ?? .asr, after: swell())
     }
 
     // MARK: Location
@@ -188,27 +242,45 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     struct Upcoming { let kind: PrayerKind; let time: Date }
 
+    func window(at t: Date) -> PrayerWindow? { today?.window(at: t) }
+
+    /// True in the last ten minutes of a window.
+    var isApproaching: Bool {
+        guard let w = window(at: now) else { return false }
+        return w.end.timeIntervalSince(now) <= 600
+    }
+
     var nextPrayer: Upcoming? {
         guard let today else { return nil }
         for k in PrayerKind.prayers where today[k] > now { return Upcoming(kind: k, time: today[k]) }
         return tomorrow.map { Upcoming(kind: .fajr, time: $0[.fajr]) }
     }
 
-    var currentWindow: PrayerKind? { today?.window(at: now).kind }
+    func prayers(from a: Date, to b: Date) -> [Upcoming] {
+        [today, tomorrow].compactMap { $0 }.flatMap { d in PrayerKind.prayers.map { Upcoming(kind: $0, time: d[$0]) } }
+            .filter { $0.time > a && $0.time < b }
+    }
 
     var city: City? { hasLocation ? City.near(latitude: latitude, longitude: longitude) : nil }
 
-    var palette: Palette { today.map { Palette.at(now, schedule: $0) } ?? .isha }
+    /// Colours for any moment of today.
+    func palette(at t: Date) -> Palette { today.map { Palette.at(t, schedule: $0) } ?? .isha }
+
+    /// The palette at the start of this minute: colour steps once a minute, each step faded.
+    var steadyPalette: Palette {
+        palette(at: Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60))
+    }
 
     /// The sunnah prayer day `now` falls in.
     var sunnahDay: SunnahDay? { today.map { SunnahDay(now: now, schedule: $0) } }
 
-    func countdown(to date: Date) -> String {
+    /// "56m", "1h 05m", "40s": the Mac's TimeSpan.
+    func countdown(to date: Date, compact: Bool = true) -> String {
         let s = max(0, Int(date.timeIntervalSince(now)))
-        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
-        if h > 0 { return "\(h)h \(String(format: "%02d", m))m" }
-        if m > 0 { return "\(m)m \(String(format: "%02d", sec))s" }
-        return "\(sec)s"
+        let h = s / 3600, m = (s % 3600) / 60
+        if s < 60 { return compact ? "\(s)s" : "\(s) sec" }
+        if h == 0 { return compact ? "\(m)m" : "\(m) min" }
+        return String(format: "%dh %02dm", h, m)
     }
 
     static let timeFormatter: DateFormatter = {
@@ -217,19 +289,22 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         return f
     }()
 
-    func time(_ d: Date) -> String { Self.timeFormatter.string(from: d) }
+    /// Compact time without AM/PM, for the cards.
+    static let shortFormatter: DateFormatter = {
+        let f = DateFormatter()
+        let uses12h = (DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
+        f.dateFormat = uses12h ? "h:mm" : "HH:mm"
+        return f
+    }()
+
+    func timeString(_ d: Date) -> String { Self.timeFormatter.string(from: d) }
+    func shortTimeString(_ d: Date) -> String { Self.shortFormatter.string(from: d) }
 
     var hijriLabel: String {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .islamicUmmAlQura)
         f.locale = Locale(identifier: "en")
-        f.setLocalizedDateFormatFromTemplate("d MMMM y")
-        return f.string(from: now)
-    }
-
-    var gregorianLabel: String {
-        let f = DateFormatter()
-        f.setLocalizedDateFormatFromTemplate("EEEE d MMMM")
-        return f.string(from: now)
+        f.setLocalizedDateFormatFromTemplate("d MMMM")
+        return f.string(from: Ramadan.hijriDate(for: now))
     }
 }

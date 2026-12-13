@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Halo's glass on iPhone: Liquid Glass (clear, so the sky shows through) on iOS 26, a thin
-/// frosted wash before that, and a solid, high-contrast surface when Reduce Transparency or
-/// Increase Contrast is on. Lighter than the system's regular glass on purpose.
+/// The Mac's glass, on iPhone: Liquid Glass on iOS 26 (regular, tinted .35; clear, .25), a
+/// material with a fine rim before that, and a solid, high-contrast surface when Increase
+/// Contrast or Reduce Transparency is on.
 struct GlassSurface<S: InsettableShape>: View {
     let shape: S
     var tint: Color? = nil
     var interactive = false
+    var clear = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -16,88 +17,69 @@ struct GlassSurface<S: InsettableShape>: View {
                 .overlay(shape.fill((tint ?? .clear).opacity(0.3)))
                 .overlay(shape.strokeBorder(.white.opacity(contrast == .increased ? 0.95 : 0.3), lineWidth: 1))
         } else if #available(iOS 26.0, *) {
-            let glass = Glass.clear.tint(tint?.opacity(0.25))
+            let glass = (clear ? Glass.clear : Glass.regular).tint(tint?.opacity(clear ? 0.25 : 0.35))
             Color.clear.glassEffect(interactive ? glass.interactive() : glass, in: shape)
         } else {
-            shape.fill(.ultraThinMaterial.opacity(0.55))
-                .overlay(shape.fill((tint ?? .white).opacity(tint == nil ? 0.04 : 0.18)))
+            shape.fill(.ultraThinMaterial)
+                .overlay(shape.fill((tint ?? .white).opacity(tint == nil ? 0.1 : 0.3)))
                 .overlay(shape.strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom),
+                    LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom),
                     lineWidth: 0.75))
         }
     }
 }
 
-extension View {
-    /// Sits the view on a pane of Halo glass.
-    func glass<S: InsettableShape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
-        background(GlassSurface(shape: shape, tint: tint, interactive: interactive))
-    }
-
-    /// `scrim` lays a faint shade under the glass where text sits over a busy skyline.
-    func glassCard(radius: CGFloat = 22, tint: Color? = nil, scrim: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return background(shape.fill(.black.opacity(scrim ? 0.3 : 0)))
-            .glass(shape, tint: tint)
-    }
-}
-
-/// Secondary text, as beside the notch.
-struct Quiet: ViewModifier {
-    var size: CGFloat = 13
-    func body(content: Content) -> some View {
-        content.font(.system(size: size, weight: .medium, design: .rounded))
-            .monospacedDigit()
-            .foregroundStyle(.white.opacity(0.65))
-    }
-}
-
-/// The notch's glowing line: a hairline track, a lit stretch and a bright bead at its end.
-struct GlowLine: View {
-    let value: Double
-    let color: Color
-    var thickness: CGFloat = 3
-
-    var body: some View {
-        GeometryReader { g in
-            let w = g.size.width * min(1, max(0, value))
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.14))
-                Capsule()
-                    .fill(LinearGradient(colors: [color.opacity(0.5), color], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(thickness, w))
-                    .shadow(color: color.opacity(0.7), radius: 5)
-                    .opacity(value > 0 ? 1 : 0)
-                Circle().fill(.white).frame(width: thickness * 2.2, height: thickness * 2.2)
-                    .shadow(color: color, radius: 5)
-                    .offset(x: min(max(0, w - thickness * 1.1), g.size.width - thickness * 2.2))
-                    .opacity(value > 0 ? 1 : 0)
-            }
-            .frame(height: thickness)
-            .frame(maxHeight: .infinity)
-        }
-        .frame(height: thickness * 2.4)
-    }
-}
-
-/// A small glass pill button with a light label.
-struct GlassPill: View {
-    let label: String
-    var symbol: String? = nil
+struct GlassCapsule: View {
     var tint: Color? = nil
-    let action: () -> Void
+    var interactive = false
+    var body: some View { GlassSurface(shape: Capsule(), tint: tint, interactive: interactive) }
+}
 
+/// The prayer card's body: glass over a black .22 body; the current one tinted with the accent
+/// and given an accent edge at .6.
+struct CardBody: ViewModifier {
+    var accent: Color? = nil
+    var radius: CGFloat = 11
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background(GlassSurface(shape: shape, tint: accent))
+            .background(shape.fill(.black.opacity(0.22)))
+            .overlay(shape.strokeBorder((accent ?? .clear).opacity(accent == nil ? 0 : 0.6), lineWidth: 1))
+    }
+}
+
+extension View {
+    func card(accent: Color? = nil, radius: CGFloat = 11) -> some View { modifier(CardBody(accent: accent, radius: radius)) }
+}
+
+/// Type, from the design system's tokens.
+enum HaloType {
+    static let display = Font.system(size: 23, weight: .bold, design: .rounded)
+    static let title = Font.system(size: 14, weight: .semibold, design: .rounded)
+    static let body = Font.system(size: 12, weight: .medium, design: .rounded)
+    static let wing = Font.system(size: 11.5, weight: .semibold, design: .rounded)
+    static let label = Font.system(size: 11, weight: .semibold, design: .rounded)
+    static let location = Font.system(size: 11, weight: .medium, design: .rounded)
+    static let caption = Font.system(size: 9.5, weight: .medium, design: .rounded)
+    static let segment = Font.system(size: 10.5, weight: .semibold, design: .rounded)
+    static let eyebrow = Font.system(size: 10, weight: .semibold)
+}
+
+/// A section's quiet label on black: uppercased, tracked.
+struct Eyebrow: View {
+    let text: String
+    var trailing: String? = nil
     var body: some View {
-        Button(action: { Haptics.detent(); action() }) {
-            HStack(spacing: 6) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
-                Text(label).font(.system(size: 13, weight: .semibold, design: .rounded))
+        HStack(alignment: .firstTextBaseline) {
+            Text(text.uppercased()).font(HaloType.eyebrow).tracking(0.8).foregroundStyle(.white.opacity(0.5))
+            Spacer()
+            if let trailing {
+                Text(trailing).font(HaloType.body).monospacedDigit().foregroundStyle(.white.opacity(0.7))
+                    .contentTransition(.numericText())
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .glass(Capsule(), tint: tint, interactive: true)
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 4)
     }
 }

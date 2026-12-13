@@ -14,7 +14,7 @@ final class Compass: NSObject, ObservableObject, CLLocationManagerDelegate {
         manager.headingFilter = 1
     }
 
-    func start() { manager.startUpdatingHeading() }
+    func start() { if CLLocationManager.headingAvailable() { manager.startUpdatingHeading() } }
     func stop() { manager.stopUpdatingHeading() }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading h: CLHeading) {
@@ -25,11 +25,11 @@ final class Compass: NSObject, ObservableObject, CLLocationManagerDelegate {
     nonisolated func locationManagerShouldDisplayHeadingCalibration(_ manager: CLLocationManager) -> Bool { true }
 }
 
-/// A thin halo with one glowing dot for the Kaaba. Turn until the dot reaches the top: the
-/// haptic ticks come closer together as you near it, and one firm tap says you're facing it.
-struct QiblaView: View {
+/// Qibla as a halo: a faint ring with one bead of light for the Kaaba. Turn until the bead
+/// reaches the top; ticks come closer as you near it, and when you face it the whole ring
+/// lights, like the notch's halo.
+struct QiblaCard: View {
     @EnvironmentObject var store: PhoneStore
-    @Environment(\.dismiss) private var dismiss
     @StateObject private var compass = Compass()
     @State private var lastStep: Int?
     @State private var aligned = false
@@ -37,113 +37,92 @@ struct QiblaView: View {
     private static let kaaba = CLLocation(latitude: 21.4225, longitude: 39.8262)
 
     var body: some View {
-        let accent = store.palette.accentColor
-        let settings = HaloSettings.load(from: store.defaults)
-        let bearing = settings.map { Qibla(coordinates: Coordinates(latitude: $0.latitude, longitude: $0.longitude)).direction }
-        let heading = compass.heading ?? 0
-        // Where the Kaaba is relative to where the phone points, −180…180.
+        let accent = store.steadyPalette.accentColor
+        let halo = store.steadyPalette.haloColor
+        let bearing = store.hasLocation
+            ? Qibla(coordinates: Coordinates(latitude: store.latitude, longitude: store.longitude)).direction : nil
+        let heading = compass.heading
         let delta = bearing.map { b -> Double in
-            var d = (b - heading).truncatingRemainder(dividingBy: 360)
+            var d = (b - (heading ?? 0)).truncatingRemainder(dividingBy: 360)
             if d > 180 { d -= 360 }
             if d < -180 { d += 360 }
             return d
         }
 
-        ZStack {
-            SkyScene(palette: store.palette, schedule: store.today, now: store.now, city: store.city,
-                     waterfront: store.waterfront, showsSun: false)
-                .overlay(Color.black.opacity(0.35))
-                .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                HStack {
-                    Spacer()
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                            .frame(width: 40, height: 40).glass(Circle(), interactive: true)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close")
+        VStack(spacing: 0) {
+            SectionTitle(symbol: "location.north.line.fill", title: "Qibla",
+                         trailing: bearing.map { "\(Int($0.rounded()))° from north" }, accent: accent)
+            if let delta {
+                dial(delta: delta, heading: heading ?? 0, accent: accent, halo: halo)
+                    .padding(.top, 18)
+                VStack(spacing: 4) {
+                    Text(heading == nil ? "Hold your iPhone flat"
+                         : aligned || abs(delta) < 1 ? "Facing the Qibla"
+                         : "Turn \(delta > 0 ? "right" : "left") \(Int(abs(delta).rounded()))°")
+                        .font(HaloType.title)
+                        .foregroundStyle(.white)
+                        .contentTransition(.numericText(value: delta))
+                        .animation(Motion.quick, value: Int(delta))
+                    Text(heading == nil ? "The compass needs a real iPhone." : "Makkah · \(distance())")
+                        .font(HaloType.body)
+                        .foregroundStyle(.white.opacity(0.6))
                 }
-                .padding(.horizontal, 18).padding(.top, 8)
-
-                Text("Qibla").font(.system(size: 34, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18)
-
-                Spacer()
-                if let delta {
-                    dial(delta: delta, heading: heading, accent: accent)
-                    VStack(spacing: 6) {
-                        Text(aligned ? "Facing the Qibla" : abs(delta) < 1 ? "Facing the Qibla"
-                             : "Turn \(delta > 0 ? "right" : "left") \(Int(abs(delta).rounded()))°")
-                            .font(.system(size: 24, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white)
-                            .contentTransition(.numericText(value: delta))
-                            .animation(Motion.quick, value: Int(delta))
-                        if let s = settings {
-                            Text("Makkah · \(distance(from: s)) · \(Int(bearing!.rounded()))° from north").modifier(Quiet(size: 13))
-                        }
-                        if compass.heading == nil {
-                            Text("The compass needs a real iPhone").modifier(Quiet(size: 12)).padding(.top, 4)
-                        }
-                    }
-                    .padding(.top, 36)
-                    .onChange(of: Int(delta.rounded())) { _, d in feel(Double(d)) }
-                } else {
-                    Text("Set your city to find the Qibla").modifier(Quiet(size: 15))
-                }
-                Spacer()
-                Spacer()
+                .padding(.top, 14)
+                .onChange(of: Int(delta.rounded())) { _, d in if heading != nil { feel(Double(d)) } }
+            } else {
+                Text("Set your city to find the Qibla.")
+                    .font(HaloType.body)
+                    .foregroundStyle(.white.opacity(0.6))
+                    .padding(.vertical, 30)
             }
         }
+        .padding(16)
+        .card()
         .onAppear { compass.start() }
         .onDisappear { compass.stop() }
-        .preferredColorScheme(.dark)
     }
 
-    private func dial(delta: Double, heading: Double, accent: Color) -> some View {
-        let r: CGFloat = 130
+    private func dial(delta: Double, heading: Double, accent: Color, halo: Color) -> some View {
+        let r: CGFloat = 84
         return ZStack {
             // The compass card turns with the phone; north is marked.
             ZStack {
                 ForEach(0..<72) { i in
-                    Capsule().fill(.white.opacity(i % 18 == 0 ? 0.6 : i % 6 == 0 ? 0.3 : 0.12))
-                        .frame(width: 1, height: i % 6 == 0 ? 9 : 5)
-                        .offset(y: -r - 14)
+                    Capsule().fill(.white.opacity(i % 18 == 0 ? 0.55 : i % 6 == 0 ? 0.28 : 0.1))
+                        .frame(width: 1, height: i % 6 == 0 ? 7 : 4)
+                        .offset(y: -r - 12)
                         .rotationEffect(.degrees(Double(i) * 5))
                 }
-                Text("N").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
-                    .offset(y: -r - 32)
+                Text("N").font(.system(size: 9.5, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                    .offset(y: -r - 26)
             }
             .rotationEffect(.degrees(-heading))
-            .animation(.easeOut(duration: 0.25), value: heading)
+            .animation(Motion.quick, value: heading)
 
-            Circle().stroke(.white.opacity(aligned ? 0 : 0.18), lineWidth: 1.5).frame(width: r * 2, height: r * 2)
-            Circle().stroke(accent.opacity(aligned ? 0.9 : 0), lineWidth: 2).frame(width: r * 2, height: r * 2)
-                .shadow(color: accent, radius: aligned ? 14 : 0)
+            // The halo: a faint ring, lit whole when you face the Kaaba.
+            Circle().stroke(.white.opacity(0.14), lineWidth: 1.5).frame(width: r * 2, height: r * 2)
+            Circle().stroke(accent, lineWidth: 1.5).frame(width: r * 2, height: r * 2)
+                .shadow(color: halo.opacity(0.95), radius: 2.5)
+                .shadow(color: halo.opacity(0.6), radius: 9)
+                .opacity(aligned ? 1 : 0)
 
-            // Fixed marker: where the phone points.
-            Capsule().fill(.white).frame(width: 2, height: 16).offset(y: -r)
+            // Where the phone points.
+            Capsule().fill(.white.opacity(0.9)).frame(width: 1.5, height: 12).offset(y: -r)
 
-            // The Kaaba's dot, riding the ring.
-            Circle().fill(aligned ? .white : accent).frame(width: 16, height: 16)
-                .shadow(color: accent, radius: 10)
+            // The Kaaba's bead, riding the ring.
+            Circle().fill(Color(hex: 0xFFF8E7)).frame(width: 11, height: 11)
+                .shadow(color: .white.opacity(0.85), radius: 2)
+                .shadow(color: halo.opacity(0.9), radius: 8)
                 .offset(y: -r)
                 .rotationEffect(.degrees(delta))
-                .animation(.easeOut(duration: 0.25), value: delta)
-
-            Image(systemName: "location.north.fill")
-                .font(.system(size: 30, weight: .ultraLight))
-                .foregroundStyle(.white.opacity(0.85))
-                .rotationEffect(.degrees(delta))
-                .animation(.easeOut(duration: 0.25), value: delta)
+                .animation(Motion.quick, value: delta)
         }
-        .frame(width: r * 2 + 80, height: r * 2 + 80)
-        .animation(Motion.standard, value: aligned)
+        .frame(width: r * 2 + 64, height: r * 2 + 64)
+        .animation(Motion.slow, value: aligned)
         .accessibilityHidden(true)
     }
 
-    /// Ticks every 10° within 45°, every 5° within 15°, and one firm tap on arrival.
+    /// Ticks every 10° within 45°, every 5° within 15°, and the Halo signal on arrival.
     private func feel(_ d: Double) {
         let a = abs(d)
         if a <= 3 {
@@ -153,11 +132,11 @@ struct QiblaView: View {
         if a > 6 { aligned = false }
         guard a < 45 else { lastStep = nil; return }
         let step = a < 15 ? Int(a / 5) : 10 + Int(a / 10)
-        if step != lastStep { lastStep = step; Haptics.detent() }
+        if step != lastStep { lastStep = step; Haptics.tick() }
     }
 
-    private func distance(from s: HaloSettings) -> String {
-        let m = CLLocation(latitude: s.latitude, longitude: s.longitude).distance(from: Self.kaaba)
+    private func distance() -> String {
+        let m = CLLocation(latitude: store.latitude, longitude: store.longitude).distance(from: Self.kaaba)
         let f = MeasurementFormatter()
         f.unitOptions = .naturalScale
         f.numberFormatter.maximumFractionDigits = 0
