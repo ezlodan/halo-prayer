@@ -13,7 +13,7 @@ struct HaloPhoneApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HaloRoot()
+            RootTabs()
                 .environmentObject(store)
                 .environmentObject(scrub)
                 .environmentObject(niyyah)

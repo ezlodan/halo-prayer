@@ -115,58 +115,38 @@ final class TasbihModel: ObservableObject {
     }
 }
 
-/// Tasbih as liquid, in a card of its own. Each tap lets a drop fall where you touched; the
-/// liquid rises, frosting the count behind it like glass, and leans as you tilt the phone.
-/// Classic water walks through the colours of the day as the hundred fill; Ember is the
-/// niyyah's molten light.
-struct TasbihCard: View {
+/// Tasbih, full screen: tap anywhere and a drop falls where you touched. The liquid rises
+/// under the words as you count, leans and sloshes as you tilt the phone, and every drop sends
+/// real ripples across it. Or a tree grows, wheat ripens, the moon waxes.
+struct TasbihScreen: View {
     @EnvironmentObject var store: PhoneStore
     @EnvironmentObject var model: TasbihModel
     @StateObject private var tilt = Tilt()
-    @AppStorage("tasbih.style") private var style: TasbihStyle = .classic
+    @StateObject private var sim = WaveSim()
+    @AppStorage("tasbih.style") private var style: TasbihStyle = .water
     @State private var visible = false
-    static let height: CGFloat = 340
-    private static let spawnY: CGFloat = 64
 
     var body: some View {
-        let accent = store.steadyPalette.accentColor
         GeometryReader { g in
             let size = g.size
-            ZStack(alignment: .top) {
+            let safeTop = g.safeAreaInsets.top
+            ZStack(alignment: .topLeading) {
+                Color.black
                 TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !visible)) { tl in
                     let t = tl.date.timeIntervalSinceReferenceDate
-                    let fluid = Fluid(model: model, t: t, size: size, lean: style.isLiquid ? tilt.angle(at: t) : 0,
-                                      style: style.fluid)
-                    let c = fluid.colours(level: model.level(at: t).level)
-                    switch style {
-                    case .classic, .ember: FluidLayer(fluid: fluid)
-                    case .olive, .palm, .sidr: TreeLayer(model: model, style: style, t: t, colour: c.surface, glow: c.glow)
-                    case .wheat: WheatLayer(model: model, t: t, colour: c.surface, glow: c.glow)
-                    case .moon: MoonLayer(model: model, t: t, glow: c.glow)
-                    }
+                    art(t: t, size: size)
                 }
+                .ignoresSafeArea()
 
-                if style.isLiquid {
-                    // The count floats over the liquid, lit from below as it rises.
-                    counter
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.top, 30)
-                        .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
-                        .shadow(color: .black.opacity(0.35), radius: 10)
-                        .allowsHitTesting(false)
-                } else {
-                    VStack(spacing: 0) {
-                        Spacer()
-                        compactCounter
-                    }
-                    .padding(.bottom, 16)
-                }
+                header
+                    .padding(.horizontal, 22)
+                    .padding(.top, safeTop + 14)
 
-                SectionTitle(symbol: style.symbol, title: "Tasbih", trailing: nil,
-                             accent: style == .ember ? Palette.niyyah.accentColor : accent) {
-                    controls
-                }
-                .padding(16)
+                counter
+                    .padding(.horizontal, 22)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, g.safeAreaInsets.bottom + 26)
+                    .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
             .onAppear { demo(size) }
@@ -174,141 +154,142 @@ struct TasbihCard: View {
                 let now = Date().timeIntervalSinceReferenceDate
                 let surface = Fluid.surfaceY(level: model.level(at: now).level, height: size.height)
                 withAnimation(Motion.quick) {
-                    model.tap(x: min(size.width - 20, max(20, e.location.x)), y0: min(Self.spawnY, e.location.y),
+                    model.tap(x: min(size.width - 24, max(24, e.location.x)), y0: min(surface - 60, e.location.y),
                               surface: surface, now: now)
                 }
             })
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Tap to count")
+            .accessibilityHint("Tap anywhere to count")
             .accessibilityAction {
                 let now = Date().timeIntervalSinceReferenceDate
-                model.tap(x: size.width / 2, y0: Self.spawnY, surface: size.height * 0.9, now: now)
+                model.tap(x: size.width / 2, y0: size.height * 0.3, surface: size.height * 0.9, now: now)
             }
         }
-        .frame(height: Self.height)
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .card()
+        .ignoresSafeArea()
         .onAppear { visible = true; tilt.start(); apply(style) }
-        .onChange(of: style) { _, s in apply(s) }
         .onDisappear { visible = false; tilt.stop() }
+        .onChange(of: style) { _, s in apply(s) }
+    }
+
+    @ViewBuilder private func art(t: Double, size: CGSize) -> some View {
+        let fluid = Fluid(model: model, sim: sim, t: t, size: size, lean: style.isLiquid ? tilt.angle(at: t) : 0, style: style.fluid)
+        let _ = sim.step(to: t, drops: model.drops, width: size.width)
+        let c = fluid.colours()
+        switch style {
+        case .water, .frosted, .ember:
+            FluidLayer(fluid: fluid)
+        case .olive, .palm, .sidr:
+            TreeLayer(model: model, style: style, t: t, colour: c.surface, glow: c.glow)
+                .frame(height: 420).frame(maxHeight: .infinity).offset(y: -20)
+        case .wheat:
+            WheatLayer(model: model, t: t, colour: c.surface, glow: c.glow)
+                .frame(height: 420).frame(maxHeight: .infinity).offset(y: -20)
+        case .moon:
+            MoonLayer(model: model, t: t)
+        }
     }
 
     private func apply(_ s: TasbihStyle) {
         tilt.haptics = s.isLiquid
-        model.feel = s.isLiquid ? .drop : s == .moon || s == .ember ? .glow : .rustle
+        model.feel = s.isLiquid ? .drop : s == .moon ? .glow : .rustle
     }
 
     /// `-HaloDemoTaps 21` on launch pours that many drops in (for screenshots).
     private func demo(_ size: CGSize) {
+        if let s = UserDefaults.standard.string(forKey: "HaloTasbih").flatMap(TasbihStyle.init) { style = s }
         let n = UserDefaults.standard.integer(forKey: "HaloDemoTaps")
         guard n > 0, model.count == 0, model.round == 0 else { return }
-        if let s = UserDefaults.standard.string(forKey: "HaloTasbih").flatMap(TasbihStyle.init) { style = s }
         for i in 0..<n {
             let now = Date().timeIntervalSinceReferenceDate - 0.6 + Double(i) * 0.05
-            model.tap(x: size.width * (0.2 + 0.6 * Double((i * 37) % 10) / 10), y0: Self.spawnY,
+            model.tap(x: size.width * (0.2 + 0.6 * Double((i * 37) % 10) / 10), y0: size.height * 0.3,
                       surface: size.height * 0.8, now: now)
         }
     }
 
-    private var controls: some View {
-        HStack(spacing: 10) {
-            if model.mode == .afterSalah {
-                HStack(spacing: 5) {
-                    ForEach(0..<3) { i in
-                        let lit = i < model.round || model.finished
-                        Circle()
-                            .fill(.white.opacity(lit ? 0.95 : 0.2))
-                            .frame(width: 5, height: 5)
-                            .shadow(color: lit ? .white.opacity(0.8) : .clear, radius: 3)
-                    }
-                }
-                .accessibilityElement()
-                .accessibilityLabel("Round \(min(3, model.round + 1)) of 3")
-            }
-            Menu {
-                Picker("Style", selection: Binding(get: { style }, set: { s in
-                    Haptics.flip(); withAnimation(Motion.standard) { style = s }
-                })) {
-                    Section("Light that fills") {
-                        ForEach([TasbihStyle.classic, .ember]) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                    }
-                    Section("Things that grow") {
-                        ForEach([TasbihStyle.olive, .palm, .sidr, .wheat]) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                    }
-                    Section("The night") {
-                        Label(TasbihStyle.moon.title, systemImage: TasbihStyle.moon.symbol).tag(TasbihStyle.moon)
-                    }
-                }
-                Picker("Count", selection: Binding(get: { model.mode }, set: { m in
-                    Haptics.flip(); withAnimation(Motion.standard) { model.mode = m }
-                })) {
-                    Text("After salah · 33 33 34").tag(TasbihModel.Mode.afterSalah)
-                    Text("Free count").tag(TasbihModel.Mode.free)
-                }
-                Button("Start again", systemImage: "arrow.counterclockwise") {
-                    Haptics.flip(); withAnimation(Motion.standard) { model.reset() }
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .frame(width: 32, height: 26)
-                    .background(GlassCapsule(interactive: true))
-            }
-            .accessibilityLabel("Tasbih options")
-        }
-    }
-
-    /// Under a tree or the moon: the phrase and the count on one quiet line, and the verse.
-    private var compactCounter: some View {
-        VStack(spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(model.finished ? "ٱلْحَمْدُ لِلَّٰهِ" : model.dhikr.arabic)
-                    .font(.system(size: 20))
-                    .foregroundStyle(.white.opacity(0.95))
-                Text(model.finished ? "Complete" : "\(model.count)")
-                    .font(.system(size: 28, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
+    /// As Find My: a small label, the phrase as the title, and the style control in glass.
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.mode == .free ? "TASBIH" : "TASBIH · ROUND \(min(3, model.round + 1)) OF 3")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .contentTransition(.numericText())
+                Text(model.finished ? "Complete" : model.dhikr.latin)
+                    .font(.system(size: 30, weight: .bold))
                     .foregroundStyle(.white)
-                    .contentTransition(.numericText(value: Double(model.count)))
+                    .contentTransition(.opacity)
             }
-            Text(style.note)
-                .font(HaloType.caption)
-                .foregroundStyle(.white.opacity(0.5))
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .padding(.horizontal, 24)
-                .id(style)
-                .transition(.opacity)
+            Spacer()
+            controls
         }
-        .animation(Motion.standard, value: model.dhikr)
-        .animation(Motion.standard, value: style)
-    }
-
-    private var counter: some View {
-        VStack(spacing: 4) {
-            if model.finished {
-                Text("ٱلْحَمْدُ لِلَّٰهِ").font(.system(size: 26)).foregroundStyle(.white)
-                Text("Complete").font(.system(size: 40, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-                Text("Tap to begin again").font(HaloType.body).foregroundStyle(.white.opacity(0.65))
-            } else {
-                Text(model.dhikr.arabic)
-                    .font(.system(size: 26))
-                    .foregroundStyle(.white.opacity(0.95))
-                    .id(model.dhikr)
-                    .transition(.opacity.combined(with: .offset(y: 6)))
-                Text(model.mode == .free ? "Round \(model.round + 1)" : "\(model.dhikr.latin) · \(model.target)")
-                    .font(HaloType.body)
-                    .foregroundStyle(.white.opacity(0.8))
-                Text("\(model.count)")
-                    .font(.system(size: 64, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText(value: Double(model.count)))
-            }
-        }
+        .shadow(color: .black.opacity(0.4), radius: 6)
         .animation(Motion.standard, value: model.dhikr)
         .animation(Motion.standard, value: model.finished)
+    }
+
+    private var controls: some View {
+        Menu {
+            Picker("Style", selection: Binding(get: { style }, set: { s in
+                Haptics.flip(); withAnimation(Motion.standard) { style = s }
+            })) {
+                Section("Light that fills") {
+                    ForEach([TasbihStyle.water, .frosted, .ember]) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                }
+                Section("Things that grow") {
+                    ForEach([TasbihStyle.olive, .palm, .sidr, .wheat]) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                }
+                Section("The night") {
+                    Label(TasbihStyle.moon.title, systemImage: TasbihStyle.moon.symbol).tag(TasbihStyle.moon)
+                }
+            }
+            Picker("Count", selection: Binding(get: { model.mode }, set: { m in
+                Haptics.flip(); withAnimation(Motion.standard) { model.mode = m }
+            })) {
+                Text("After salah · 33 33 34").tag(TasbihModel.Mode.afterSalah)
+                Text("Free count").tag(TasbihModel.Mode.free)
+            }
+            Button("Start again", systemImage: "arrow.counterclockwise") {
+                Haptics.flip(); withAnimation(Motion.standard) { model.reset() }
+            }
+        } label: {
+            Image(systemName: style.symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background(GlassSurface(shape: Circle(), interactive: true))
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .accessibilityLabel("Tasbih style")
+    }
+
+    /// As Find My's distance: the count large, what it's out of dimmer, the Arabic beneath.
+    private var counter: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(model.finished ? "100" : "\(model.count)")
+                    .font(.system(size: 76, weight: .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .contentTransition(.numericText(value: Double(model.count)))
+                Text(model.mode == .free ? "" : model.finished ? "done" : "of \(model.target)")
+                    .font(.system(size: 40, weight: .regular))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+            Text(model.finished ? "ٱلْحَمْدُ لِلَّٰهِ" : model.dhikr.arabic)
+                .font(.system(size: 34, weight: .regular))
+                .foregroundStyle(.white.opacity(0.9))
+                .id(model.dhikr)
+                .transition(.opacity)
+            Text(style.note)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
+                .lineLimit(2)
+                .padding(.top, 4)
+        }
+        .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
+        .shadow(color: .black.opacity(0.3), radius: 12)
+        .animation(Motion.standard, value: model.dhikr)
+        .animation(Motion.standard, value: style)
     }
 }

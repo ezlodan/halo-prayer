@@ -1,0 +1,436 @@
+import SwiftUI
+
+/// Halo on iPhone: five places along the bottom, and the halo around the Dynamic Island on every
+/// one of them. Widgets stay on the Home and Lock Screens; inside, each part has room to be itself.
+struct RootTabs: View {
+    @EnvironmentObject var store: PhoneStore
+    @EnvironmentObject var niyyah: NiyyahModel
+    @AppStorage("tab") private var tab: HaloTab = .today
+
+    enum HaloTab: String { case today, niyyah, tasbih, qibla, sunnah }
+
+    var body: some View {
+        GeometryReader { outer in
+            let top = outer.safeAreaInsets.top
+            ZStack(alignment: .top) {
+                TabView(selection: Binding(get: { tab }, set: { t in if t != tab { Haptics.flip() }; tab = t })) {
+                    TodayScreen()
+                        .tabItem { Label("Today", systemImage: "sun.horizon.fill") }
+                        .tag(HaloTab.today)
+                    NiyyahScreen()
+                        .tabItem { Label("Niyyah", systemImage: "flame.fill") }
+                        .tag(HaloTab.niyyah)
+                    TasbihScreen()
+                        .tabItem { Label("Tasbih", systemImage: "drop.fill") }
+                        .tag(HaloTab.tasbih)
+                    QiblaScreen()
+                        .tabItem { Label("Qibla", systemImage: "location.north.line.fill") }
+                        .tag(HaloTab.qibla)
+                    SunnahScreen()
+                        .tabItem { Label("Sunnah", systemImage: "moon.stars.fill") }
+                        .tag(HaloTab.sunnah)
+                }
+                .tint(store.steadyPalette.accentColor)
+
+                IslandHalo(top: top) { withAnimation(Motion.standard) { tab = .today } }
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .onChange(of: niyyah.finishedAt) { _, f in if f != nil { tab = .niyyah } }
+        .onAppear {
+            // `-HaloTab tasbih|qibla|niyyah|sunnah|today` opens on that tab.
+            if let t = UserDefaults.standard.string(forKey: "HaloTab").flatMap(HaloTab.init) { tab = t }
+        }
+    }
+}
+
+/// The halo around the Dynamic Island, in the chosen style, over every tab. It glows with the
+/// current prayer's light and pulses as a prayer's time runs out; a tap brings you to Today.
+struct IslandHalo: View {
+    @EnvironmentObject var store: PhoneStore
+    let top: CGFloat
+    let tap: () -> Void
+
+    var body: some View {
+        GeometryReader { g in
+            let island = Island.rect(width: g.size.width, top: top)
+            ZStack(alignment: .top) {
+                NotchView(open: false, island: island, panel: island.size, showPlace: .constant(false))
+                    .allowsHitTesting(false)
+                Color.clear
+                    .frame(width: island.width + 30, height: island.maxY + 6)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: tap)
+                    .accessibilityLabel("Today")
+            }
+            .frame(width: g.size.width, height: g.size.height, alignment: .top)
+        }
+        .ignoresSafeArea()
+        // The wings of Detailed sit where the clock and battery would.
+        .statusBarHidden(store.islandStyle == .detailed)
+    }
+}
+
+// MARK: - Today
+
+/// Today, as Weather shows a city: the prayer you're in as the title over its own sky, the time
+/// left large, the sun's path over the city, and the day's times in one glass list.
+struct TodayScreen: View {
+    @EnvironmentObject var store: PhoneStore
+    @EnvironmentObject var scrub: ScrubModel
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var showPlace = false
+    @State private var showSettings = false
+
+    var body: some View {
+        let t = scrub.time ?? store.now
+        let palette = scrub.time.map(store.palette) ?? store.steadyPalette
+        GeometryReader { g in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    topBar
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                    if let today = store.today {
+                        hero(t: t, palette: palette)
+                            .padding(.horizontal, 22)
+                            .padding(.top, 22)
+                        stage(today, palette: palette, width: g.size.width)
+                            .padding(.top, 14)
+                        times(today, accent: palette.accentColor)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 6)
+                        Footer()
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 18)
+                            .padding(.bottom, 30)
+                    } else {
+                        EmptyLocationView()
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 120)
+                    }
+                }
+            }
+            .background(alignment: .top) {
+                // The current prayer's sky, falling into black below the city.
+                SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: reduceTransparency,
+                              highContrast: contrast == .increased)
+                    .frame(height: g.size.height * 0.75 + g.safeAreaInsets.top)
+                    .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.55),
+                                                 .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .ignoresSafeArea()
+                    .animation(Motion.slow, value: palette)
+            }
+            .background(Color.black.ignoresSafeArea())
+        }
+        .sheet(isPresented: $showPlace) { PlaceSheet().presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $showSettings) { SettingsSheet(showPlace: $showPlace) }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Button {
+                Haptics.flip(); showPlace = true
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "location.fill").font(.system(size: 11, weight: .semibold))
+                    Text(store.placeName).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                }
+                .foregroundStyle(.white.opacity(0.85))
+                .padding(.horizontal, 14)
+                .frame(height: 38)
+                .background(GlassCapsule(interactive: true))
+            }
+            .buttonStyle(PressDim())
+            Spacer()
+            Button {
+                Haptics.flip(); showSettings = true
+            } label: {
+                Image(systemName: "circle.dashed")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(GlassSurface(shape: Circle(), interactive: true))
+            }
+            .buttonStyle(PressDim())
+            .accessibilityLabel("Halo and settings")
+        }
+    }
+
+    /// The prayer as the title, the time left large beneath it, as Weather sets its temperature.
+    private func hero(t: Date, palette: Palette) -> some View {
+        let window = store.window(at: t)
+        let title: String = {
+            switch scrub.snapped {
+            case .lastThird: return "Last third"
+            case .midnight: return "Midnight"
+            default: return window?.title ?? ""
+            }
+        }()
+        let (big, small) = remaining(t, window: window)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(store.arrival.map { "\($0.title) has begun".uppercased() } ?? "NOW")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.65))
+            Text(title)
+                .font(.system(size: 40, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+                .contentTransition(.opacity)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(big)
+                    .font(.system(size: 64, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .contentTransition(.numericText())
+                Text(small)
+                    .font(.system(size: 22, weight: .regular, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+            .padding(.top, 2)
+            GlowBar(progress: window?.progress(at: t) ?? 0, color: palette.light(for: window), height: 3,
+                    animated: !scrub.isActive && scrub.time == nil, pulse: store.pulse)
+                .padding(.top, 10)
+            if let window {
+                Text(window.isWaiting ? "Begins at \(store.timeString(window.end))" : "Ends at \(store.timeString(window.end))")
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .padding(.top, 8)
+            }
+        }
+        .shadow(color: .black.opacity(0.25), radius: 8)
+        .animation(Motion.standard, value: title)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func remaining(_ t: Date, window: PrayerWindow?) -> (String, String) {
+        if scrub.isActive || scrub.time != nil { return (store.timeString(t), "") }
+        guard let window else { return ("", "") }
+        let s = max(0, Int(window.end.timeIntervalSince(store.now)))
+        let h = s / 3600, m = (s % 3600) / 60
+        let big = h > 0 ? "\(h)h \(m)m" : "\(max(1, m))m"
+        return (big, window.isWaiting ? "until \(window.kind.title)" : "left")
+    }
+
+    /// The sun's path over today's city, full width. Touch and drag to hold the sun.
+    private func stage(_ today: DaySchedule, palette: Palette, width: CGFloat) -> some View {
+        let height: CGFloat = 200
+        let scene = CGSize(width: width - 24, height: height)
+        let path = SunPath(size: scene, schedule: today)
+        let sun = path.point(scrub.time ?? store.now)
+        return ZStack(alignment: .top) {
+            SceneGround(palette: palette, schedule: today, size: scene, orbX: sun.x, orbAbove: sun.y < path.horizonY,
+                        candle: 0, warmth: 0)
+            PhoneSkyScene(schedule: today, palette: palette)
+        }
+        .frame(width: scene.width, height: height)
+        .padding(.horizontal, 12)
+    }
+
+    /// The day's times, one glass list; the one you're in lit with the accent.
+    private func times(_ today: DaySchedule, accent: Color) -> some View {
+        let current = store.window(at: store.now).flatMap { $0.isWaiting ? nil : $0.kind }
+        return VStack(spacing: 0) {
+            ForEach(Array(PrayerKind.allCases.enumerated()), id: \.element) { i, kind in
+                let on = kind == current
+                let past = today[kind] < store.now && !on
+                HStack(spacing: 14) {
+                    Image(systemName: kind.symbol)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(on ? accent : .white.opacity(0.55))
+                        .frame(width: 24)
+                    Text(kind.title)
+                        .font(.system(size: 17, weight: on ? .semibold : .regular, design: .rounded))
+                        .foregroundStyle(.white.opacity(past ? 0.5 : 1))
+                    Spacer()
+                    if on {
+                        Circle().fill(accent).frame(width: 6, height: 6)
+                            .shadow(color: accent, radius: 4)
+                    }
+                    Text(store.timeString(today[kind]))
+                        .font(.system(size: 17, weight: on ? .semibold : .regular, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(past ? 0.5 : 1))
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 52)
+                .background {
+                    if on {
+                        LinearGradient(colors: [accent.opacity(0.22), accent.opacity(0.04)], startPoint: .leading, endPoint: .trailing)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onLongPressGesture(minimumDuration: 0.12, maximumDistance: 24) {
+                } onPressingChanged: { down in
+                    if down { scrub.pin(.prayer(kind), store: store) } else { scrub.release() }
+                }
+                if i < PrayerKind.allCases.count - 1 {
+                    Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5).padding(.leading, 54)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
+    }
+}
+
+/// Halo's settings: the island's style and the quiet things, in a sheet from Today.
+struct SettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var showPlace: Bool
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 14) {
+                    IslandSection()
+                    SettingsSection(showPlace: Binding(get: { false }, set: { v in
+                        if v { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showPlace = true } }
+                    }))
+                    Footer()
+                }
+                .padding(16)
+            }
+            .navigationTitle("Halo")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationBackground(.black.opacity(0.6))
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+// MARK: - Niyyah
+
+/// Niyyah: name what you're about to do and hold to begin. The city sleeps until the intention
+/// lights it; the candle burns down across the time you gave it.
+struct NiyyahScreen: View {
+    @EnvironmentObject var store: PhoneStore
+    @EnvironmentObject var niyyah: NiyyahModel
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let palette = Palette.niyyah(warmth: niyyah.warmth)
+        GeometryReader { g in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("NIYYAH")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.6))
+                        Text(niyyah.session != nil ? "In progress" : niyyah.finished != nil ? "Done" : "Set an intention")
+                            .font(.system(size: 30, weight: .bold))
+                            .foregroundStyle(.white)
+                            .contentTransition(.opacity)
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.top, 14)
+
+                    if let today = store.today {
+                        stage(today, width: g.size.width)
+                            .padding(.top, 26)
+                    }
+
+                    Text("“Actions are only by intentions.” Name what you're about to do, give it time, and hold to begin. Halo keeps it with you, around the island and on the Lock Screen.")
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 22)
+                        .padding(.top, 24)
+                    Text("Bukhari 1")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.35))
+                        .padding(.horizontal, 22)
+                        .padding(.top, 4)
+                        .padding(.bottom, 30)
+                }
+            }
+            .background(alignment: .top) {
+                SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: reduceTransparency,
+                              highContrast: contrast == .increased)
+                    .frame(height: g.size.height * 0.8 + g.safeAreaInsets.top)
+                    .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.5),
+                                                 .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .ignoresSafeArea()
+                    .animation(Motion.slow, value: niyyah.warmth)
+            }
+            .background(Color.black.ignoresSafeArea())
+        }
+    }
+
+    /// The candle's arc over the sleeping city, the intention above it and the hold below.
+    private func stage(_ today: DaySchedule, width: CGFloat) -> some View {
+        let scene = CGSize(width: width - 24, height: PanelMetrics.scene)
+        let heat = niyyah.heat
+        return ZStack(alignment: .top) {
+            ZStack(alignment: .top) {
+                RadialGradient(colors: [Color(hex: 0xFFC068), Color(hex: 0xFF7A22).opacity(0.55),
+                                        Color(hex: 0xD04A14).opacity(0.22), .clear],
+                               center: .center, startRadius: 0, endRadius: 220)
+                    .frame(width: 460, height: 460)
+                    .scaleEffect(x: 1.15, y: 0.5 + 0.25 * heat)
+                    .offset(y: scene.height * SunPath.horizonRatio - 230)
+                    .opacity(heat)
+                    .blendMode(.plusLighter)
+                    .frame(width: scene.width, height: scene.height, alignment: .top)
+                    .allowsHitTesting(false)
+                SceneGround(palette: store.steadyPalette, schedule: today, size: scene,
+                            orbX: NiyyahArc.point(niyyah.sun(at: store.now), scene).x, orbAbove: true,
+                            candle: 1, warmth: niyyah.warmth)
+            }
+            .padding(.top, 8 + PanelMetrics.header + 4)
+            .padding(.horizontal, 12)
+            NiyyahSide(schedule: today)
+        }
+        .overlay(Embers())
+        .frame(height: 8 + PanelMetrics.header + 4 + PanelMetrics.scene + 8 + PanelMetrics.cards + 14, alignment: .top)
+    }
+}
+
+// MARK: - Sunnah
+
+/// The sunnah prayers of today, with why each matters a tap away.
+struct SunnahScreen: View {
+    @EnvironmentObject var store: PhoneStore
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("SUNNAH")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                    Text("Today")
+                        .font(.system(size: 30, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 14)
+                if store.today != nil {
+                    SunnahSection()
+                        .padding(.horizontal, 14)
+                        .padding(.top, 20)
+                } else {
+                    EmptyLocationView().frame(maxWidth: .infinity).padding(.top, 80)
+                }
+                Text("Tap a prayer when it's prayed. Touch and hold one for why it matters, or tap ⓘ for all of them. No streaks: the point is the prayer.")
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 22)
+                    .padding(.top, 18)
+                    .padding(.bottom, 30)
+            }
+        }
+        .background {
+            RadialGradient(colors: [store.steadyPalette.haloColor.opacity(0.22), .clear], center: .top,
+                           startRadius: 0, endRadius: 420)
+                .ignoresSafeArea()
+        }
+        .background(Color.black.ignoresSafeArea())
+    }
+}

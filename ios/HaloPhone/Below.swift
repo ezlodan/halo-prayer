@@ -24,25 +24,6 @@ final class SunnahStore: ObservableObject {
     }
 }
 
-/// Everything under the notch, on black: today's sunnah, the tasbih, the Qibla, and how the
-/// island looks. Each is one card in the notch's own card style; only the current moment and
-/// what you've done take the accent.
-struct BelowNotch: View {
-    @EnvironmentObject var store: PhoneStore
-    @Binding var showPlace: Bool
-
-    var body: some View {
-        LazyVStack(spacing: 14) {
-            if store.today != nil { SunnahSection().id("sunnah") }
-            TasbihCard().id("tasbih")
-            QiblaCard().id("qibla")
-            IslandSection().id("halo")
-            SettingsSection(showPlace: $showPlace)
-            Footer()
-        }
-    }
-}
-
 /// A card's title, as on the Mac widget: a filled symbol in the accent, the name, and a quiet
 /// note or a control on the right.
 struct SectionTitle<Accessory: View>: View {
@@ -267,7 +248,7 @@ struct IslandSection: View {
                     .accessibilityAddTraits(on ? [.isSelected] : [])
                 }
             }
-            Text("Tap the island or swipe the notch up to close it. Pull down to open it again.")
+            Text("The halo sits around the Dynamic Island on every screen, and in the Live Activity while a prayer's time runs.")
                 .font(HaloType.caption)
                 .foregroundStyle(.white.opacity(0.5))
                 .padding(.horizontal, 2)

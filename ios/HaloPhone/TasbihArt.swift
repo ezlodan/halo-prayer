@@ -2,12 +2,13 @@ import SwiftUI
 
 /// Everything the tasbih can be: liquid that fills, a tree that grows, or the moon waxing.
 enum TasbihStyle: String, CaseIterable, Identifiable {
-    case classic, ember, olive, palm, sidr, wheat, moon
+    case water, frosted, ember, olive, palm, sidr, wheat, moon
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .classic: "Water"
+        case .water: "Water"
+        case .frosted: "Glass"
         case .ember: "Ember"
         case .olive: "Olive"
         case .palm: "Date palm"
@@ -19,7 +20,8 @@ enum TasbihStyle: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .classic: "drop.fill"
+        case .water: "drop.fill"
+        case .frosted: "drop.halffull"
         case .ember: "flame.fill"
         case .olive, .sidr: "tree.fill"
         case .palm: "leaf.fill"
@@ -28,10 +30,10 @@ enum TasbihStyle: String, CaseIterable, Identifiable {
         }
     }
 
-    /// A line of why, shown quietly under the art when it's first chosen.
+    /// A line of why, shown quietly under the count.
     var note: String {
         switch self {
-        case .classic: "Alhamdulillah fills the scale. · Muslim 223"
+        case .water, .frosted: "Alhamdulillah fills the scale. · Muslim 223"
         case .ember: "Light upon light. · Quran 24:35"
         case .olive: "A blessed olive tree, neither of the east nor of the west. · Quran 24:35"
         case .palm: "SubhanAllahi wa bihamdihi plants a palm in Paradise. · Tirmidhi 3464"
@@ -41,8 +43,8 @@ enum TasbihStyle: String, CaseIterable, Identifiable {
         }
     }
 
-    var isLiquid: Bool { self == .classic || self == .ember }
-    var fluid: FluidStyle { self == .ember ? .ember : .classic }
+    var isLiquid: Bool { self == .water || self == .frosted || self == .ember }
+    var fluid: FluidStyle { self == .ember ? .ember : self == .frosted ? .frosted : .water }
 }
 
 extension TasbihModel {
@@ -342,64 +344,97 @@ struct TreeLayer: View {
 
 // MARK: - Moon
 
-/// The moon waxing across the hundred: a thin new crescent at the first tasbih, half by the
-/// second round, full at the end. Its halo widens with it, and the stars around it dim.
+/// The moon waxing across the hundred, drawn the way Apple draws space: deep black, fine
+/// stars, and a moon shaded by its own light. Grey highlands, the darker seas in their real
+/// places, the limb darkening toward the edge, a soft terminator, and the unlit side faintly
+/// there by earthshine.
 struct MoonLayer: View {
     let model: TasbihModel
     let t: Double
-    let glow: RGB
 
     var body: some View {
         let g = model.growth(at: t)
-        let phase = 0.07 + 0.43 * g
+        let phase = 0.06 + 0.44 * g
         GeometryReader { geo in
-            let c = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.4 + 6)
-            let r: CGFloat = 58
+            let r = min(geo.size.width, geo.size.height) * 0.3
+            let c = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.46)
             ZStack {
                 Canvas { ctx, size in
                     var rng = SeededRandom(seed: 3)
-                    for _ in 0..<44 {
-                        let p = CGPoint(x: CGFloat(rng.next()) * size.width, y: CGFloat(rng.next()) * size.height * 0.8)
-                        let d = hypot(p.x - c.x, p.y - c.y)
-                        guard d > r + 14 else { continue }
-                        let tw = 0.5 + 0.5 * sin(t * rng.range(0.6, 1.6) + rng.next() * 6)
-                        let a = (0.25 + 0.55 * tw) * (1 - 0.6 * g)
-                        let s = CGFloat(rng.range(0.6, 1.5))
+                    for _ in 0..<90 {
+                        let p = CGPoint(x: CGFloat(rng.next()) * size.width, y: CGFloat(rng.next()) * size.height)
+                        let s = CGFloat(rng.range(0.4, 1.3))
+                        let a = rng.range(0.15, 0.7) * (0.85 + 0.15 * sin(t * rng.range(0.4, 1.2) + rng.next() * 6))
+                        guard hypot(p.x - c.x, p.y - c.y) > r + 6 else { continue }
                         ctx.fill(Path(ellipseIn: CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s)), with: .color(.white.opacity(a)))
                     }
                     ctx.blendMode = .plusLighter
                     for (p, a) in model.motes(at: t, to: c) {
-                        let rr: CGFloat = 7
-                        ctx.fill(Path(ellipseIn: CGRect(x: p.x - rr, y: p.y - rr, width: rr * 2, height: rr * 2)),
-                                 with: .radialGradient(Gradient(colors: [Color(hex: 0xDDE4FF).opacity(0.6 * a), .clear]),
-                                                       center: p, startRadius: 0, endRadius: rr))
-                        ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.2, y: p.y - 1.2, width: 2.4, height: 2.4)),
-                                 with: .color(.white.opacity(a)))
+                        ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.1, y: p.y - 1.1, width: 2.2, height: 2.2)), with: .color(.white.opacity(a)))
+                        ctx.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)),
+                                 with: .radialGradient(Gradient(colors: [.white.opacity(0.25 * a), .clear]), center: p,
+                                                       startRadius: 0, endRadius: 6))
                     }
                 }
-                // The halo, widening as it fills.
-                Circle()
-                    .fill(RadialGradient(colors: [Color(hex: 0xDDE4FF).opacity(0.28 * g + 0.04), .clear],
-                                         center: .center, startRadius: r * 0.9, endRadius: r * (1.6 + 0.8 * g)))
-                    .frame(width: r * 5, height: r * 5)
-                    .position(c)
                 ZStack {
-                    // The dark of the moon, faintly lit by the earth.
-                    Circle().fill(Color(hex: 0x1C2033))
-                    Circle().fill(RadialGradient(colors: [.white.opacity(0.09), .clear], center: .init(x: 0.4, y: 0.35),
-                                                 startRadius: 0, endRadius: r))
-                    MoonLitShape(phase: phase)
-                        .fill(RadialGradient(colors: [Color(hex: 0xFBFAF3), Color(hex: 0xC9CCD8)],
-                                             center: .init(x: 0.6, y: 0.4), startRadius: 0, endRadius: r * 1.1))
-                        .shadow(color: Color(hex: 0xDDE4FF).opacity(0.8), radius: 8)
-                    Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
+                    // The unlit side, by earthshine.
+                    MoonFace(radius: r).opacity(0.07)
+                    // The lit side, its edge softened like a real terminator.
+                    MoonFace(radius: r)
+                        .mask(MoonLitShape(phase: phase).blur(radius: r * 0.035))
                 }
                 .frame(width: r * 2, height: r * 2)
+                .shadow(color: .white.opacity(0.06 + 0.1 * g), radius: 18)
                 .position(c)
                 .animation(Motion.slow, value: phase)
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// The full face of the moon: highlands, seas and a few bright craters, all soft gradients.
+struct MoonFace: View {
+    let radius: CGFloat
+
+    var body: some View {
+        Canvas { ctx, size in
+            let d = size.width, rect = CGRect(origin: .zero, size: size)
+            let disc = Path(ellipseIn: rect)
+            ctx.clip(to: disc)
+            // Highlands, lit from the front, darkening to the limb.
+            ctx.fill(disc, with: .radialGradient(Gradient(stops: [
+                .init(color: Color(hex: 0xEEEFF1), location: 0), .init(color: Color(hex: 0xD3D5DA), location: 0.6),
+                .init(color: Color(hex: 0x9A9DA6), location: 1)]),
+                center: CGPoint(x: d * 0.46, y: d * 0.44), startRadius: 0, endRadius: d * 0.56))
+            // The seas, where they are: Imbrium, Serenitatis, Tranquillitatis, Crisium,
+            // Procellarum, Nubium, Fecunditatis.
+            let seas: [(CGFloat, CGFloat, CGFloat, CGFloat, Double)] = [
+                (0.38, 0.30, 0.17, 0.13, 0.55), (0.56, 0.32, 0.09, 0.08, 0.5), (0.63, 0.44, 0.11, 0.08, 0.5),
+                (0.80, 0.36, 0.06, 0.05, 0.55), (0.22, 0.50, 0.13, 0.22, 0.42), (0.42, 0.66, 0.10, 0.07, 0.38),
+                (0.72, 0.58, 0.07, 0.09, 0.4), (0.50, 0.48, 0.06, 0.05, 0.35)]
+            ctx.drawLayer { l in
+                l.addFilter(.blur(radius: d * 0.025))
+                for s in seas {
+                    let e = CGRect(x: (s.0 - s.2) * d, y: (s.1 - s.3) * d, width: s.2 * 2 * d, height: s.3 * 2 * d)
+                    l.fill(Path(ellipseIn: e), with: .radialGradient(
+                        Gradient(colors: [Color(hex: 0x7C808B).opacity(s.4), Color(hex: 0x8A8E98).opacity(s.4 * 0.5), .clear]),
+                        center: CGPoint(x: e.midX, y: e.midY), startRadius: 0, endRadius: max(e.width, e.height) * 0.6))
+                }
+            }
+            // Tycho and Copernicus: small bright craters with a faint ray of light.
+            for (x, y, k) in [(0.44, 0.82, 1.0), (0.33, 0.47, 0.7), (0.24, 0.40, 0.5)] as [(CGFloat, CGFloat, Double)] {
+                let p = CGPoint(x: x * d, y: y * d), rr = d * 0.018
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - rr * 3, y: p.y - rr * 3, width: rr * 6, height: rr * 6)),
+                         with: .radialGradient(Gradient(colors: [.white.opacity(0.25 * k), .clear]), center: p, startRadius: 0, endRadius: rr * 3))
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - rr, y: p.y - rr, width: rr * 2, height: rr * 2)),
+                         with: .radialGradient(Gradient(colors: [.white.opacity(0.8 * k), Color(hex: 0xBFC2C9).opacity(0.4)]),
+                                               center: p, startRadius: 0, endRadius: rr))
+            }
+            // The limb: a last soft darkening at the very edge.
+            ctx.stroke(disc, with: .color(.black.opacity(0.18)), lineWidth: d * 0.02)
+        }
+        .frame(width: radius * 2, height: radius * 2)
     }
 }
 

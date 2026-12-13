@@ -49,6 +49,12 @@ enum Haptics {
         Engine.shared.play(events)
     }
 
+    /// Finding the Qibla, as Find My finds an item: one pulse, heavier and sharper the closer you face.
+    static func qibla(_ closeness: Double) {
+        let c = Float(max(0, min(1, closeness)))
+        Engine.shared.play([Engine.tap(0, 0.25 + 0.75 * c * c, 0.2 + 0.6 * c)])
+    }
+
     /// One drop landing in the tasbih's water: firmer as the round fills.
     static func droplet(progress: Double) {
         Engine.shared.play([Engine.tap(0, Float(0.4 + 0.4 * progress), Float(0.25 + 0.3 * progress)),
