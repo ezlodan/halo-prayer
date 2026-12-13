@@ -203,7 +203,7 @@ struct HaloWidget: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
-        .padding(.horizontal, 2)
+        .padding(.horizontal, short ? 5 : 2)
         .opacity(c.started || done ? 1 : 0.6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .modifier(CardBody(accent: done ? accent : nil))

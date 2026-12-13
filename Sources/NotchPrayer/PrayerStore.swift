@@ -292,27 +292,13 @@ final class PrayerStore: ObservableObject {
 
     func window(at t: Date) -> PrayerWindow? { today?.window(at: t) }
 
-    func countdownLong(to date: Date) -> String {
-        let s = max(0, Int(date.timeIntervalSince(now)))
-        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
-        if h > 0 { return "\(h) hr, \(m) min left" }
-        if m > 0 { return "\(m) min, \(sec) sec left" }
-        return "\(sec) sec left"
-    }
-
     /// True in the last ten minutes of a window.
     var isApproaching: Bool {
         guard let w = window(at: now) else { return false }
         return w.end.timeIntervalSince(now) <= 600
     }
 
-    func countdown(to date: Date, compact: Bool) -> String {
-        let s = max(0, Int(date.timeIntervalSince(now)))
-        let h = s / 3600, m = (s % 3600) / 60
-        if s < 60 { return compact ? "\(s)s" : "\(s) sec" }
-        if h == 0 { return compact ? "\(m)m" : "\(m) min" }
-        return String(format: "%dh %02dm", h, m)
-    }
+    func countdown(to date: Date) -> String { TimeSpan.text(date.timeIntervalSince(now)) }
 
     nonisolated(unsafe) static let timeFormatter: DateFormatter = {
         let f = DateFormatter()

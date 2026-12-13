@@ -863,7 +863,7 @@ private struct MiniNotch: View {
                         Text(window?.title ?? "Asr")
                             .frame(width: wing)
                         Color.clear.frame(width: notch.width)
-                        Text(window.map { store.countdown(to: $0.end, compact: true) } ?? "1h 20m")
+                        Text(window.map { store.countdown(to: $0.end) } ?? "1h 20m")
                             .monospacedDigit()
                             .frame(width: wing)
                     }

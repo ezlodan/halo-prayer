@@ -36,7 +36,7 @@ struct SkyScene: View {
                         .opacity(1 - rise)
                 }
 
-                // Kept fully inside the window, however wide the label gets (e.g. "LAST THIRD · 3:41 AM").
+                // Kept fully inside the window, however wide the label gets (e.g. "Last third · 3:41 AM").
                 let half = labelWidth / 2 + 2
                 SunLabel(text: label(t), snapped: scrub.snapped != nil, visible: scrub.isActive)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = $0 }
@@ -170,9 +170,9 @@ struct SunLabel: View {
     let visible: Bool
 
     var body: some View {
-        Text(snapped ? text.uppercased() : text)
-            .font(.system(size: 9.5, weight: snapped ? .semibold : .medium, design: .monospaced))
-            .tracking(snapped ? 0.5 : 0)
+        Text(text)
+            .font(.system(size: 10, weight: snapped ? .semibold : .medium, design: .rounded))
+            .monospacedDigit()
             .foregroundStyle(.white.opacity(snapped ? 1 : 0.8))
             .padding(.horizontal, snapped ? 8 : 0)
             .padding(.vertical, snapped ? 3 : 0)

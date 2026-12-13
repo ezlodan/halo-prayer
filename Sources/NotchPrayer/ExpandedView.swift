@@ -94,7 +94,7 @@ struct ExpandedView: View {
     private func locationButton(high: Bool) -> some View {
         HStack(spacing: 4) {
             Image(systemName: "location.fill").font(.system(size: 8.5, weight: .semibold))
-            Text(store.placeName).lineLimit(1).truncationMode(.tail)
+            Text(store.placeName).lineLimit(1).minimumScaleFactor(0.8).truncationMode(.tail)
                 .contentTransition(.opacity)
                 .animation(Motion.standard, value: store.placeName)
             Image(systemName: "chevron.down").font(.system(size: 7.5, weight: .bold))
@@ -154,13 +154,12 @@ struct ExpandedView: View {
         if scrub.isActive {
             let s = Int(t.timeIntervalSince(store.now)), a = abs(s)
             if a < 60 { return "now" }
-            let h = a / 3600, m = (a % 3600) / 60
-            let body = h > 0 ? "\(h) hr \(m) min" : "\(m) min"
-            return s > 0 ? "in \(body)" : "\(body) ago"
+            let span = TimeSpan.text(Double(a))
+            return s > 0 ? "in \(span)" : "\(span) ago"
         }
         if let a = store.arrival { return "\(a.title) has begun" }
         guard let window else { return "" }
-        let left = store.countdown(to: window.end, compact: false)
+        let left = store.countdown(to: window.end)
         return window.isWaiting ? "in \(left)" : "\(left) left"
     }
 }

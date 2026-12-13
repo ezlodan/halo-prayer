@@ -13,21 +13,25 @@ struct CollapsedView: View {
         // niyyah runs they share the notch: the prayer on the left, the niyyah on the right.
         let window = store.window(at: store.now)
         let accent = palette.light(for: window)
-        let name = switch state.fast {
-        case .suhoor: "Suhoor ends"
-        case .iftar: "Iftar"
-        case nil: window?.title ?? "Locating"
-        }
-        let time = window.map { store.countdown(to: $0.end, compact: true) } ?? ""
-        let left = state.fast == nil ? time : "in \(time)"
+        let name = window?.title ?? "Locating"
+        let left = window.map { store.countdown(to: $0.end) } ?? ""
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 if let session = niyyah.session, state.hasNiyyah {
-                    pair(name, left)
+                    switch state.fast {
+                    case .suhoor: pair("Suhoor", "ends in \(left)")
+                    case .iftar: pair("Iftar", "in \(left)")
+                    case nil: pair(name, left)
+                    }
                     Color.clear.frame(width: state.notchSize.width)
-                    pair(session.text.isEmpty ? "Niyyah" : session.text, store.countdown(to: session.end, compact: true))
+                    pair(session.text.isEmpty ? "Niyyah" : session.text, store.countdown(to: session.end))
                 } else {
-                    wing(name)
+                    // "Suhoor ends in | 41m" and "Iftar in | 2h 14m", read across the notch.
+                    switch state.fast {
+                    case .suhoor: pair("Suhoor", "ends in")
+                    case .iftar: wing("Iftar in")
+                    case nil: wing(name)
+                    }
                     Color.clear.frame(width: state.notchSize.width)
                     wing(left, counts: true)
                 }
@@ -76,6 +80,7 @@ struct CollapsedView: View {
                 .monospacedDigit()
                 .foregroundStyle(.white.opacity(0.7))
                 .contentTransition(.numericText(countsDown: true))
+                .minimumScaleFactor(0.8)
         }
         .lineLimit(1)
         .truncationMode(.tail)
