@@ -98,48 +98,52 @@ enum Haptics {
     }
 }
 
-/// The intro's own haptics: a few single taps that accompany the choir. Never a train: each
-/// moment is one actuation, and light taps stay clear of the accents.
+/// The intro's own haptics, in time with the choir. Every tap is the strongest the trackpad
+/// makes, but each stays a tap of its own: closer together than about 50 ms they blur into a
+/// buzz, so nothing here comes near that except the two hits of an accent.
 @MainActor
 enum IntroHaptics {
     private static let queue = DispatchQueue(label: "intro.haptics", qos: .userInteractive)
-    private static var last: TimeInterval = 0
-    /// No light tap before this, so each accent stands alone.
+    /// No sweep tap before this, so each accent stands alone.
     private static var quietUntil: TimeInterval = 0
 
     /// Set by `--haptic-test` to print what fires, and at what system uptime.
     static var log: (@Sendable (TimeInterval, String) -> Void)?
 
-    /// An hour of the day going by: light while the sun is slow, medium at its fastest.
-    static func tick(speed: Double) {
+    /// One tap of the sweep.
+    static func tick() {
         guard ProcessInfo.processInfo.systemUptime >= quietUntil else { return }
-        tap("hour", speed > 0.5 ? 4 : 3, fallback: .alignment)
+        tap("sweep", fallback: .generic)
     }
 
-    /// The sun clearing the skyline, or setting behind it, as the chord changes: one firm tap.
-    static func pulse() { tap("chord", 5, fallback: .generic, quiet: 0.15) }
+    /// The sun clearing the skyline, or setting behind it, as the chord changes: a double tap.
+    static func pulse() { tap("chord", count: 2, spacing: 0.04, fallback: .levelChange, quiet: 0.14) }
 
-    /// The sky landing on now, with the bell: one deep tap, the heaviest of the intro.
-    static func land() { tap("landing", 6, strength: 1, fallback: .levelChange, quiet: 0.2) }
+    /// The sky landing on now, with the bell: a wider double tap, so it feels heavier still.
+    static func land() { tap("landing", count: 2, spacing: 0.055, fallback: .levelChange, quiet: 0.2) }
 
     /// The setup card settling.
-    static func card() { tap("card", 3, fallback: .alignment) }
+    static func card() { tap("card", 4, strength: 0, fallback: .alignment) }
 
     /// Fires off the main thread, so drawing the intro can't delay it.
-    private static func tap(_ name: String, _ waveform: Int32, strength: Float = 0,
-                            fallback: NSHapticFeedbackManager.FeedbackPattern, quiet: TimeInterval = 0) {
-        let now = ProcessInfo.processInfo.systemUptime
-        guard now - last >= 0.03 else { return }
-        last = now
-        quietUntil = now + quiet
+    private static func tap(_ name: String, _ waveform: Int32 = 6, strength: Float = 2, count: Int = 1,
+                            spacing: TimeInterval = 0, fallback: NSHapticFeedbackManager.FeedbackPattern,
+                            quiet: TimeInterval = 0) {
+        let first = ProcessInfo.processInfo.systemUptime
+        quietUntil = max(quietUntil, first + quiet)
         let log = log
         queue.async {
-            let at = ProcessInfo.processInfo.systemUptime
-            let fired = TrackpadActuator.shared.fire(waveform, strength: strength, length: strength)
-            log?(at, "\(name): " + (fired ? "id \(waveform), strength \(strength)" : "public API fallback"))
-            guard !fired else { return }
-            DispatchQueue.main.async {
-                NSHapticFeedbackManager.defaultPerformer.perform(fallback, performanceTime: .now)
+            for i in 0..<count {
+                let wait = first + spacing * Double(i) - ProcessInfo.processInfo.systemUptime
+                if wait > 0 { Thread.sleep(forTimeInterval: wait) }
+                let at = ProcessInfo.processInfo.systemUptime
+                let fired = TrackpadActuator.shared.fire(waveform, strength: strength, length: strength)
+                log?(at, "\(name) \(i + 1)/\(count): " + (fired ? "id \(waveform), strength \(strength)" : "public API fallback"))
+                guard !fired else { continue }
+                DispatchQueue.main.async {
+                    NSHapticFeedbackManager.defaultPerformer.perform(fallback, performanceTime: .now)
+                }
+                return
             }
         }
     }
