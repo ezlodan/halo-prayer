@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 
 /// The intro's choir: one soft "aah" chord that swells and brightens with the sun, eases down
 /// into dusk, and fades out exactly as the setup card fades in. Made entirely from oscillators
@@ -18,6 +19,13 @@ final class IntroSound: @unchecked Sendable {
         var cardIn, cardDone: Double
     }
 
+    /// `log show --predicate 'subsystem == "com.weeklybuild.notchprayer"'` tells how it went.
+    private static let logger = Logger(subsystem: "com.weeklybuild.notchprayer", category: "intro")
+    private static func note(_ text: String, _ log: (@Sendable (String) -> Void)?) {
+        logger.notice("\(text, privacy: .public)")
+        log?(text)
+    }
+
     private static let rate: Double = 44_100
     private static let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!
 
@@ -35,7 +43,7 @@ final class IntroSound: @unchecked Sendable {
     /// Renders the sound and starts the audio device, so that `play` can be exact. The intro
     /// waits for this before its clock starts, but never for more than a second.
     func prepare(_ cues: Cues, log: (@Sendable (String) -> Void)? = nil) async {
-        guard Self.isOn else { log?("Sound is off (introSound = false)."); return }
+        guard Self.isOn else { Self.note("Sound is off (introSound = false).", log); return }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await withCheckedContinuation { done in self.queue.async { self.load(cues, log: log); done.resume() } } }
             group.addTask { try? await Task.sleep(for: .seconds(1)) }
@@ -55,12 +63,11 @@ final class IntroSound: @unchecked Sendable {
                 wired = true
             }
             if !engine.isRunning { try engine.start() }
-            log?(String(format: "Ready in %.0f ms: %.2f s of sound, peak %.1f dBFS, output delay %.1f ms.",
+            Self.note(String(format: "Ready in %.0f ms: %.2f s of sound, peak %.1f dBFS, output delay %.1f ms.",
                         (ProcessInfo.processInfo.systemUptime - began) * 1000, Double(sound.frameLength) / Self.rate,
-                        20 * log10(Self.peak(of: sound)), engine.outputNode.presentationLatency * 1000))
+                        20 * log10(Self.peak(of: sound)), engine.outputNode.presentationLatency * 1000), log)
         } catch {
-            log?("Intro sound failed: \(error)")
-            NSLog("Intro sound: \(error)")
+            Self.note("Intro sound failed: \(error)", log)
         }
     }
 
@@ -68,8 +75,13 @@ final class IntroSound: @unchecked Sendable {
     /// that has already passed, it joins in at the right place; the opening is silent.
     func play(zero: TimeInterval, log: (@Sendable (String) -> Void)? = nil) {
         queue.async { [self] in
-            guard let buffer, engine.isRunning else { return }
-            log?(String(format: "Playing from %.3f s.", start(buffer, zero: zero)))
+            guard let buffer, engine.isRunning else {
+                Self.note("Not playing: \(buffer == nil ? "nothing rendered" : "the audio engine isn't running").", log)
+                return
+            }
+            let from = start(buffer, zero: zero)
+            Self.note(String(format: "Playing from %.3f s; picture's zero in %.0f ms.", from,
+                             (zero - ProcessInfo.processInfo.systemUptime) * 1000), log)
         }
     }
 
