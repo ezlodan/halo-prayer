@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // `--toggle-ramadan`: the same as its menu item.
         if args.contains("--toggle-ramadan") { DispatchQueue.main.async { self.toggleRamadan() } }
         if args.contains("--niyyah-side") { notch.niyyah.isShowing = true }
+        if let i = args.firstIndex(of: "--niyyah-minutes"), i + 1 < args.count, let m = Int(args[i + 1]) { notch.niyyah.preset(minutes: m) }
         // `--niyyah-type`: puts the cursor in the intention field for half a second.
         if args.contains("--niyyah-type") {
             let model = notch.niyyah
@@ -102,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
 
         if let next = store.nextPrayer {
-            let title = "\(next.kind.title) at \(store.timeString(next.time))  ·  in \(store.countdown(to: next.time, compact: true))"
+            let title = "\(next.kind.title) at \(store.timeString(next.time))  ·  in \(store.countdown(to: next.time))"
             menu.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
         }
         let place = NSMenuItem(title: store.placeName, action: nil, keyEquivalent: "")
@@ -152,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu()
         menu.addItem(styleItem)
-        let reminders = NSMenuItem(title: "Halo reminders", action: #selector(toggleReminders), keyEquivalent: "")
+        let reminders = NSMenuItem(title: "Halo Reminders", action: #selector(toggleReminders), keyEquivalent: "")
         reminders.target = self
         reminders.state = Reminders.isOn ? .on : .off
         reminders.toolTip = "A soft signal 10 and 5 minutes before each prayer's time ends."
