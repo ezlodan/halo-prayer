@@ -248,6 +248,8 @@ struct WaterCanvas: View {
             for d in model.drops where t >= d.tapped && t < d.lands {
                 let a = t - d.tapped
                 let y = d.y0 + 0.5 * TasbihModel.gravity * CGFloat(a * a)
+                // The water may have risen to meet it before it was due to land.
+                guard y < surface(d.x) else { continue }
                 let v = TasbihModel.gravity * CGFloat(a)
                 let stretch = min(14, 4 + v / 120)
                 let c = color(round: d.round)

@@ -117,7 +117,7 @@ struct TodayView: View {
                         .monospacedDigit()
                         .foregroundStyle(.white)
                 }
-                .opacity(past ? 0.6 : 1)
+                .opacity(past ? 0.8 : 1)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .glassCard(radius: 18, tint: isNow ? accent : nil, scrim: true)
