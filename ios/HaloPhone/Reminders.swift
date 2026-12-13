@@ -49,7 +49,7 @@ final class Reminders: ObservableObject {
         let center = UNUserNotificationCenter.current()
         center.getPendingNotificationRequests { pending in
             let ours = pending.map(\.identifier).filter { $0.hasPrefix("prayer.") }
-            center.removePendingNotificationRequests(withIdentifiers: ours)
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ours)
         }
         guard !enabled.isEmpty, let settings = HaloSettings.load(from: store.defaults) else { return }
         let now = Date()
