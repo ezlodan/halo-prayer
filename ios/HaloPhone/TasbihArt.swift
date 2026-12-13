@@ -376,19 +376,18 @@ struct MoonFace: View {
             let disc = Path(ellipseIn: CGRect(origin: .zero, size: size))
             ctx.clip(to: disc)
             ctx.fill(disc, with: .radialGradient(Gradient(stops: [
-                .init(color: RGB(0xFBFBFC).color, location: 0), .init(color: RGB(0xE6E8ED).color, location: 0.55),
+                .init(color: RGB(0xECEEF2).color, location: 0), .init(color: RGB(0xE4E7EC).color, location: 0.55),
                 .init(color: RGB(0xBCC1CC).color, location: 0.86), .init(color: RGB(0x858B99).color, location: 1)]),
                 center: CGPoint(x: d * 0.5, y: d * 0.47), startRadius: 0, endRadius: d * 0.53))
-            // Procellarum and Imbrium running into Serenitatis, Tranquillitatis and Fecunditatis, as
-            // one connected shade; Crisium and Nubium apart.
+            // The seas as one soft shade across the upper face, with no gaps between patches that
+            // would read as glowing spots.
             var sea = Path()
-            for (x, y, w, h) in [(0.36, 0.30, 0.30, 0.24), (0.24, 0.46, 0.22, 0.34), (0.55, 0.32, 0.19, 0.17), (0.64, 0.45, 0.23, 0.17),
-                                 (0.73, 0.58, 0.13, 0.19), (0.40, 0.66, 0.24, 0.16), (0.80, 0.34, 0.11, 0.09)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+            for (x, y, w, h) in [(0.34, 0.36, 0.34, 0.34), (0.52, 0.36, 0.34, 0.24), (0.68, 0.44, 0.26, 0.24)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
                 sea.addEllipse(in: CGRect(x: (x - w / 2) * d, y: (y - h / 2) * d, width: w * d, height: h * d))
             }
             ctx.drawLayer { l in
-                l.opacity = 0.13
-                l.addFilter(.blur(radius: d * 0.034))
+                l.opacity = 0.1
+                l.addFilter(.blur(radius: d * 0.05))
                 l.fill(sea, with: .color(RGB(0x4A5468).color))
             }
         }
