@@ -26,6 +26,8 @@ codesign --verify --deep --strict "$BUILT"
 pkill -x NotchPrayer 2>/dev/null || true
 sleep 0.5
 rm -rf "$APP"
-ditto "$BUILT" "$APP"
+# Moved, not copied: a second copy on disk would register as a second Halo widget.
+mv "$BUILT" "$APP"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$PWD/$BUILT" 2>/dev/null || true
 open "$APP"
 echo "Installed: $APP"
