@@ -119,6 +119,11 @@ extension Palette {
     var bottom: Color { skyBottom.color }
     var glowColor: Color { glow.color }
     var accentColor: Color { accent.color }
+
+    /// The colour of a window's progress light: the accent, dimmed while only waiting for Fajr.
+    func light(for window: PrayerWindow?) -> Color {
+        window?.isWaiting == true ? accent.mix(RGB(0x05061A), 0.45).color : accentColor
+    }
 }
 
 extension Palette {
@@ -166,6 +171,9 @@ enum Motion {
     static let slow = eased(slowTime)
 
     static let open = eased(0.5)
+    /// The halo's pulse: up in `slow`, then this long to fade.
+    static let fadeTime = 1.8
+    static let fade = eased(fadeTime)
     static let close = standard
 
     /// The sky, glass, rim and open content appear at once on open: the growing notch outline

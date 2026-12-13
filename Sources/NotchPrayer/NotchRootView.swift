@@ -5,15 +5,16 @@ struct NotchRootView: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var state: NotchState
     @EnvironmentObject var scrub: ScrubModel
+    @EnvironmentObject var niyyah: NiyyahModel
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let expanded = state.isExpanded
-        let minimal = state.minimal && !expanded
+        let bare = state.isBare && !expanded
         let size = expanded ? state.expandedSize : state.collapsedSize
-        let flare: CGFloat = expanded ? 14 : (minimal ? 0 : 7)
-        let radius: CGFloat = expanded ? 30 : (minimal ? 12 : NotchState.closedRadius)
+        let flare: CGFloat = expanded ? 14 : (bare ? 0 : 7)
+        let radius: CGFloat = expanded ? 30 : (bare ? 12 : NotchState.closedRadius)
         let high = contrast == .increased
         // While scrubbing, the whole notch takes on the colours of the moment under the cursor.
         // Outside a scrub the colours step once a minute, not every second: a colour change
@@ -21,7 +22,10 @@ struct NotchRootView: View {
         // visible difference.
         let minute = Date(timeIntervalSinceReferenceDate: (store.now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
         let steady = store.palette(at: minute)
-        let palette = scrub.time.map(store.palette) ?? steady
+        // A prayer's arrival takes the notch, whatever was showing.
+        let showsNiyyah = expanded && niyyah.isShowing && !state.isArrival
+        let prayerPalette = scrub.time.map(store.palette) ?? steady
+        let palette = showsNiyyah ? .niyyah(warmth: niyyah.warmth) : prayerPalette
         let shape = NotchShape(topRadius: flare, bottomRadius: radius)
         let glassStyle = state.glassFade && !reduceTransparency && !high
         let glassFade = expanded && glassStyle
@@ -37,7 +41,8 @@ struct NotchRootView: View {
             // with the scene instead of matching it exactly.
             NotchGlow(shape: shape, size: outer, color: palette.accent.mix(palette.skyBottom, 0.35).color,
                       radius: expanded ? 13 : 8, drop: expanded ? 5 : 3,
-                      opacity: expanded ? 0.34 : (minimal ? 0 : (store.isApproaching ? 0.15 : 0.07)))
+                      opacity: (expanded ? 0.34 : (bare ? 0 : (store.isApproaching ? 0.15 : 0.07)))
+                          + (bare ? 0 : 0.5) * store.pulse + (showsNiyyah ? 0.4 * niyyah.heat : 0))
 
             ZStack {
                 // Kept in place while closed (hidden), not inserted on open: an inserted view gets
@@ -51,8 +56,8 @@ struct NotchRootView: View {
                                                 removal: .opacity.animation(Motion.quick.delay(Motion.standardTime))))
                 }
                 ZStack {
-                    // In the minimal style the closed notch is just the hardware notch: nothing drawn.
-                    shape.fill(Color.black).opacity(minimal ? 0 : 1)
+                    // In the minimal and tiny styles the closed notch is just the hardware notch: nothing drawn.
+                    shape.fill(Color.black).opacity(bare ? 0 : 1)
                     if expanded {
                         SkyBackground(palette: palette, notchHeight: state.notchSize.height,
                                       reduceTransparency: reduceTransparency, highContrast: high)
@@ -90,7 +95,7 @@ struct NotchRootView: View {
                     // uncovers it, so the open is one motion instead of a squeeze then a fill.
                     // The clip sits on the container below: a view that is just being inserted
                     // gets its final frame at once, so a clip of its own would not grow.
-                    ExpandedView(palette: palette, glassFade: glassFade)
+                    ExpandedView(palette: palette, prayerPalette: prayerPalette, glassFade: glassFade, showsNiyyah: showsNiyyah)
                         .frame(width: state.expandedSize.width, height: state.expandedSize.height, alignment: .top)
                         .transition(Motion.reveal)
                 }
@@ -102,12 +107,12 @@ struct NotchRootView: View {
             // outside the hardware notch and glow past its outline, so a clip to the notch shape
             // would cut them away.
             ZStack(alignment: .top) {
-                if minimal {
-                    MinimalCollapsedView(palette: palette)
-                        .transition(Motion.collapsedLayer)
-                } else if !expanded {
-                    CollapsedView(palette: palette)
-                        .transition(Motion.collapsedLayer)
+                if !expanded {
+                    switch state.closedStyle {
+                    case .detailed: CollapsedView(palette: palette).transition(Motion.collapsedLayer)
+                    case .minimal: MinimalCollapsedView(palette: palette).transition(Motion.collapsedLayer)
+                    case .tiny: TinyCollapsedView(palette: palette).transition(Motion.collapsedLayer)
+                    }
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
@@ -117,6 +122,7 @@ struct NotchRootView: View {
         // Each minute's small step in colour, and the bigger one when the place changes, fades.
         // Between steps nothing runs.
         .animation(Motion.slow, value: steady)
+        .animation(Motion.standard, value: showsNiyyah)
         .animation(Motion.slow, value: store.isApproaching)
         .environment(\.colorScheme, .dark)
     }
@@ -174,7 +180,7 @@ struct GlassNotchBase: View {
             }
         } else {
             ZStack {
-                SystemGlass(closed: NotchShape(topRadius: state.minimal ? 0 : 7, bottomRadius: state.minimal ? 12 : NotchState.closedRadius),
+                SystemGlass(closed: NotchShape(topRadius: state.isBare ? 0 : 7, bottomRadius: state.isBare ? 12 : NotchState.closedRadius),
                             open: NotchShape(topRadius: 14, bottomRadius: 30),
                             closedHeight: state.collapsedSize.height, openHeight: state.expandedSize.height,
                             tint: tint, visible: visible)

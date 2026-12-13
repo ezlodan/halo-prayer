@@ -530,7 +530,8 @@ private struct SetupCard: View {
     @ObservedObject var state: NotchState
     let onFinish: (Bool) -> Void
 
-    @ViewState private var step = 0
+    /// `-setup.step 1` opens on the second step, for checking it.
+    @ViewState private var step = UserDefaults.standard.integer(forKey: "setup.step")
     @ViewState private var city = ""
     @ViewState private var cityFailed = false
     @ViewState private var openAtLogin = true
@@ -697,12 +698,13 @@ private struct SetupCard: View {
         return VStack(alignment: .leading, spacing: 0) {
             heading("Make it yours", "How the notch looks when it's closed.")
             HStack(spacing: 10) {
-                StyleTile(title: "Detailed", selected: !state.minimal) {
-                    MiniNotch(store: store, minimal: false, accent: palette.accentColor)
-                } action: { withAnimation(Motion.standard) { state.minimal = false } }
-                StyleTile(title: "Minimal", selected: state.minimal) {
-                    MiniNotch(store: store, minimal: true, accent: palette.accentColor)
-                } action: { withAnimation(Motion.standard) { state.minimal = true } }
+                ForEach(ClosedStyle.allCases, id: \.self) { style in
+                    StyleTile(title: style.title, selected: state.closedStyle == style) {
+                        MiniNotch(store: store, style: style, accent: palette.accentColor)
+                            .scaleEffect(0.8, anchor: .top)
+                            .frame(minWidth: 0, maxWidth: .infinity)
+                    } action: { withAnimation(Motion.standard) { state.closedStyle = style } }
+                }
             }
             .padding(.top, 12)
             HStack {
@@ -818,11 +820,10 @@ private struct StyleTile<Preview: View>: View {
     }
 }
 
-/// The closed notch at about 60% size, live: the prayer and time left with a bar, or only
-/// the thin line tracing the notch.
+/// The closed notch at about 60% size, live, in each of the closed styles.
 private struct MiniNotch: View {
     @ObservedObject var store: PrayerStore
-    let minimal: Bool
+    let style: ClosedStyle
     let accent: Color
 
     private let notch = CGSize(width: 96, height: 19)
@@ -830,8 +831,18 @@ private struct MiniNotch: View {
 
     var body: some View {
         let window = store.window(at: store.now)
-        let progress = window?.progress ?? 0
-        if minimal {
+        let progress = window?.progress(at: store.now) ?? 0
+        if style == .tiny {
+            ZStack(alignment: .top) {
+                NotchShape(topRadius: 0, bottomRadius: 7)
+                    .fill(Color.black)
+                LightCapsule(progress: progress, color: accent, width: 2, still: true)
+                    .frame(height: notch.height * 2 / 3)
+                    .frame(width: notch.width, height: notch.height, alignment: .trailing)
+                    .offset(x: 6)
+            }
+            .frame(width: notch.width, height: notch.height)
+        } else if style == .minimal {
             ZStack(alignment: .top) {
                 NotchShape(topRadius: 0, bottomRadius: 7)
                     .fill(Color.black)
@@ -849,7 +860,7 @@ private struct MiniNotch: View {
                     .fill(Color.black)
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
-                        Text(window?.kind.windowTitle ?? "Asr")
+                        Text(window?.title ?? "Asr")
                             .frame(width: wing)
                         Color.clear.frame(width: notch.width)
                         Text(window.map { store.countdown(to: $0.end, compact: true) } ?? "1h 20m")
@@ -861,7 +872,7 @@ private struct MiniNotch: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(height: notch.height)
-                    GlowBar(progress: 1 - progress, color: accent, height: 1.4, animated: false, drop: 1, bloom: 0.6)
+                    GlowBar(progress: progress, color: accent, height: 1.4, animated: false, drop: 1, bloom: 0.6)
                         .padding(.horizontal, 10)
                         .frame(height: 3.5, alignment: .bottom)
                 }

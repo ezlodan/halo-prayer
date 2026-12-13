@@ -1,14 +1,19 @@
 import SwiftUI
 
-/// Open state: where you are and the madhab beside the notch, the current prayer with the
+/// Open state: where you are and the Prayer | Niyyah switch beside the notch, the current prayer with the
 /// time left in it, the sun's path over today's landscape, and a row of prayer cards.
 struct ExpandedView: View {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var state: NotchState
     @EnvironmentObject var scrub: ScrubModel
+    @EnvironmentObject var niyyah: NiyyahModel
     @Environment(\.colorSchemeContrast) private var contrast
     let palette: Palette
+    /// The prayers' own colours, whichever side is up.
+    let prayerPalette: Palette
     var glassFade = false
+    /// The Niyyah side is up.
+    var showsNiyyah = false
     @ViewState private var locationHover = false
 
     var body: some View {
@@ -18,28 +23,72 @@ struct ExpandedView: View {
                 locationButton(high: high)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Color.clear.frame(width: state.notchSize.width)
-                MadhabFlip(accent: palette.accentColor)
+                SideToggle(showsNiyyah: showsNiyyah) { niyyah in
+                    withAnimation(Motion.standard) { self.niyyah.isShowing = niyyah; state.isArrival = false }
+                }
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .frame(height: state.notchSize.height)
             .padding(.horizontal, 14)
 
             if let today = store.today {
+              ZStack(alignment: .top) {
+               ground(today)
+               if showsNiyyah {
+                NiyyahView(schedule: today)
+                    .transition(.opacity)
+               } else {
+               VStack(spacing: 0) {
                 hero(high: high)
+                    .frame(height: Self.header, alignment: .top)
                     .padding(.horizontal, 22)
                     .padding(.top, 8)
-                SkyScene(schedule: today, palette: palette, glassFade: glassFade)
-                    .frame(height: 108)
+                SkyScene(schedule: today, palette: palette)
+                    .frame(height: Self.scene)
                     .padding(.horizontal, 12)
                     .padding(.top, 4)
                 PrayerCards(schedule: today, accent: palette.accentColor)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
+               }
+               .transition(.opacity)
+               }
+              }
             } else {
                 EmptyLocationView().frame(maxHeight: .infinity)
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        .overlay(Motes())
+    }
+
+    /// Both sides share these heights, so the city stands in the same place on each.
+    static let header: CGFloat = 42, scene: CGFloat = 108
+
+    /// The city and the light over it, behind either side.
+    private func ground(_ today: DaySchedule) -> some View {
+        let size = CGSize(width: state.expandedSize.width - 24, height: Self.scene)
+        let path = SunPath(size: size, schedule: today)
+        let sun = path.point(scrub.time ?? store.now)
+        let warmth = niyyah.warmth
+        let heat = showsNiyyah ? niyyah.heat : 0
+        return ZStack(alignment: .top) {
+            // Light spreading up the sky from behind the city.
+            RadialGradient(colors: [Color(hex: 0xFFC068), Color(hex: 0xFF7A22).opacity(0.55), Color(hex: 0xD04A14).opacity(0.22), .clear],
+                           center: .center, startRadius: 0, endRadius: 210)
+                .frame(width: 440, height: 440)
+                .scaleEffect(x: 1.15, y: 0.5 + 0.25 * heat)
+                .offset(y: size.height * SunPath.horizonRatio - 220)
+                .opacity(heat)
+                .blendMode(.plusLighter)
+                .frame(width: size.width, height: size.height, alignment: .top)
+                .allowsHitTesting(false)
+            SceneGround(palette: prayerPalette, schedule: today, size: size,
+                        orbX: showsNiyyah ? NiyyahArc.point(niyyah.sun(at: store.now), size).x : sun.x,
+                        orbAbove: showsNiyyah || sun.y < path.horizonY,
+                        candle: showsNiyyah ? 1 : 0, warmth: warmth, glassFade: glassFade)
+        }
+        .padding(.top, 8 + Self.header + 4)
     }
 
     private func locationButton(high: Bool) -> some View {
@@ -71,7 +120,7 @@ struct ExpandedView: View {
             switch scrub.snapped {
             case .lastThird: return "Last third"
             case .midnight: return "Midnight"
-            default: return window?.kind.windowTitle ?? ""
+            default: return window?.title ?? ""
             }
         }()
         let symbol = scrub.snapped == .lastThird ? "moon.stars" : (window?.kind.symbol ?? "sun.max")
@@ -96,12 +145,12 @@ struct ExpandedView: View {
             // The minutes and "has begun" ease over; while the sun is moving they just keep up.
             .animation(Motion.standard, value: scrub.time == nil ? trailing(t, window: window) : "")
 
-            GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 3, trackOpacity: 0.16,
+            GlowBar(progress: window?.progress(at: t) ?? 0, color: palette.light(for: window), height: 3, trackOpacity: 0.16,
                     animated: !scrub.isActive && scrub.time == nil)
         }
     }
 
-    private func trailing(_ t: Date, window: (kind: PrayerKind, start: Date, end: Date, progress: Double)?) -> String {
+    private func trailing(_ t: Date, window: PrayerWindow?) -> String {
         if scrub.isActive {
             let s = Int(t.timeIntervalSince(store.now)), a = abs(s)
             if a < 60 { return "now" }
@@ -111,7 +160,8 @@ struct ExpandedView: View {
         }
         if let a = store.arrival { return "\(a.title) has begun" }
         guard let window else { return "" }
-        return "\(store.countdown(to: window.end, compact: false)) left"
+        let left = store.countdown(to: window.end, compact: false)
+        return window.isWaiting ? "in \(left)" : "\(left) left"
     }
 }
 
@@ -149,7 +199,8 @@ struct PrayerCards: View {
     private var currentMarker: Marker? {
         let now = store.now
         if let lt = schedule.time(.lastThird), now >= lt, now < schedule[.fajr] { return .lastThird }
-        return store.window(at: now).map { .prayer($0.kind) }
+        // Between midnight and the last third no prayer is open, so no card is lit.
+        return store.window(at: now).flatMap { $0.isWaiting ? nil : .prayer($0.kind) }
     }
 
     private func card(_ m: Marker, isCurrent: Bool) -> some View {

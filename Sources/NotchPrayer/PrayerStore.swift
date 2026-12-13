@@ -1,5 +1,6 @@
-import Foundation
 import CoreLocation
+import SwiftUI
+import WidgetKit
 import Adhan
 
 struct SavedPlace: Codable, Equatable, Identifiable {
@@ -10,10 +11,20 @@ struct SavedPlace: Codable, Equatable, Identifiable {
     var id: String { name }
 }
 
+/// The app's clock. `--shift <seconds>` moves it, to check moments that are hours away.
+enum Clock {
+    private static let shift: TimeInterval = {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--shift"), i + 1 < args.count else { return 0 }
+        return TimeInterval(args[i + 1]) ?? 0
+    }()
+    static var now: Date { Date().addingTimeInterval(shift) }
+}
+
 /// Owns location, settings and today's schedule, and ticks once a second.
 @MainActor
 final class PrayerStore: ObservableObject {
-    @Published private(set) var now = Date()
+    @Published private(set) var now = Clock.now
     @Published private(set) var today: DaySchedule?
     @Published private(set) var tomorrow: DaySchedule?
     @Published private(set) var placeName: String
@@ -21,6 +32,10 @@ final class PrayerStore: ObservableObject {
     @Published private(set) var locationDenied = false
     /// Set for a few seconds when a prayer time arrives.
     @Published private(set) var arrival: PrayerKind?
+    /// The halo's pulse as time turns: 0 at rest, 1 at its brightest.
+    @Published private(set) var pulse = 0.0
+    /// How far the pulse's light has risen (it stays up while it fades).
+    @Published private(set) var pulseRise = 0.0
     /// Cities picked by hand, most recent first.
     @Published private(set) var recentPlaces: [SavedPlace] = []
 
@@ -80,9 +95,12 @@ final class PrayerStore: ObservableObject {
         timer = t
     }
 
+    /// Called as the clock moves, with the second before and the one now.
+    var onTick: ((Date, Date) -> Void)?
+
     private func tick() {
         let previous = now
-        let current = Date()
+        let current = Clock.now
         now = current
 
         if let today, !Calendar.current.isDate(today.day, inSameDayAs: current) {
@@ -95,10 +113,35 @@ final class PrayerStore: ObservableObject {
                 if previous < t && t <= current { announce(kind) }
             }
         }
+        // Sunrise and the end of Isha only pulse.
+        if let today, (previous < today[.sunrise] && today[.sunrise] <= current)
+            || (!today.window(at: previous).isWaiting && today.window(at: current).isWaiting) {
+            swell()
+        }
+        onTick?(previous, current)
     }
 
+    /// One smooth swell of light, then rest. Returns how long it lasts.
+    @discardableResult
+    func swell() -> TimeInterval {
+        HapticLog.note("pulse", "swells")
+        pulseRise = 0
+        withAnimation(Motion.slow) { pulse = 1; pulseRise = 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.slowTime) { [weak self] in
+            MainActor.assumeIsolated { withAnimation(Motion.fade) { self?.pulse = 0 } }
+        }
+        return Motion.slowTime + Motion.fadeTime
+    }
+
+    /// The light pulses first, then the notch opens for the prayer.
     private func announce(_ kind: PrayerKind) {
         arrivalWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.open(for: kind) } }
+        arrivalWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + swell(), execute: work)
+    }
+
+    private func open(for kind: PrayerKind) {
         arrival = kind
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.arrival = nil } }
         arrivalWork = work
@@ -188,7 +231,7 @@ final class PrayerStore: ObservableObject {
         params.highLatitudeRule = HighLatitudeRule.recommended(for: coords)
 
         let cal = Calendar.current
-        let start = cal.startOfDay(for: Date())
+        let start = cal.startOfDay(for: Clock.now)
         let next = cal.date(byAdding: .day, value: 1, to: start)!
         today = DaySchedule(day: start, coordinates: coords, params: params)
         tomorrow = DaySchedule(day: next, coordinates: coords, params: params)
@@ -203,6 +246,28 @@ final class PrayerStore: ObservableObject {
         for k in PrayerKind.prayers where today[k] > now { return Upcoming(kind: k, time: today[k]) }
         if let tomorrow { return Upcoming(kind: .fajr, time: tomorrow[.fajr]) }
         return nil
+    }
+
+    /// In Ramadan, the hours that lead to a meal's end or start: up to Fajr and up to Maghrib.
+    enum Fast { case suhoor, iftar }
+    var fast: Fast? {
+        guard let w = window(at: now), Ramadan.contains(Calendar.current.startOfDay(for: w.end)) else { return nil }
+        return w.isWaiting ? .suhoor : w.kind == .asr ? .iftar : nil
+    }
+
+    /// "Preview Ramadan" in the menu.
+    func setRamadanPreview(_ on: Bool) {
+        let today = Calendar.current.startOfDay(for: now)
+        let beforeFajr = self.today.map { now < $0[.fajr] } ?? false
+        Ramadan.previewStart = on ? (beforeFajr ? Calendar.current.date(byAdding: .day, value: -1, to: today) : today) : nil
+        objectWillChange.send()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// The prayers that begin in a stretch of time.
+    func prayers(from a: Date, to b: Date) -> [Upcoming] {
+        [today, tomorrow].compactMap { $0 }.flatMap { d in PrayerKind.prayers.map { Upcoming(kind: $0, time: d[$0]) } }
+            .filter { $0.time > a && $0.time < b }
     }
 
     var currentPrayer: PrayerKind? {
@@ -225,13 +290,7 @@ final class PrayerStore: ObservableObject {
         Palette.at(t, schedule: d)
     }
 
-    /// Progress (0…1) through the prayer window containing `t`.
-    func window(at t: Date) -> (kind: PrayerKind, start: Date, end: Date, progress: Double)? {
-        guard let d = today else { return nil }
-        let w = d.window(at: t)
-        let p = t.timeIntervalSince(w.start) / max(1, w.end.timeIntervalSince(w.start))
-        return (w.kind, w.start, w.end, min(1, max(0, p)))
-    }
+    func window(at t: Date) -> PrayerWindow? { today?.window(at: t) }
 
     func countdownLong(to date: Date) -> String {
         let s = max(0, Int(date.timeIntervalSince(now)))
@@ -241,10 +300,10 @@ final class PrayerStore: ObservableObject {
         return "\(sec) sec left"
     }
 
-    /// True in the last ten minutes before a prayer.
+    /// True in the last ten minutes of a window.
     var isApproaching: Bool {
-        guard let n = nextPrayer else { return false }
-        return n.time.timeIntervalSince(now) <= 600
+        guard let w = window(at: now) else { return false }
+        return w.end.timeIntervalSince(now) <= 600
     }
 
     func countdown(to date: Date, compact: Bool) -> String {
@@ -284,7 +343,7 @@ final class PrayerStore: ObservableObject {
         f.calendar = Calendar(identifier: .islamicUmmAlQura)
         f.locale = Locale(identifier: "en")
         f.setLocalizedDateFormatFromTemplate("d MMMM")
-        return f.string(from: now)
+        return f.string(from: Ramadan.hijriDate(for: now))
     }
 }
 

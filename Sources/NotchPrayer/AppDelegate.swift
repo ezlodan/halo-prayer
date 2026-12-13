@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let store = PrayerStore()
     private var notch: NotchController!
     private var statusItem: NSStatusItem!
+    private let reminders = Reminders()
     private let onboarding = OnboardingWindow()
     private let widget = WidgetBridge()
 
@@ -15,6 +16,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         notch.show()
         notch.state.showLocationMenu = { [weak self] in self?.popLocationMenu() }
         let firstRun = OnboardingWindow.needed
+        notch.niyyah.restore()
+        // `--niyyah <seconds in> <length> <text>`: one under way; `--niyyah-side`: its set-up.
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--niyyah"), i + 3 < args.count, let a = Double(args[i + 1]), let b = Double(args[i + 2]) {
+            notch.niyyah.preview(elapsed: a, length: b, text: args[i + 3])
+        }
+        // `--toggle-ramadan`: the same as its menu item.
+        if args.contains("--toggle-ramadan") { DispatchQueue.main.async { self.toggleRamadan() } }
+        if args.contains("--niyyah-side") { notch.niyyah.isShowing = true }
+        // `--niyyah-type`: puts the cursor in the intention field for half a second.
+        if args.contains("--niyyah-type") {
+            let model = notch.niyyah
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { model.isEditing = true } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) { MainActor.assumeIsolated { model.isEditing = false } }
+        }
+        // `--niyyah-extend <seconds>`: presses "+15 min" that long after launch.
+        if let i = args.firstIndex(of: "--niyyah-extend"), i + 1 < args.count, let s = Double(args[i + 1]) {
+            let model = notch.niyyah
+            DispatchQueue.main.asyncAfter(deadline: .now() + s) { MainActor.assumeIsolated { model.extend() } }
+        }
+        // `--niyyah-hold <seconds>`: presses the card for that long, two seconds after launch.
+        if let i = args.firstIndex(of: "--niyyah-hold"), i + 1 < args.count, let s = Double(args[i + 1]) {
+            let model = notch.niyyah
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { MainActor.assumeIsolated { model.press() } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2 + s) { MainActor.assumeIsolated { model.release() } }
+        }
+        store.onTick = { [weak self] previous, now in
+            guard let self else { return }
+            // The second before, so a mark in a window's last moments still belongs to it.
+            self.notch.niyyah.tick(now)
+            self.notch.followFast()
+            self.reminders.tick(from: previous, to: now, window: self.store.window(at: previous))
+        }
         store.start(requestLocation: !firstRun)
         setUpStatusItem()
         widget.start()
@@ -118,6 +152,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu()
         menu.addItem(styleItem)
+        let reminders = NSMenuItem(title: "Halo reminders", action: #selector(toggleReminders), keyEquivalent: "")
+        reminders.target = self
+        reminders.state = Reminders.isOn ? .on : .off
+        reminders.toolTip = "A soft signal 10 and 5 minutes before each prayer's time ends."
+        menu.addItem(reminders)
+        let ramadan = NSMenuItem(title: "Preview Ramadan", action: #selector(toggleRamadan), keyEquivalent: "")
+        ramadan.target = self
+        ramadan.state = Ramadan.previewStart != nil ? .on : .off
+        ramadan.toolTip = "Treats today as 27 Ramadan, in the last ten nights."
+        menu.addItem(ramadan)
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -163,12 +207,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Same names as the setup guide.
         styles.addItem(.sectionHeader(title: "Closed Notch"))
-        styles.addItem(StayOpenMenuRow.item("Detailed", isOn: { !n.state.minimal }, onHover: showClosed) {
-            withAnimation(Motion.close) { n.state.minimal = false }
-        })
-        styles.addItem(StayOpenMenuRow.item("Minimal", isOn: { n.state.minimal }, onHover: showClosed) {
-            withAnimation(Motion.close) { n.state.minimal = true }
-        })
+        for style in ClosedStyle.allCases {
+            styles.addItem(StayOpenMenuRow.item(style.title, isOn: { n.state.closedStyle == style }, onHover: showClosed) {
+                withAnimation(Motion.close) { n.state.closedStyle = style }
+            })
+        }
         return styles
     }
 
@@ -221,6 +264,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func pickMadhab(_ sender: NSMenuItem) {
         store.madhab = sender.tag == 2 ? .hanafi : .shafi
     }
+
+    @objc private func toggleRamadan() {
+        store.setRamadanPreview(Ramadan.previewStart == nil)
+        notch.followFast()
+    }
+
+    @objc private func toggleReminders() { Reminders.isOn.toggle() }
 
     @objc private func showWelcome() { onboarding.show(store: store, notch: notch) }
 

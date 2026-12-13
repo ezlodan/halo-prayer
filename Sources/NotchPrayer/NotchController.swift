@@ -2,6 +2,26 @@ import AppKit
 import SwiftUI
 import Combine
 
+/// How the notch looks when it's closed.
+enum ClosedStyle: String, CaseIterable {
+    case detailed, minimal, tiny
+
+    var title: String { rawValue.capitalized }
+
+    private static let key = "style.closed"
+
+    /// The saved choice. Before there were three it was a Bool, carried over once.
+    static func load(from d: UserDefaults = .standard) -> ClosedStyle {
+        if let s = d.string(forKey: key).flatMap(ClosedStyle.init) { return s }
+        let s: ClosedStyle = d.bool(forKey: "style.minimal") ? .minimal : .detailed
+        s.save(to: d)
+        d.removeObject(forKey: "style.minimal")
+        return s
+    }
+
+    func save(to d: UserDefaults = .standard) { d.set(rawValue, forKey: Self.key) }
+}
+
 /// Geometry and open/closed state of the notch surface.
 @MainActor
 final class NotchState: ObservableObject {
@@ -12,11 +32,18 @@ final class NotchState: ObservableObject {
     /// Held open by the Style menu, so style changes show live while the menu is up.
     @Published var isPreviewing = false
 
-    var isExpanded: Bool { isHovering || isArrival || isPreviewing }
+    /// Held open by the niyyah: while its intention is typed, its card is held, or it has ended.
+    @Published var isHeld = false
+    /// A niyyah is running, so the closed notch shows its light beside the prayer's.
+    @Published var hasNiyyah = false
+
+    var isExpanded: Bool { isHovering || isArrival || isPreviewing || isHeld }
 
     /// Closed: room either side of the notch (prayer name left, countdown right).
     /// "Maghrib" is 46 pt at 11.5 semibold rounded, plus 6 pt each side.
     static let wing: CGFloat = 58
+    /// In Ramadan, the wings count down to the end of suhoor or to iftar.
+    @Published var fast: PrayerStore.Fast?
     /// Open: the expanded notch keeps its original width.
     static let openWing: CGFloat = 86
     /// Strip below the notch that carries the progress line. Kept slim so the closed shape
@@ -29,9 +56,12 @@ final class NotchState: ObservableObject {
     static let textDrop: CGFloat = 1
     /// Minimal style: how far outside the hardware notch the traced line runs.
     static let traceGap: CGFloat = 1.5
+    /// Tiny style: the capsule's width, and its distance from the notch's edge.
+    static let capsuleWidth: CGFloat = 3
+    static let capsuleGap: CGFloat = 5
 
     var collapsedSize: CGSize {
-        if minimal { return notchSize }
+        if isBare { return notchSize }
         return CGSize(width: notchSize.width + Self.wing * 2, height: notchSize.height + Self.chin)
     }
 
@@ -52,10 +82,12 @@ final class NotchState: ObservableObject {
         didSet { UserDefaults.standard.set(waterfront, forKey: "style.waterfront") }
     }
 
-    /// Minimal style: when closed, no text or time, only a progress line tracing the notch.
-    @Published var minimal = UserDefaults.standard.bool(forKey: "style.minimal") {
-        didSet { UserDefaults.standard.set(minimal, forKey: "style.minimal") }
+    @Published var closedStyle = ClosedStyle.load() {
+        didSet { closedStyle.save() }
     }
+
+    /// Minimal and Tiny leave the hardware notch as it is and only add a line of light.
+    var isBare: Bool { closedStyle != .detailed }
 }
 
 /// The time the sun is showing. Hover the arc (or the sun) to pick it up; it then follows the
@@ -202,7 +234,9 @@ final class NotchPanel: NSPanel {
     }
 
     // Never steal keyboard focus from whatever the user is typing in.
-    override var canBecomeKey: Bool { false }
+    // The one exception: typing a niyyah's intention, after a click on its field.
+    var takesKeyboard = false
+    override var canBecomeKey: Bool { takesKeyboard }
     override var canBecomeMain: Bool { false }
 }
 
@@ -220,6 +254,7 @@ final class NotchController {
     let pointer = PointerModel()
     let scrub = ScrubModel()
     let backdrop = GlassBackdrop()
+    let niyyah = NiyyahModel()
 
     private var panel: NotchPanel!
     private var screenFrame: NSRect = .zero
@@ -237,6 +272,8 @@ final class NotchController {
         installHost()
         reposition()
         panel.orderFrontRegardless()
+        followNiyyah()
+        followFast()
 
         store.$arrival
             .map { $0 != nil }
@@ -257,6 +294,7 @@ final class NotchController {
             .environmentObject(pointer)
             .environmentObject(scrub)
             .environmentObject(backdrop)
+            .environmentObject(niyyah)
         let host = FirstMouseHostingView(rootView: root)
         host.frame = NSRect(origin: .zero, size: Self.canvas)
         panel.contentView = host
@@ -308,7 +346,7 @@ final class NotchController {
     /// `--preview-open`: hold the notch open, going through the same path as a real arrival so
     /// mouse events and the glass backdrop follow.
     func holdOpen() {
-        withAnimation(Motion.open) { state.isArrival = true }
+        withAnimation(Motion.open) { if niyyah.isShowing { state.isPreviewing = true } else { state.isArrival = true } }
         syncMouseEvents()
     }
 
@@ -336,6 +374,68 @@ final class NotchController {
     }
 
     func endPreview() { setPreview(open: false, immediately: true) }
+
+    /// The wings take up Ramadan's words.
+    func followFast() {
+        guard state.fast != store.fast else { return }
+        withAnimation(Motion.standard) { state.fast = store.fast }
+    }
+
+    /// Follows the niyyah: its light in the closed notch, the keyboard while its intention is
+    /// typed, and the notch held open when it needs you.
+    private func followNiyyah() {
+        niyyah.$session.map { $0 != nil }.removeDuplicates().receive(on: RunLoop.main).sink { [weak self] on in
+            withAnimation(Motion.standard) { self?.state.hasNiyyah = on }
+        }.store(in: &bag)
+
+        niyyah.$isEditing.removeDuplicates().dropFirst().receive(on: RunLoop.main).sink { [weak self] on in
+            self?.setTyping(on)
+        }.store(in: &bag)
+        NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification, object: panel)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.niyyah.isEditing = false } }.store(in: &bag)
+
+        niyyah.$isEditing.combineLatest(niyyah.$isHolding, niyyah.$isBlessing)
+            .map { $0 || $1 || $2 }.removeDuplicates().receive(on: RunLoop.main).sink { [weak self] on in
+                self?.hold(on || self?.endingHold != nil)
+            }.store(in: &bag)
+
+        niyyah.onFinish = { [weak self] in
+            guard let self else { return }
+            // Open as long as a prayer's arrival; the card then waits inside.
+            self.endingHold?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                MainActor.assumeIsolated { self?.endingHold = nil; self?.hold(false) }
+            }
+            self.endingHold = work
+            self.hold(true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 9, execute: work)
+        }
+    }
+
+    private var endingHold: DispatchWorkItem?
+
+    private func hold(_ on: Bool) {
+        guard state.isHeld != on else { return }
+        withAnimation(on ? Motion.open : Motion.close) { state.isHeld = on }
+        syncMouseEvents()
+    }
+
+    private func setTyping(_ on: Bool) {
+        panel.takesKeyboard = on
+        if on {
+            panel.makeKey()
+            HapticLog.note("niyyah", "typing: has the keyboard \(panel.isKeyWindow)")
+        } else if panel.isKeyWindow {
+            // Hand the keyboard straight back to the app being used. Only a window that goes away
+            // does that, so an invisible one takes it and leaves; the notch never blinks.
+            let relay = NotchPanel(contentRect: NSRect(x: panel.frame.midX, y: panel.frame.maxY - 1, width: 1, height: 1))
+            relay.alphaValue = 0
+            relay.takesKeyboard = true
+            relay.makeKeyAndOrderFront(nil)
+            relay.orderOut(nil)
+            HapticLog.note("niyyah", "typing done: has the keyboard \(panel.isKeyWindow)")
+        }
+    }
 
     /// Briefly opens the notch (like an arrival, without the haptic) so it's clear where the app lives.
     /// `quietly`: no taps while it's open, so setting up ends without stray ones.
@@ -416,7 +516,9 @@ final class NotchController {
         } else if pointer.location != nil {
             pointer.location = nil
         }
-        if state.isExpanded {
+        if state.isExpanded && niyyah.isShowing {
+            scrub.update(pointer: nil, store: store)
+        } else if state.isExpanded {
             scrub.update(pointer: pointer.location, store: store)
         } else if scrub.time != nil || scrub.isActive {
             // Closed mid-drag: the sun and its colours glide home instead of snapping back.
@@ -445,6 +547,15 @@ final class NotchController {
         guard state.isHovering != on else { return }
         withAnimation(on ? Motion.open : Motion.close) { state.isHovering = on }
         if on { Haptics.open() }
+        // Nothing under way: next time it opens on the prayers.
+        if !on, niyyah.session == nil, niyyah.finished == nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Motion.standardTime) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, !self.state.isExpanded, self.niyyah.session == nil, self.niyyah.finished == nil else { return }
+                    self.niyyah.isShowing = false
+                }
+            }
+        }
         syncMouseEvents()
     }
 

@@ -54,11 +54,7 @@ struct SunnahDay {
         return now < schedule[.fajr] ? Calendar.current.date(byAdding: .day, value: -1, to: start)! : start
     }
 
-    /// Ramadan by the Umm al-Qura calendar.
-    static func isRamadan(_ day: Date) -> Bool {
-        // Noon, so the Hijri month is read for the middle of the prayer day.
-        Calendar(identifier: .islamicUmmAlQura).component(.month, from: day.addingTimeInterval(12 * 3600)) == 9
-    }
+    static func isRamadan(_ day: Date) -> Bool { Ramadan.contains(day) }
 
     /// Taraweeh only in Ramadan; Qiyam is always offered, as an extra.
     static func items(on day: Date) -> [SunnahItem] {
