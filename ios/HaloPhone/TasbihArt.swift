@@ -32,12 +32,12 @@ enum TasbihStyle: String, CaseIterable, Identifiable {
     var note: String {
         switch self {
         case .classic: "Alhamdulillah fills the scale. · Muslim 223"
-        case .ember: "An ember that grows into a fire. Light upon light. · Quran 24:35"
+        case .ember: "Light upon light. · Quran 24:35"
         case .olive: "A blessed olive tree, neither of the east nor of the west. · Quran 24:35"
         case .palm: "SubhanAllahi wa bihamdihi plants a palm in Paradise. · Tirmidhi 3464"
         case .sidr: "By the lote tree of the utmost boundary. · Quran 53:14"
-        case .wheat: "A grain that grows seven ears, in each ear a hundred grains. · Quran 2:261"
-        case .moon: "And the moon, We have set it phases. · Quran 36:39"
+        case .wheat: "Seven ears, in each a hundred grains. · Quran 2:261"
+        case .moon: "And the moon, We have determined for it phases. · Quran 36:39"
         }
     }
 
@@ -88,7 +88,8 @@ struct TreeLayer: View {
 
     var body: some View {
         Canvas { ctx, size in
-            let g = model.growth(at: t)
+            // Never empty: at zero it is already a sapling with its first leaves.
+            let g = 0.16 + 0.84 * model.growth(at: t)
             let base = CGPoint(x: size.width / 2, y: size.height - 92)
             drawGround(&ctx, size: size, y: base.y)
             if style == .palm { drawPalm(&ctx, base: base, size: size, g: g) }
@@ -139,7 +140,7 @@ struct TreeLayer: View {
                 let side = kids == 1 ? 0 : Double(k) / Double(kids - 1) * 2 - 1
                 let a = angle * 0.55 + side * s.spread * rng.range(0.7, 1.15) + rng.range(-0.12, 0.12)
                 let l = length * CGFloat(s.decay * rng.range(0.82, 1.08))
-                grow(to, a, l, width * 0.66, depth + 1, birth + 0.12 + rng.range(0, 0.03))
+                grow(to, a, l, width * 0.66, depth + 1, birth + 0.55 / Double(s.depth) + rng.range(0, 0.02))
             }
         }
         grow(.zero, s.lean, height * CGFloat(s.trunk), 7, 0, 0)
@@ -171,7 +172,7 @@ struct TreeLayer: View {
             let mid = CGPoint(x: (a.x + b.x) / 2 + (b.y - a.y) * bend, y: (a.y + b.y) / 2 - (b.x - a.x) * bend)
             p.addQuadCurve(to: b, control: mid)
             if br.depth < 2 { wood.addPath(p) } else { thin.addPath(p) }
-            if br.tip || br.depth >= spec.depth - 1 { tips.append((b, f, br.seed)) }
+            if br.depth >= spec.depth - 2 { tips.append((b, f, br.seed)) }
         }
         let woodColour = RGB(0xFFF4E6).mix(colour, 0.25).color
         ctx.drawLayer { l in
@@ -193,7 +194,7 @@ struct TreeLayer: View {
             l.addFilter(.shadow(color: glow.color.opacity(0.8), radius: 4))
             for (p, f, seed) in tips {
                 var rng = SeededRandom(seed: seed &+ 5)
-                let count = style == .olive ? 7 : 9
+                let count = style == .olive ? 7 : 6
                 for k in 0..<count {
                     let born = Double(k) / Double(count) * 0.5
                     let lf = ease((f * min(1, g / 0.9) - born) / 0.4)
@@ -347,7 +348,7 @@ struct MoonLayer: View {
 
     var body: some View {
         let g = model.growth(at: t)
-        let phase = 0.03 + 0.47 * g
+        let phase = 0.07 + 0.43 * g
         GeometryReader { geo in
             let c = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.4 + 6)
             let r: CGFloat = 58
@@ -382,22 +383,12 @@ struct MoonLayer: View {
                 ZStack {
                     // The dark of the moon, faintly lit by the earth.
                     Circle().fill(Color(hex: 0x1C2033))
-                    Circle().fill(RadialGradient(colors: [.white.opacity(0.05), .clear], center: .init(x: 0.4, y: 0.35),
+                    Circle().fill(RadialGradient(colors: [.white.opacity(0.09), .clear], center: .init(x: 0.4, y: 0.35),
                                                  startRadius: 0, endRadius: r))
                     MoonLitShape(phase: phase)
                         .fill(RadialGradient(colors: [Color(hex: 0xFBFAF3), Color(hex: 0xC9CCD8)],
                                              center: .init(x: 0.6, y: 0.4), startRadius: 0, endRadius: r * 1.1))
                         .shadow(color: Color(hex: 0xDDE4FF).opacity(0.8), radius: 8)
-                    // A few quiet maria.
-                    ForEach(0..<5) { i in
-                        let spots: [(CGFloat, CGFloat, CGFloat)] = [(0.38, 0.35, 0.16), (0.58, 0.3, 0.1), (0.52, 0.58, 0.18),
-                                                                    (0.32, 0.62, 0.09), (0.66, 0.66, 0.08)]
-                        let s = spots[i]
-                        Circle().fill(Color(hex: 0x8D93A8).opacity(0.22))
-                            .frame(width: r * 2 * s.2, height: r * 2 * s.2)
-                            .position(x: r * 2 * s.0, y: r * 2 * s.1)
-                    }
-                    .mask(MoonLitShape(phase: phase))
                     Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
                 }
                 .frame(width: r * 2, height: r * 2)
@@ -421,7 +412,8 @@ struct WheatLayer: View {
 
     var body: some View {
         Canvas { ctx, size in
-            let g = model.growth(at: t)
+            // At zero the first shoots are already up.
+            let g = 0.12 + 0.88 * model.growth(at: t)
             let seed = CGPoint(x: size.width / 2, y: size.height - 92)
             // The ground and the seed.
             var line = Path()

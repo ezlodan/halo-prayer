@@ -289,7 +289,7 @@ struct NiyyahSide: View {
     }
 
     private var setup: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 IntentionField()
                 Text(NiyyahModel.label(niyyah.minutes))
@@ -299,7 +299,7 @@ struct NiyyahSide: View {
                     .contentTransition(.numericText(value: Double(niyyah.minutes)))
                     .animation(Motion.quick, value: niyyah.minutes)
             }
-            .frame(height: 28)
+            .frame(height: 26)
             Text("until \(store.timeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))")
                 .font(HaloType.location)
                 .monospacedDigit()
@@ -397,7 +397,7 @@ private struct IntentionField: View {
         }
         .font(.system(size: 15, weight: .medium, design: .rounded))
         .overlay(alignment: .bottom) {
-            Rectangle().fill(.white.opacity(niyyah.isEditing ? 0.5 : 0.18)).frame(height: 0.75).offset(y: 4)
+            Rectangle().fill(.white.opacity(niyyah.isEditing ? 0.5 : 0.18)).frame(height: 0.75).offset(y: 3)
         }
     }
 }
@@ -490,7 +490,8 @@ struct NiyyahScene: View {
                 if running == nil && !dragging && niyyah.step == 0 {
                     Text("Drag the sun to set the length")
                         .font(HaloType.caption)
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .shadow(color: .black.opacity(0.7), radius: 3)
                         .fixedSize()
                         .position(x: geo.size.width / 2, y: geo.size.height * SunPath.horizonRatio - 34)
                         .transition(.opacity)

@@ -110,7 +110,8 @@ struct Fluid {
         let x = dayProgress(level: level) * Double(Self.day.count - 1)
         let i = min(Self.day.count - 2, Int(x))
         let p = Self.day[i].mix(Self.day[i + 1], x - Double(i))
-        return (p.accent.mix(p.glow, 0.35).mix(RGB(0xFFFFFF), 0.12), p.skyBottom.mix(p.skyTop, 0.35), p.glow)
+        // Clear water: the hour's light at the surface, its high sky in the depth.
+        return (p.accent.mix(p.glow, 0.3).mix(RGB(0xFFFFFF), 0.15), p.skyTop.mix(p.accent, 0.18), p.glow)
     }
 }
 
@@ -277,26 +278,33 @@ struct FluidLayer: View {
         if fluid.style == .ember {
             let g = fluid.model.growth(at: t)
             ctx.drawLayer { l in
-                l.addFilter(.blur(radius: 7))
+                l.addFilter(.blur(radius: 12))
                 l.blendMode = .plusLighter
-                let count = 9
+                // One body of light over the whole bed, then tongues that rise from it and merge.
+                let mid = surface(w / 2)
+                let bed = CGFloat(18 + 70 * g)
+                l.fill(Path(ellipseIn: CGRect(x: -w * 0.1, y: mid - bed * 0.9, width: w * 1.2, height: bed * 1.6)),
+                       with: .radialGradient(Gradient(colors: [Color(hex: 0xFFB347).opacity(0.35 + 0.35 * g), Color(hex: 0xFF7A22).opacity(0.18),
+                                                               .clear]),
+                                             center: CGPoint(x: w / 2, y: mid), startRadius: 0, endRadius: w * 0.55))
+                let count = 5
                 for i in 0..<count {
                     let fi = Double(i)
-                    let fx = (fi + 0.5) / Double(count) * Double(w)
-                    let foot = surface(CGFloat(fx)) + 4
-                    let beat = sin(t * (2.1 + 0.4 * fi) + fi * 1.7) * 0.25 + sin(t * 3.7 + fi) * 0.1
-                    let tall = CGFloat((6 + 70 * g * (0.55 + 0.45 * sin(fi * 2.3 + 1))) * (1 + beat))
-                    let lean = CGFloat(sin(t * 1.3 + fi) * 6) + CGFloat(tan(-fluid.lean)) * tall * 0.6
-                    let half = CGFloat(12 + 8 * g)
+                    let fx = (fi + 0.5) / Double(count) * Double(w) + sin(t * 0.7 + fi * 2) * 8
+                    let foot = surface(CGFloat(fx)) + 6
+                    let beat = sin(t * (2.3 + 0.5 * fi) + fi * 1.7) * 0.22 + sin(t * 4.1 + fi * 3) * 0.08
+                    let tall = CGFloat((10 + 95 * g * (0.65 + 0.35 * sin(fi * 2.3 + 1))) * (1 + beat))
+                    let lean = CGFloat(sin(t * 1.3 + fi) * 8) + CGFloat(tan(-fluid.lean)) * tall * 0.6
+                    let half = CGFloat(34 + 20 * g)
                     var flame = Path()
                     flame.move(to: CGPoint(x: CGFloat(fx) - half, y: foot))
                     flame.addQuadCurve(to: CGPoint(x: CGFloat(fx) + lean, y: foot - tall),
-                                       control: CGPoint(x: CGFloat(fx) - half * 0.6, y: foot - tall * 0.55))
+                                       control: CGPoint(x: CGFloat(fx) - half * 0.5, y: foot - tall * 0.5))
                     flame.addQuadCurve(to: CGPoint(x: CGFloat(fx) + half, y: foot),
-                                       control: CGPoint(x: CGFloat(fx) + half * 0.6, y: foot - tall * 0.55))
+                                       control: CGPoint(x: CGFloat(fx) + half * 0.5, y: foot - tall * 0.5))
                     flame.closeSubpath()
                     l.fill(flame, with: .linearGradient(
-                        Gradient(colors: [Color(hex: 0xFFC46B).opacity(0.55 + 0.3 * g), Color(hex: 0xFF7A22).opacity(0.35),
+                        Gradient(colors: [Color(hex: 0xFFD08A).opacity(0.5 + 0.3 * g), Color(hex: 0xFF8A2A).opacity(0.4),
                                           Color(hex: 0xD04A14).opacity(0)]),
                         startPoint: CGPoint(x: 0, y: foot), endPoint: CGPoint(x: 0, y: foot - tall)))
                 }

@@ -4,8 +4,7 @@ import UIKit
 /// Where the Dynamic Island sits, in screen points. Phones without one get a pill of the same
 /// size at the top centre, where the notch is.
 enum Island {
-    static func rect(width: CGFloat) -> CGRect {
-        let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 59
+    static func rect(width: CGFloat, top: CGFloat) -> CGRect {
         let hasIsland = top >= 51
         let w: CGFloat = 126, h: CGFloat = hasIsland ? 37.33 : 30
         return CGRect(x: (width - w) / 2, y: hasIsland ? 11 : 4, width: w, height: h)
@@ -41,9 +40,23 @@ struct HaloRoot: View {
     @State private var showPlace = false
 
     var body: some View {
+        // The safe area comes from SwiftUI: asking UIKit for it mid-layout makes a cycle that stops updates.
+        GeometryReader { outer in page(top: outer.safeAreaInsets.top) }
+            .environment(\.colorScheme, .dark)
+            .onChange(of: store.arrival) { _, a in
+                if a != nil && !open { openedForArrival = true; setOpen(true, haptic: false) }
+                if a == nil && openedForArrival { openedForArrival = false; setOpen(false) }
+            }
+            .onChange(of: niyyah.finishedAt) { _, f in
+                if f != nil { niyyah.isShowing = true; if !open { setOpen(true) } }
+            }
+            .sheet(isPresented: $showPlace) { PlaceSheet().presentationDetents([.medium, .large]) }
+    }
+
+    private func page(top: CGFloat) -> some View {
         GeometryReader { g in
             let width = g.size.width
-            let island = Island.rect(width: width)
+            let island = Island.rect(width: width, top: top)
             let panel = CGSize(width: width - PanelMetrics.inset * 2, height: PanelMetrics.height(island))
             ZStack(alignment: .top) {
                 Color.black
@@ -78,6 +91,11 @@ struct HaloRoot: View {
                 }
                 }
 
+                // Cards scrolling up fade into the black before they reach the island.
+                LinearGradient(colors: [.black, .black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: island.maxY + 26)
+                    .allowsHitTesting(false)
+
                 NotchView(open: open, island: island, panel: panel, showPlace: $showPlace)
                     .gesture(DragGesture(minimumDistance: 20).onEnded { v in
                         if open && v.translation.height < -30 { setOpen(false) }
@@ -90,19 +108,12 @@ struct HaloRoot: View {
                     .contentShape(Rectangle())
                     .onTapGesture { setOpen(!open) }
             }
+            // The open notch's flares reach past the screen: keep everything centred on the island.
+            .frame(width: width, height: g.size.height, alignment: .top)
             .animation(open ? Motion.open : Motion.close, value: open)
         }
         .ignoresSafeArea()
         .statusBarHidden()
-        .environment(\.colorScheme, .dark)
-        .onChange(of: store.arrival) { _, a in
-            if a != nil && !open { openedForArrival = true; setOpen(true, haptic: false) }
-            if a == nil && openedForArrival { openedForArrival = false; setOpen(false) }
-        }
-        .onChange(of: niyyah.finishedAt) { _, f in
-            if f != nil { niyyah.isShowing = true; if !open { setOpen(true) } }
-        }
-        .sheet(isPresented: $showPlace) { PlaceSheet().presentationDetents([.medium, .large]) }
     }
 
     private func setOpen(_ value: Bool, haptic: Bool = true) {
@@ -146,7 +157,7 @@ struct NotchView: View {
         let top: CGFloat = bare ? island.minY : 0
         let flare: CGFloat = open ? 14 : (bare ? 0 : 7)
         let radius: CGFloat = open ? 30 : (bare ? island.height / 2 : island.height / 2 + Island.chin)
-        let shape = NotchShape(topRadius: flare, bottomRadius: radius)
+        let shape = NotchShape(topRadius: flare, bottomRadius: radius, pill: bare)
         let outer = CGSize(width: size.width + flare * 2, height: size.height)
         let glow = (open ? 0.34 : (bare ? 0 : (store.isApproaching ? 0.15 : 0.07)))
             + (bare ? 0 : 0.5) * store.pulse + (showsNiyyah ? 0.4 * niyyah.heat : 0)
@@ -181,7 +192,7 @@ struct NotchView: View {
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
-            .clipShape(NotchShape(topRadius: 0, bottomRadius: radius))
+            .clipShape(NotchShape(topRadius: 0, bottomRadius: radius, pill: bare))
         }
         .frame(width: outer.width, height: outer.height, alignment: .top)
         .offset(y: top)
@@ -241,6 +252,8 @@ struct NotchGlow: View {
 struct NotchShape: Shape {
     var topRadius: CGFloat
     var bottomRadius: CGFloat
+    /// Closed to the island itself: a pill, rounded top and bottom.
+    var pill = false
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { AnimatablePair(topRadius, bottomRadius) }
@@ -248,6 +261,7 @@ struct NotchShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
+        if pill { return Capsule().path(in: rect) }
         let t = topRadius
         let b = min(bottomRadius, rect.height - t, (rect.width - 2 * t) / 2)
         var p = Path()

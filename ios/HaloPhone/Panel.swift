@@ -19,7 +19,7 @@ struct OpenPanel: View {
     var body: some View {
         let high = contrast == .increased
         // The island, in the panel's own coordinates.
-        let islandX = island.minX - (UIScreenWidth.value - size.width) / 2
+        let islandX = island.minX - PanelMetrics.inset
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 LocationButton(high: high) { showPlace = true }
@@ -94,13 +94,6 @@ struct OpenPanel: View {
                         candle: showsNiyyah ? 1 : 0, warmth: niyyah.warmth)
         }
         .padding(.top, 8 + PanelMetrics.header + 4)
-    }
-}
-
-/// The screen's width, read once: the panel needs it to find the island in its own space.
-enum UIScreenWidth {
-    static var value: CGFloat {
-        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.width }.first ?? 402
     }
 }
 

@@ -133,13 +133,6 @@ struct TasbihCard: View {
         GeometryReader { g in
             let size = g.size
             ZStack(alignment: .top) {
-                if style.isLiquid {
-                    // The count sits behind the liquid: it frosts over as the liquid rises.
-                    counter
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.top, 30)
-                }
-
                 TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !visible)) { tl in
                     let t = tl.date.timeIntervalSinceReferenceDate
                     let fluid = Fluid(model: model, t: t, size: size, lean: style.isLiquid ? tilt.angle(at: t) : 0,
@@ -153,7 +146,14 @@ struct TasbihCard: View {
                     }
                 }
 
-                if !style.isLiquid {
+                if style.isLiquid {
+                    // The count floats over the liquid, lit from below as it rises.
+                    counter
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.top, 30)
+                        .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
+                        .allowsHitTesting(false)
+                } else {
                     VStack(spacing: 0) {
                         Spacer()
                         compactCounter
