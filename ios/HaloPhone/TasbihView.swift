@@ -137,6 +137,7 @@ struct TasbihView: View {
                 .allowsHitTesting(true)
             }
             .contentShape(Rectangle())
+            .onAppear { demo(size) }
             .gesture(SpatialTapGesture().onEnded { e in
                 let now = Date().timeIntervalSinceReferenceDate
                 let level = model.level(at: now).level
@@ -149,6 +150,17 @@ struct TasbihView: View {
                 let now = Date().timeIntervalSinceReferenceDate
                 model.tap(x: size.width / 2, y0: spawnY, surface: size.height * 0.9, now: now)
             }
+        }
+    }
+
+    /// `-HaloDemoTaps 21` on launch pours that many drops in (for screenshots).
+    private func demo(_ size: CGSize) {
+        let n = UserDefaults.standard.integer(forKey: "HaloDemoTaps")
+        guard n > 0, model.count == 0, model.round == 0 else { return }
+        for i in 0..<n {
+            let now = Date().timeIntervalSinceReferenceDate - 2 + Double(i) * 0.05
+            model.tap(x: size.width * (0.2 + 0.6 * Double((i * 37) % 10) / 10), y0: size.height * 0.3,
+                      surface: size.height * 0.8, now: now)
         }
     }
 

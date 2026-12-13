@@ -59,7 +59,8 @@ enum Tab: String, CaseIterable, Identifiable {
 /// One living sky behind everything, with each tab as light text and glass over it.
 struct RootView: View {
     @EnvironmentObject var store: PhoneStore
-    @State private var tab: Tab = .today
+    /// `-HaloTab tasbih` on launch opens a tab directly (for screenshots).
+    @State private var tab: Tab = Tab(rawValue: UserDefaults.standard.string(forKey: "HaloTab") ?? "") ?? .today
     /// Tasbih and Niyyah are quieter: the sky dims a little behind them.
     private var hush: Double { tab == .today ? 0 : tab == .sunnah ? 0.15 : 0.3 }
 
