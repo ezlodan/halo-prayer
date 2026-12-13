@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let store = PrayerStore()
     private var notch: NotchController!
     private var statusItem: NSStatusItem!
+    private let reminders = Reminders()
     private let onboarding = OnboardingWindow()
     private let widget = WidgetBridge()
 
@@ -15,6 +16,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         notch.show()
         notch.state.showLocationMenu = { [weak self] in self?.popLocationMenu() }
         let firstRun = OnboardingWindow.needed
+        store.onTick = { [weak self] previous, now in
+            guard let self else { return }
+            // The second before, so a mark in a window's last moments still belongs to it.
+            self.reminders.tick(from: previous, to: now, window: self.store.window(at: previous))
+        }
         store.start(requestLocation: !firstRun)
         setUpStatusItem()
         widget.start()
@@ -118,6 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu()
         menu.addItem(styleItem)
+        let reminders = NSMenuItem(title: "Halo reminders", action: #selector(toggleReminders), keyEquivalent: "")
+        reminders.target = self
+        reminders.state = Reminders.isOn ? .on : .off
+        reminders.toolTip = "A soft signal 10 and 5 minutes before each prayer's time ends."
+        menu.addItem(reminders)
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -220,6 +231,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func pickMadhab(_ sender: NSMenuItem) {
         store.madhab = sender.tag == 2 ? .hanafi : .shafi
     }
+
+    @objc private func toggleReminders() { Reminders.isOn.toggle() }
 
     @objc private func showWelcome() { onboarding.show(store: store, notch: notch) }
 

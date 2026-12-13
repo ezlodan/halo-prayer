@@ -71,7 +71,7 @@ struct ExpandedView: View {
             switch scrub.snapped {
             case .lastThird: return "Last third"
             case .midnight: return "Midnight"
-            default: return window?.kind.windowTitle ?? ""
+            default: return window?.title ?? ""
             }
         }()
         let symbol = scrub.snapped == .lastThird ? "moon.stars" : (window?.kind.symbol ?? "sun.max")
@@ -96,12 +96,12 @@ struct ExpandedView: View {
             // The minutes and "has begun" ease over; while the sun is moving they just keep up.
             .animation(Motion.standard, value: scrub.time == nil ? trailing(t, window: window) : "")
 
-            GlowBar(progress: window?.progress ?? 0, color: accent, height: 3, trackOpacity: 0.16,
+            GlowBar(progress: window?.progress(at: t) ?? 0, color: palette.light(for: window), height: 3, trackOpacity: 0.16,
                     animated: !scrub.isActive && scrub.time == nil)
         }
     }
 
-    private func trailing(_ t: Date, window: (kind: PrayerKind, start: Date, end: Date, progress: Double)?) -> String {
+    private func trailing(_ t: Date, window: PrayerWindow?) -> String {
         if scrub.isActive {
             let s = Int(t.timeIntervalSince(store.now)), a = abs(s)
             if a < 60 { return "now" }
@@ -111,7 +111,8 @@ struct ExpandedView: View {
         }
         if let a = store.arrival { return "\(a.title) has begun" }
         guard let window else { return "" }
-        return "\(store.countdown(to: window.end, compact: false)) left"
+        let left = store.countdown(to: window.end, compact: false)
+        return window.isWaiting ? "in \(left)" : "\(left) left"
     }
 }
 
@@ -149,7 +150,8 @@ struct PrayerCards: View {
     private var currentMarker: Marker? {
         let now = store.now
         if let lt = schedule.time(.lastThird), now >= lt, now < schedule[.fajr] { return .lastThird }
-        return store.window(at: now).map { .prayer($0.kind) }
+        // Between midnight and the last third no prayer is open, so no card is lit.
+        return store.window(at: now).flatMap { $0.isWaiting ? nil : .prayer($0.kind) }
     }
 
     private func card(_ m: Marker, isCurrent: Bool) -> some View {

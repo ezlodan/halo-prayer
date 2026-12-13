@@ -90,6 +90,9 @@ final class PrayerStore: ObservableObject {
         timer = t
     }
 
+    /// Called as the clock moves, with the second before and the one now.
+    var onTick: ((Date, Date) -> Void)?
+
     private func tick() {
         let previous = now
         let current = Clock.now
@@ -105,6 +108,7 @@ final class PrayerStore: ObservableObject {
                 if previous < t && t <= current { announce(kind) }
             }
         }
+        onTick?(previous, current)
     }
 
     private func announce(_ kind: PrayerKind) {
@@ -235,13 +239,7 @@ final class PrayerStore: ObservableObject {
         Palette.at(t, schedule: d)
     }
 
-    /// Progress (0…1) through the prayer window containing `t`.
-    func window(at t: Date) -> (kind: PrayerKind, start: Date, end: Date, progress: Double)? {
-        guard let d = today else { return nil }
-        let w = d.window(at: t)
-        let p = t.timeIntervalSince(w.start) / max(1, w.end.timeIntervalSince(w.start))
-        return (w.kind, w.start, w.end, min(1, max(0, p)))
-    }
+    func window(at t: Date) -> PrayerWindow? { today?.window(at: t) }
 
     func countdownLong(to date: Date) -> String {
         let s = max(0, Int(date.timeIntervalSince(now)))
@@ -251,10 +249,10 @@ final class PrayerStore: ObservableObject {
         return "\(sec) sec left"
     }
 
-    /// True in the last ten minutes before a prayer.
+    /// True in the last ten minutes of a window.
     var isApproaching: Bool {
-        guard let n = nextPrayer else { return false }
-        return n.time.timeIntervalSince(now) <= 600
+        guard let w = window(at: now) else { return false }
+        return w.end.timeIntervalSince(now) <= 600
     }
 
     func countdown(to date: Date, compact: Bool) -> String {

@@ -16,7 +16,11 @@ final class IntroSound: @unchecked Sendable {
         var length: Double
         /// The curve's landmarks, for checking the sound against: where it leaves silence, is at
         /// its highest, and starts its last fade.
-        var rise, peak, fade: Double
+        var rise = 0.0, peak = 0.0, fade = 0.0
+        /// D major, open and low (MIDI notes).
+        var chord: [Double] = [50, 57, 62, 66, 69]
+        /// The loudest moment, in dBFS.
+        var loudness = -14.0
         /// 0 silent, 1 loudest and brightest.
         var level: @Sendable (Double) -> Double
     }
@@ -46,8 +50,8 @@ final class IntroSound: @unchecked Sendable {
 
     /// Renders the sound and starts the audio device, so that `play` can be exact. The intro
     /// waits for this before its clock starts, but never for more than a second.
-    func prepare(_ score: Score, log: (@Sendable (String) -> Void)? = nil) async {
-        guard Self.isOn else { Self.note("Sound is off (introSound = false).", log); return }
+    func prepare(_ score: Score, always: Bool = false, log: (@Sendable (String) -> Void)? = nil) async {
+        guard always || Self.isOn else { Self.note("Sound is off (introSound = false).", log); return }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await withCheckedContinuation { done in self.queue.async { self.load(score, log: log); done.resume() } } }
             group.addTask { try? await Task.sleep(for: .seconds(1)) }
@@ -183,9 +187,6 @@ final class IntroSound: @unchecked Sendable {
         return top
     }
 
-    /// D major, open and low (MIDI notes).
-    private static let chord: [Double] = [50, 57, 62, 66, 69]
-
     private static func synthesize(_ score: Score) -> AVAudioPCMBuffer {
         let n = Int(score.length * rate)
         let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))!
@@ -195,7 +196,7 @@ final class IntroSound: @unchecked Sendable {
         var saw = [[Float]](repeating: [Float](repeating: 0, count: n), count: 2)
         var sine = saw
         var random = Random(seed: 7)
-        for note in chord {
+        for note in score.chord {
             let hz = 440 * pow(2, (note - 69) / 12)
             // Lower parts carry more weight; the top ones only shine through.
             let weight = Float(pow(220 / max(hz, 110), 0.45))
@@ -285,7 +286,7 @@ final class IntroSound: @unchecked Sendable {
     }
 
     /// Takes the edge off above 6 kHz, evens out the voices' own swells and the echo's lag, then
-    /// gives the whole sound the score's loudness, sample by sample, with its peak at -14 dBFS.
+    /// gives the whole sound the score's loudness, sample by sample, with its peak at the score's.
     private static func finish(_ b: AVAudioPCMBuffer, _ score: Score) {
         let n = Int(b.frameLength)
         for c in 0..<2 {
@@ -299,7 +300,7 @@ final class IntroSound: @unchecked Sendable {
             let gain = Float(score.level(Double(i) / rate) / max(at(natural, i), 1e-4))
             for c in 0..<2 { b.floatChannelData![c][i] *= gain }
         }
-        let scale = pow(10, -14 / 20) / max(peak(of: b), 1e-6)
+        let scale = Float(pow(10, score.loudness / 20)) / max(peak(of: b), 1e-6)
         for c in 0..<2 { for i in 0..<n { b.floatChannelData![c][i] *= scale } }
     }
 

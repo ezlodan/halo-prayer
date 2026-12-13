@@ -10,16 +10,16 @@ struct CollapsedView: View {
     var body: some View {
         // The current prayer, the time left in it, and a bar that fills as it passes.
         let window = store.window(at: store.now)
-        let accent = palette.accentColor
+        let accent = palette.light(for: window)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Text(window?.kind.windowTitle ?? "Locating")
+                Text(window?.title ?? "Locating")
                     .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .foregroundStyle(.white.opacity(0.92))
                     .contentTransition(.opacity)
-                    .animation(Motion.standard, value: window?.kind.windowTitle ?? "Locating")
+                    .animation(Motion.standard, value: window?.title ?? "Locating")
                     .frame(width: NotchState.wing)
 
                 Color.clear.frame(width: state.notchSize.width)
@@ -39,7 +39,7 @@ struct CollapsedView: View {
 
             // Sits low in the strip (the line 1 pt above the bottom edge) and glows downward,
             // so none of its light is lost behind the hardware notch above it.
-            GlowBar(progress: window?.progress ?? 0, color: accent, height: 2, drop: 1.5, bloom: 0.85)
+            GlowBar(progress: window?.progress(at: store.now) ?? 0, color: accent, height: 2, drop: 1.5, bloom: 0.85)
                 .padding(.horizontal, 12)
                 .frame(height: NotchState.chin, alignment: .bottom)
         }
@@ -114,9 +114,9 @@ struct MinimalCollapsedView: View {
 
     var body: some View {
         let window = store.window(at: store.now)
-        let progress = window?.progress ?? 0
+        let progress = window?.progress(at: store.now) ?? 0
         let value = shown < 0 ? progress : shown
-        let accent = palette.accentColor
+        let accent = palette.light(for: window)
         let gap = NotchState.traceGap
         NotchTrace(bottomRadius: 10 + gap)
             .trim(from: 0, to: value)
@@ -139,7 +139,7 @@ struct TinyCollapsedView: View {
     let palette: Palette
 
     var body: some View {
-        LightCapsule(progress: store.window(at: store.now)?.progress ?? 0, color: palette.accentColor,
+        LightCapsule(progress: store.window(at: store.now)?.progress(at: store.now) ?? 0, color: palette.light(for: store.window(at: store.now)),
                      width: NotchState.capsuleWidth, breathing: store.isApproaching)
             .frame(height: state.notchSize.height * 2 / 3)
             .frame(height: state.notchSize.height)
