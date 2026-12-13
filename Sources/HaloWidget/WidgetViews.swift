@@ -266,9 +266,10 @@ struct HaloWidget: View {
 
 private struct CardToggle<V: View>: ToggleStyle {
     let card: (Bool) -> V
+    // Only the look: WidgetKit makes it clickable and flips it. A button in here would take the
+    // click itself, and the card would wait for the whole widget to be redrawn.
     func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: { card(configuration.isOn) }
-            .buttonStyle(.plain)
+        card(configuration.isOn).contentShape(Rectangle())
     }
 }
 
