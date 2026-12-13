@@ -31,6 +31,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { model.isEditing = true } }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) { MainActor.assumeIsolated { model.isEditing = false } }
         }
+        // `--niyyah-extend <seconds>`: presses "+15 min" that long after launch.
+        if let i = args.firstIndex(of: "--niyyah-extend"), i + 1 < args.count, let s = Double(args[i + 1]) {
+            let model = notch.niyyah
+            DispatchQueue.main.asyncAfter(deadline: .now() + s) { MainActor.assumeIsolated { model.extend() } }
+        }
         // `--niyyah-hold <seconds>`: presses the card for that long, two seconds after launch.
         if let i = args.firstIndex(of: "--niyyah-hold"), i + 1 < args.count, let s = Double(args[i + 1]) {
             let model = notch.niyyah

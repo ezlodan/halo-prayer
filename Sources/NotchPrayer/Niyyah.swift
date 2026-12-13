@@ -26,8 +26,11 @@ final class NiyyahModel: ObservableObject {
     /// One that has run its course and waits for "Done" or "+15 min".
     @Published private(set) var finished: NiyyahSession?
 
-    /// The press-and-hold's light, 0 to 1. It drains back when let go early.
-    @Published private(set) var hold = 0.0
+    /// How full the card is with light, 0 to 1. Holding fills it, and it stays full while the
+    /// niyyah runs; holding to end empties it, and so does its completion.
+    @Published private(set) var level = 0.0
+    /// The light is rising, falling or settling (otherwise nothing needs to be redrawn).
+    @Published private(set) var isFlowing = false
     @Published private(set) var isHolding = false
     /// The moment after it begins: the card says Bismillah.
     @Published private(set) var isBlessing = false
@@ -56,11 +59,12 @@ final class NiyyahModel: ObservableObject {
         finished != nil ? 1 : session?.progress(at: now) ?? reach
     }
 
-    /// The city asleep (0) or lit by an intention (1). Holding wakes it.
-    var warmth: Double { session != nil || finished != nil ? 1 : hold }
+    /// The city asleep (0) or lit by an intention (1). Holding wakes it, and ending one early
+    /// puts it back to sleep.
+    var warmth: Double { finished != nil || (session != nil && holdBegins) ? 1 : level }
     /// The fire's light on the sky: grows with the hold, flares as it catches, then settles.
     var heat: Double {
-        session != nil || finished != nil ? 0.16 + 0.6 * pulse : holdBegins ? 0.75 * hold * hold : 0.16 * hold
+        session != nil || finished != nil ? warmth * (0.16 + 0.6 * pulse) : 0.75 * level * level
     }
 
     func choose(reach f: Double) {
@@ -86,7 +90,7 @@ final class NiyyahModel: ObservableObject {
         guard let data = defaults.data(forKey: Self.key),
               let saved = try? JSONDecoder().decode(NiyyahSession.self, from: data) else { return }
         // Ended long ago while Halo was closed: nothing left to say.
-        if Clock.now.timeIntervalSince(saved.end) > 3600 { session = nil } else { session = saved; isShowing = true }
+        if Clock.now.timeIntervalSince(saved.end) > 3600 { session = nil } else { session = saved; isShowing = true; level = 1 }
     }
 
     private func save() {
@@ -108,6 +112,10 @@ final class NiyyahModel: ObservableObject {
         HaloSignal.niyyah.play()
         // The light stays up, full, until its pulse has faded; then the notch opens.
         isFinishing = true
+        // The card empties with the pulse.
+        isHolding = false
+        holdBegins = true
+        flow()
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.slowTime + Motion.fadeTime) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -139,11 +147,13 @@ final class NiyyahModel: ObservableObject {
             finished = nil
             session = NiyyahSession(start: f.start, length: now.timeIntervalSince(f.start) + 15 * 60, text: f.text)
         }
+        flow()
     }
 
     /// `--niyyah <elapsed> <length> <text>`: one already under way, for checking.
     func preview(elapsed: Double, length: Double, text: String) {
         session = NiyyahSession(start: Clock.now.addingTimeInterval(-elapsed), length: length, text: text)
+        level = 1
     }
 
     private func swell() {
@@ -170,50 +180,65 @@ final class NiyyahModel: ObservableObject {
         isEditing = false
         isHolding = true
         holdBegins = session == nil
-        nextTap = hold
-        startTimer()
+        nextTap = held
+        flow()
     }
 
-    private func startTimer() {
+    func release() { isHolding = false }
+
+    /// How far along the hold is: towards full when it begins one, towards empty when it ends one.
+    private var held: Double { holdBegins ? level : 1 - level }
+    private var speed = 0.0
+
+    private func flow() {
         guard timer == nil else { return }
+        isFlowing = true
+        speed = 0
         lastStep = ProcessInfo.processInfo.systemUptime
         let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.advance() } }
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
 
-    func release() { isHolding = false }
-
     private func advance() {
         let now = ProcessInfo.processInfo.systemUptime, dt = min(0.05, now - lastStep)
         lastStep = now
         if isHolding {
-            hold = min(1, hold + dt / holdTime)
-            // The taps gather and grow with the light.
-            if hold >= nextTap {
-                let h = hold
+            speed = (holdBegins ? 1 : -1) / holdTime
+            level = min(1, max(0, level + speed * dt))
+            // The taps gather and grow with the hold.
+            let h = held
+            if h >= nextTap {
                 Haptics.gather(Float(h))
-                nextTap = hold + (0.2 - 0.14 * h) / holdTime
+                nextTap = h + (0.2 - 0.14 * h) / holdTime
             }
-            if hold >= 1 { complete() }
+            if h >= 1 { complete() }
         } else {
-            // It cools and drains, slower as it empties.
-            hold *= exp(-dt / 0.32)
-            if hold < 0.004 { hold = 0; stopTimer() }
+            // Let go, it settles where it belongs in a little under a second: full while a
+            // niyyah runs, empty otherwise. Critically damped, so it eases out of the hold.
+            let rest: Double = session != nil && !isFinishing ? 1 : 0
+            let w = 6.0, gap = level - rest, push = (speed + w * gap) * dt, decay = exp(-w * dt)
+            speed = (speed - w * push) * decay
+            level = min(1, max(0, rest + (gap + push) * decay))
+            if abs(level - rest) < 0.004 && abs(speed) < 0.05 {
+                level = rest
+                holdBegins = true
+                stopTimer()
+            }
         }
     }
 
-    private func stopTimer() { timer?.invalidate(); timer = nil }
+    private func stopTimer() { timer?.invalidate(); timer = nil; isFlowing = false }
 
     private func complete() {
         isHolding = false
+        speed = 0
         Haptics.complete()
         guard holdBegins else {
-            // The light drains, and the city goes back to sleep with it.
+            // The card is empty and the city asleep again.
             withAnimation(Motion.slow) { session = nil; reset() }
             return
         }
-        stopTimer()
         burstAt = Date()
         isBlessing = true
         withAnimation(Motion.slow) { begin() }
@@ -222,7 +247,6 @@ final class NiyyahModel: ObservableObject {
             MainActor.assumeIsolated {
                 withAnimation(Motion.slow) { self?.isBlessing = false }
                 self?.burstAt = nil
-                self?.startTimer()
             }
         }
     }
@@ -488,11 +512,11 @@ private struct HoldCard: View {
         let isRunning = niyyah.session != nil && !niyyah.isBlessing
         ZStack {
             NiyyahCard()
-            // Runs only while there is light in the card.
-            if niyyah.hold > 0 {
-                TimelineView(.animation) { tl in
+            if niyyah.level > 0 {
+                // Redrawn only while the light moves; full, it's a still picture.
+                TimelineView(.animation(paused: !niyyah.isFlowing)) { tl in
                     let time = tl.date.timeIntervalSinceReferenceDate
-                    Canvas { ctx, size in Molten.draw(&ctx, size, level: niyyah.hold, time: time) }
+                    Canvas { ctx, size in Molten.draw(&ctx, size, level: niyyah.level, time: time) }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             }
