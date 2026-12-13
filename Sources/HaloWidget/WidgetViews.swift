@@ -83,16 +83,16 @@ struct HaloWidget: View {
             WidgetLine(value: Double(data.done) / Double(max(1, data.total)), color: accent)
                 .padding(.top, 8)
             Spacer(minLength: 0)
-            if let next = data.next { tick(next) { nextCard } } else { nextCard }
+            if let next = data.next { tick(next) { nextCard(ticked: $0) } } else { nextCard(ticked: false) }
         }
         .padding([.horizontal, .top], 16)
         .padding(.bottom, 12)
     }
 
     /// One wide card with whatever is next to pray.
-    private var nextCard: some View {
+    private func nextCard(ticked: Bool) -> some View {
         HStack(spacing: 7) {
-            Image(systemName: data.next?.symbol ?? "checkmark.circle.fill")
+            Image(systemName: ticked ? "checkmark.circle.fill" : data.next?.symbol ?? "checkmark.circle.fill")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(accent)
             Text(data.next.map { $0.group + " · " + $0.detail } ?? "Nothing due")
@@ -104,7 +104,7 @@ struct HaloWidget: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 32)
-        .modifier(CardBody(accent: nil))
+        .modifier(CardBody(accent: ticked ? accent : nil))
         .padding(.horizontal, -4)
     }
 
@@ -170,33 +170,32 @@ struct HaloWidget: View {
         return VStack(spacing: 4) {
             ForEach(Array(stride(from: 0, to: data.cards.count, by: columns)), id: \.self) { from in
                 HStack(spacing: 4) {
-                    ForEach(data.cards[from..<min(from + columns, data.cards.count)]) { c in tick(c) { card(c) } }
+                    ForEach(data.cards[from..<min(from + columns, data.cards.count)]) { c in tick(c) { card(c, done: $0) } }
                 }
             }
         }
     }
 
-    /// Makes a card tick its prayer when clicked.
-    private func tick<V: View>(_ c: WidgetSnapshot.Card, @ViewBuilder label: () -> V) -> some View {
-        Button(intent: ToggleSunnah(item: c.id, day: data.day), label: label)
-            .buttonStyle(.plain)
-            .accessibilityLabel(SunnahItem(rawValue: c.id)?.title ?? c.detail)
-            .accessibilityValue(c.done ? "Prayed" : "Not prayed")
+    /// Makes a card tick its prayer when clicked. A toggle, because WidgetKit draws both of its
+    /// states ahead of time and flips between them at once, before the widget reloads.
+    private func tick<V: View>(_ c: WidgetSnapshot.Card, @ViewBuilder label: @escaping (Bool) -> V) -> some View {
+        Toggle(SunnahItem(rawValue: c.id)?.title ?? c.detail, isOn: c.done, intent: ToggleSunnah(item: c.id, day: data.day))
+            .toggleStyle(CardToggle(card: label))
     }
 
-    private func card(_ c: WidgetSnapshot.Card) -> some View {
+    private func card(_ c: WidgetSnapshot.Card, done: Bool) -> some View {
         // In the short rows the icon sits beside the name instead of above it.
         let short = ramadan && size == .medium
         let top = short ? AnyLayout(HStackLayout(spacing: 3)) : AnyLayout(VStackLayout(spacing: 3))
         return VStack(spacing: 3) {
           top {
-            Image(systemName: c.done ? "checkmark.circle.fill" : c.symbol)
-                .font(.system(size: c.done ? 11 : 9, weight: .semibold))
-                .foregroundStyle(c.done ? accent : .white.opacity(0.65))
+            Image(systemName: done ? "checkmark.circle.fill" : c.symbol)
+                .font(.system(size: done ? 11 : 9, weight: .semibold))
+                .foregroundStyle(done ? accent : .white.opacity(0.65))
                 .frame(height: 12)
             Text(c.group)
                 .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(c.done ? 1 : 0.75))
+                .foregroundStyle(.white.opacity(done ? 1 : 0.75))
           }
             Text(c.detail)
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
@@ -205,9 +204,9 @@ struct HaloWidget: View {
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .padding(.horizontal, 2)
-        .opacity(c.started || c.done ? 1 : 0.6)
+        .opacity(c.started || done ? 1 : 0.6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .modifier(CardBody(accent: c.done ? accent : nil))
+        .modifier(CardBody(accent: done ? accent : nil))
     }
 
     private var week: some View {
@@ -262,6 +261,14 @@ struct HaloWidget: View {
         }
         .frame(width: full.width, height: full.height, alignment: .topLeading)
         .clipped()
+    }
+}
+
+private struct CardToggle<V: View>: ToggleStyle {
+    let card: (Bool) -> V
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: { card(configuration.isOn) }
+            .buttonStyle(.plain)
     }
 }
 

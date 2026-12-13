@@ -37,7 +37,10 @@ struct SunnahProvider: TimelineProvider {
             return
         }
         let dates = WidgetSnapshot.changes(from: now, hours: 24, settings: settings)
-        completion(Timeline(entries: dates.map(entry), policy: .atEnd))
+        // Every size is redrawn for every entry after each tick, so keep few: a long timeline made
+        // ticks take seconds to show.
+        let shown = dates.prefix(4)
+        completion(Timeline(entries: shown.map(entry), policy: .after(dates.dropFirst(4).first ?? now.addingTimeInterval(24 * 3600))))
     }
 
     private func entry(at date: Date) -> SunnahEntry {
