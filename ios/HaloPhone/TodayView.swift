@@ -19,12 +19,11 @@ struct TodayView: View {
             } else {
                 locating
             }
+            if store.today != nil { MadhabFlip(accent: accent).padding(.top, 16) }
             Spacer(minLength: 12)
-            if let today = store.today {
-                grid(today, accent: accent)
-                MadhabFlip(accent: accent).padding(.top, 12)
-            }
-            Spacer(minLength: 0).frame(maxHeight: 40)
+            Spacer(minLength: 0)
+            // Low, on the city, so the sun's arc stays open above.
+            if let today = store.today { grid(today, accent: accent).padding(.bottom, 6) }
         }
         .padding(.horizontal, 18)
         .sheet(isPresented: $showPlace) { PlaceSheet().presentationDetents([.medium, .large]) }
@@ -118,10 +117,10 @@ struct TodayView: View {
                         .monospacedDigit()
                         .foregroundStyle(.white)
                 }
+                .opacity(past ? 0.6 : 1)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
-                .opacity(past ? 0.55 : 1)
-                .glassCard(radius: 18, tint: isNow ? accent : nil)
+                .glassCard(radius: 18, tint: isNow ? accent : nil, scrim: true)
                 .overlay {
                     if isNow {
                         RoundedRectangle(cornerRadius: 18, style: .continuous)

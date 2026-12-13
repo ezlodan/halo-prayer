@@ -79,7 +79,7 @@ struct SunnahView: View {
                         }
                     }
                     .padding(.vertical, 6)
-                    .glassCard()
+                    .glassCard(scrim: true)
                     .padding(.top, 22)
 
                     week(today: day, accent: accent).padding(.top, 14)
@@ -113,7 +113,7 @@ struct SunnahView: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 58)
-            .opacity(started || done ? 1 : 0.5)
+            .opacity(started || done ? 1 : 0.7)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -152,7 +152,7 @@ struct SunnahView: View {
             }
         }
         .padding(.vertical, 14)
-        .glassCard()
+        .glassCard(scrim: true)
         .animation(Motion.standard, value: sunnah.log.done(on: today))
     }
 }

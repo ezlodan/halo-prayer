@@ -165,7 +165,10 @@ struct NiyyahView: View {
                         }
                     }
                     .padding(.vertical, 2)
+                    .padding(.horizontal, 18)
                 }
+                // Runs to the screen's edges so the chips scroll off them, not off a margin.
+                .padding(.horizontal, -18)
                 .padding(.top, 6)
             }
             .padding(.top, 10)

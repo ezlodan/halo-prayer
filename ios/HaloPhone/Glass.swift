@@ -34,8 +34,11 @@ extension View {
         background(GlassSurface(shape: shape, tint: tint, interactive: interactive))
     }
 
-    func glassCard(radius: CGFloat = 22, tint: Color? = nil) -> some View {
-        glass(RoundedRectangle(cornerRadius: radius, style: .continuous), tint: tint)
+    /// `scrim` lays a faint shade under the glass where text sits over a busy skyline.
+    func glassCard(radius: CGFloat = 22, tint: Color? = nil, scrim: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(shape.fill(.black.opacity(scrim ? 0.18 : 0)))
+            .glass(shape, tint: tint)
     }
 }
 

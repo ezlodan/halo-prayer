@@ -117,13 +117,16 @@ struct TasbihView: View {
     var body: some View {
         GeometryReader { g in
             let size = g.size
+            // The pool runs on under the tab bar to the bottom of the screen.
+            let water = CGSize(width: size.width, height: size.height + g.safeAreaInsets.bottom)
             let spawnY = size.height * 0.30
             ZStack {
                 TimelineView(.animation) { tl in
                     let t = tl.date.timeIntervalSinceReferenceDate
-                    WaterCanvas(model: model, t: t, size: size, palette: store.palette)
+                    WaterCanvas(model: model, t: t, size: water, palette: store.palette)
                 }
-                .ignoresSafeArea(edges: .bottom)
+                .frame(width: water.width, height: water.height)
+                .position(x: water.width / 2, y: water.height / 2)
                 .allowsHitTesting(false)
 
                 VStack(spacing: 0) {
@@ -137,18 +140,18 @@ struct TasbihView: View {
                 .allowsHitTesting(true)
             }
             .contentShape(Rectangle())
-            .onAppear { demo(size) }
+            .onAppear { demo(water) }
             .gesture(SpatialTapGesture().onEnded { e in
                 let now = Date().timeIntervalSinceReferenceDate
                 let level = model.level(at: now).level
-                let surface = WaterCanvas.surfaceY(level: level, height: size.height)
+                let surface = WaterCanvas.surfaceY(level: level, height: water.height)
                 withAnimation(Motion.quick) {
                     model.tap(x: min(size.width - 30, max(30, e.location.x)), y0: spawnY, surface: surface, now: now)
                 }
             })
             .accessibilityAction(named: "Count") {
                 let now = Date().timeIntervalSinceReferenceDate
-                model.tap(x: size.width / 2, y0: spawnY, surface: size.height * 0.9, now: now)
+                model.tap(x: size.width / 2, y0: spawnY, surface: water.height * 0.9, now: now)
             }
         }
     }
@@ -158,7 +161,7 @@ struct TasbihView: View {
         let n = UserDefaults.standard.integer(forKey: "HaloDemoTaps")
         guard n > 0, model.count == 0, model.round == 0 else { return }
         for i in 0..<n {
-            let now = Date().timeIntervalSinceReferenceDate - 2 + Double(i) * 0.05
+            let now = Date().timeIntervalSinceReferenceDate - 0.6 + Double(i) * 0.12
             model.tap(x: size.width * (0.2 + 0.6 * Double((i * 37) % 10) / 10), y0: size.height * 0.3,
                       surface: size.height * 0.8, now: now)
         }
@@ -329,9 +332,9 @@ struct WaterCanvas: View {
             for i in 0..<4 {
                 var band = Path()
                 let y0 = base + 26 + CGFloat(i) * 38
-                var bx: CGFloat = 0
-                band.move(to: CGPoint(x: 0, y: y0))
-                while bx <= w {
+                var bx: CGFloat = -12
+                band.move(to: CGPoint(x: bx, y: y0))
+                while bx <= w + 12 {
                     band.addLine(to: CGPoint(x: bx, y: y0 + 5 * CGFloat(sin(Double(bx) * 0.03 + t * (0.7 + Double(i) * 0.2) + Double(i)))))
                     bx += 8
                 }
