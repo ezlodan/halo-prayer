@@ -116,11 +116,12 @@ enum IntroHaptics {
         tap("sweep", fallback: .generic)
     }
 
-    /// The sun clearing the skyline, or setting behind it, as the chord changes: a double tap.
-    static func pulse() { tap("chord", count: 2, spacing: 0.04, fallback: .levelChange, quiet: 0.14) }
+    /// The sun clearing the skyline, as the choir lifts: a double tap.
+    static func lift() { tap("lift", count: 2, spacing: 0.04, fallback: .levelChange, quiet: 0.14) }
 
-    /// The sky landing on now, with the bell: a wider double tap, so it feels heavier still.
-    static func land() { tap("landing", count: 2, spacing: 0.055, fallback: .levelChange, quiet: 0.2) }
+    /// The sun setting behind the skyline, as the choir comes home: a wider double tap, so it
+    /// feels heavier still.
+    static func home() { tap("home", count: 2, spacing: 0.055, fallback: .levelChange, quiet: 0.16) }
 
     /// The setup card settling.
     static func card() { tap("card", 4, strength: 0, fallback: .alignment) }

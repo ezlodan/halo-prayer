@@ -214,9 +214,9 @@ struct IntroDay {
 // MARK: - Haptics
 
 /// The intro's haptics, scored to the choir: strong single taps that gather as the sun speeds
-/// up, closest together at the music's peak, and thin out into dusk; a double tap at each chord
-/// change, as the sun clears the skyline and sets behind it; the heaviest one with the bell as
-/// the sky lands on now; and a medium one as the card settles. After Skip, only the landing.
+/// up, closest together at the music's peak, and thin out into dusk; a double tap as the sun
+/// clears the skyline and the choir lifts; the heaviest one as it sets and the choir comes
+/// home; and a medium one as the card settles. After Skip, only the card.
 @MainActor
 enum IntroHapticTrack {
     /// Sweep taps per second: 6 while the sun is slow, 18 at its fastest (one every 55 ms).
@@ -226,7 +226,7 @@ enum IntroHapticTrack {
         let clear = Double(IntroDay.clearance / IntroDay.peak(horizonY: IntroScene.horizonY))
         var beat = 0.0, lastT: Double?
         var lastElevation: Double?
-        var landed = false, carded = false
+        var carded = false
         while !Task.isCancelled && !carded {
             let t = Date().timeIntervalSince(start())
             if !skipping(), let d = schedule(),
@@ -237,23 +237,19 @@ enum IntroHapticTrack {
                 lastT = t
                 let e = day.elevation(v)
                 if let le = lastElevation, (le < clear) != (e < clear) {
-                    IntroHaptics.pulse()
+                    if e > le { IntroHaptics.lift() } else { IntroHaptics.home() }
                     beat = 0
                 } else if beat >= 1 {
                     beat -= 1
-                    // Leave a breath before a chord's taps, so the two don't stutter.
+                    // Leave a breath before a double tap, so the two don't stutter.
                     let soon = day.elevation(day.time(Beat.sweep(t + 0.08)))
                     if (soon < clear) == (e < clear) { IntroHaptics.tick() }
                 }
                 lastElevation = e
             }
-            if !landed && t >= Beat.landed {
-                landed = true
-                IntroHaptics.land()
-            }
-            if landed && t >= Beat.cardTick {
+            if t >= Beat.cardTick {
                 carded = true
-                if !skipping() { IntroHaptics.card() }
+                IntroHaptics.card()
             }
             try? await Task.sleep(for: .milliseconds(5))
         }
