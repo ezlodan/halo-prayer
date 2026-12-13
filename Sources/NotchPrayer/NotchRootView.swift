@@ -37,7 +37,8 @@ struct NotchRootView: View {
             // with the scene instead of matching it exactly.
             NotchGlow(shape: shape, size: outer, color: palette.accent.mix(palette.skyBottom, 0.35).color,
                       radius: expanded ? 13 : 8, drop: expanded ? 5 : 3,
-                      opacity: expanded ? 0.34 : (bare ? 0 : (store.isApproaching ? 0.15 : 0.07)))
+                      opacity: (expanded ? 0.34 : (bare ? 0 : (store.isApproaching ? 0.15 : 0.07)))
+                          + (bare ? 0 : 0.5) * store.pulse)
 
             ZStack {
                 // Kept in place while closed (hidden), not inserted on open: an inserted view gets

@@ -1,5 +1,5 @@
-import Foundation
 import CoreLocation
+import SwiftUI
 import Adhan
 
 struct SavedPlace: Codable, Equatable, Identifiable {
@@ -31,6 +31,10 @@ final class PrayerStore: ObservableObject {
     @Published private(set) var locationDenied = false
     /// Set for a few seconds when a prayer time arrives.
     @Published private(set) var arrival: PrayerKind?
+    /// The halo's pulse as time turns: 0 at rest, 1 at its brightest.
+    @Published private(set) var pulse = 0.0
+    /// How far the pulse's light has risen (it stays up while it fades).
+    @Published private(set) var pulseRise = 0.0
     /// Cities picked by hand, most recent first.
     @Published private(set) var recentPlaces: [SavedPlace] = []
 
@@ -108,11 +112,35 @@ final class PrayerStore: ObservableObject {
                 if previous < t && t <= current { announce(kind) }
             }
         }
+        // Sunrise and the end of Isha only pulse.
+        if let today, (previous < today[.sunrise] && today[.sunrise] <= current)
+            || (!today.window(at: previous).isWaiting && today.window(at: current).isWaiting) {
+            swell()
+        }
         onTick?(previous, current)
     }
 
+    /// One smooth swell of light, then rest. Returns how long it lasts.
+    @discardableResult
+    func swell() -> TimeInterval {
+        HapticLog.note("pulse", "swells")
+        pulseRise = 0
+        withAnimation(Motion.slow) { pulse = 1; pulseRise = 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.slowTime) { [weak self] in
+            MainActor.assumeIsolated { withAnimation(Motion.fade) { self?.pulse = 0 } }
+        }
+        return Motion.slowTime + Motion.fadeTime
+    }
+
+    /// The light pulses first, then the notch opens for the prayer.
     private func announce(_ kind: PrayerKind) {
         arrivalWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.open(for: kind) } }
+        arrivalWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + swell(), execute: work)
+    }
+
+    private func open(for kind: PrayerKind) {
         arrival = kind
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.arrival = nil } }
         arrivalWork = work
