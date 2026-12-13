@@ -831,7 +831,7 @@ private struct MiniNotch: View {
 
     var body: some View {
         let window = store.window(at: store.now)
-        let progress = window?.progress ?? 0
+        let progress = window?.progress(at: store.now) ?? 0
         if style == .tiny {
             ZStack(alignment: .top) {
                 NotchShape(topRadius: 0, bottomRadius: 7)
@@ -860,7 +860,7 @@ private struct MiniNotch: View {
                     .fill(Color.black)
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
-                        Text(window?.kind.windowTitle ?? "Asr")
+                        Text(window?.title ?? "Asr")
                             .frame(width: wing)
                         Color.clear.frame(width: notch.width)
                         Text(window.map { store.countdown(to: $0.end, compact: true) } ?? "1h 20m")

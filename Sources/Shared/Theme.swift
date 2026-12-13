@@ -119,6 +119,11 @@ extension Palette {
     var bottom: Color { skyBottom.color }
     var glowColor: Color { glow.color }
     var accentColor: Color { accent.color }
+
+    /// The colour of a window's progress light: the accent, dimmed while only waiting for Fajr.
+    func light(for window: PrayerWindow?) -> Color {
+        window?.isWaiting == true ? accent.mix(RGB(0x05061A), 0.45).color : accentColor
+    }
 }
 
 extension Palette {

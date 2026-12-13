@@ -44,6 +44,10 @@ struct DaySchedule: Equatable {
     let lastThird: Date?
     /// Islamic midnight (half way from Maghrib to Fajr) of the night that follows this day.
     let midnight: Date?
+    /// The night before this day, and the Fajr that ends the night after it.
+    let lastIsha: Date
+    let lastMidnight: Date?
+    let nextFajr: Date
 
     subscript(kind: PrayerKind) -> Date { times[kind]! }
 
@@ -59,6 +63,17 @@ struct DaySchedule: Equatable {
         let sunnah = SunnahTimes(from: p)
         self.lastThird = sunnah?.lastThirdOfTheNight
         self.midnight = sunnah?.middleOfTheNight
+
+        func times(_ offset: Int) -> PrayerTimes? {
+            cal.date(byAdding: .day, value: offset, to: day).flatMap {
+                PrayerTimes(coordinates: coordinates, date: cal.dateComponents([.year, .month, .day], from: $0),
+                            calculationParameters: params)
+            }
+        }
+        let before = times(-1)
+        lastIsha = before?.isha ?? p.isha.addingTimeInterval(-86_400)
+        lastMidnight = before.flatMap(SunnahTimes.init)?.middleOfTheNight
+        nextFajr = times(1)?.fajr ?? p.fajr.addingTimeInterval(86_400)
     }
 
     /// Time of a marker on the sun path. The last third shown is the one before this day's Fajr.
@@ -71,16 +86,35 @@ struct DaySchedule: Equatable {
     }
 
     /// The prayer window containing `t` (Sunrise counts as its own window, like Fajr's end).
-    func window(at t: Date) -> (kind: PrayerKind, start: Date, end: Date) {
+    /// Isha ends at Islamic midnight; from then until Fajr no prayer is open, only awaited.
+    func window(at t: Date) -> PrayerWindow {
+        if t < self[.fajr] { return night(at: t, isha: lastIsha, midnight: lastMidnight, fajr: self[.fajr]) }
         let order = PrayerKind.allCases
-        if t < self[.fajr] {
-            return (.isha, self[.isha].addingTimeInterval(-86_400), self[.fajr])
+        for (i, k) in order.enumerated().dropLast().reversed() where self[k] <= t && t < self[order[i + 1]] {
+            return PrayerWindow(kind: k, start: self[k], end: self[order[i + 1]])
         }
-        for (i, k) in order.enumerated().reversed() where self[k] <= t {
-            let end = i + 1 < order.count ? self[order[i + 1]] : self[.fajr].addingTimeInterval(86_400)
-            return (k, self[k], end)
-        }
-        return (.isha, self[.isha], self[.fajr].addingTimeInterval(86_400))
+        return night(at: t, isha: self[.isha], midnight: midnight, fajr: nextFajr)
+    }
+
+    private func night(at t: Date, isha: Date, midnight: Date?, fajr: Date) -> PrayerWindow {
+        // Far north in summer Isha can come after midnight; then it simply runs to Fajr.
+        guard let midnight, midnight > isha else { return PrayerWindow(kind: .isha, start: isha, end: fajr) }
+        return t < midnight ? PrayerWindow(kind: .isha, start: isha, end: midnight)
+            : PrayerWindow(kind: .fajr, start: midnight, end: fajr, isWaiting: true)
+    }
+}
+
+struct PrayerWindow: Equatable {
+    let kind: PrayerKind
+    let start: Date
+    let end: Date
+    /// Between midnight and Fajr: `kind` is Fajr, which hasn't begun.
+    var isWaiting = false
+
+    var title: String { isWaiting ? kind.title : kind.windowTitle }
+
+    func progress(at t: Date) -> Double {
+        min(1, max(0, t.timeIntervalSince(start) / max(1, end.timeIntervalSince(start))))
     }
 }
 
