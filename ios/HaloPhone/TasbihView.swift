@@ -91,27 +91,41 @@ final class TasbihModel: ObservableObject {
     }
 
     func reset() {
+        let now = Date().timeIntervalSinceReferenceDate
+        let from = level(at: now).shown
         count = 0; round = 0; finished = false
         drops = []; filledAt = [:]
+        drained = from > 0.001 ? (from, now) : nil
     }
 
-    /// How full the pool is (0…1) at a moment: each landed drop of the current round adds its
-    /// share as it settles; a filled round drains away after a breath.
-    func level(at t: Double) -> (level: Double, draining: Double) {
+    /// The water left when you started again, and when: it drains rather than vanishing.
+    private var drained: (Double, Double)?
+
+    /// How full the pool is (0…1) at a moment. `level` is the current round alone: each landed
+    /// drop adds its share as it settles. `shown` is what the liquid draws: when a round fills, its
+    /// water finishes rising, rests a breath, then eases down until it meets the next round rising,
+    /// so the surface never jumps. Starting again drains the same way.
+    func level(at t: Double) -> (level: Double, shown: Double) {
         func settled(_ d: Drop) -> Double {
             let x = min(1, max(0, (t - d.lands) / 0.45))
             return x * x * (3 - 2 * x)
         }
-        let showing = round
-        let current = drops.filter { $0.round == showing }.reduce(0) { $0 + settled($1) } / Double(target)
-        var draining = 0.0
-        if showing > 0, let filled = filledAt[showing - 1] {
-            let x = min(1, max(0, (t - filled - 0.8) / 1.3))
-            draining = 1 - x * x * (3 - 2 * x)
-        } else if showing > 0 {
-            draining = 1                       // the last drop of the round is still falling
+        func ease(_ x: Double) -> Double { let x = min(1, max(0, x)); return x * x * (3 - 2 * x) }
+        func fill(_ r: Int, _ target: Int) -> Double {
+            min(1, drops.filter { $0.round == r }.reduce(0) { $0 + settled($1) } / Double(target))
         }
-        return (min(1, current), draining)
+        let current = fill(round, target)
+        var shown = current
+        if round > 0 {
+            let prevTarget = mode == .free ? 100 : Dhikr(rawValue: min(round - 1, 2))!.target
+            let prev = fill(round - 1, prevTarget)
+            let drain = filledAt[round - 1].map { ease((t - $0 - 0.7) / 1.8) } ?? 0
+            shown = max(shown, prev * (1 - drain))
+        }
+        if let (from, at) = drained {
+            shown = max(shown, from * (1 - ease((t - at) / 1.4)))
+        }
+        return (current, shown)
     }
 }
 
@@ -162,7 +176,7 @@ struct TasbihScreen: View {
             .onAppear { demo(size) }
             .gesture(SpatialTapGesture().onEnded { e in
                 let now = Date().timeIntervalSinceReferenceDate
-                let surface = Fluid.surfaceY(level: model.level(at: now).level, height: size.height)
+                let surface = Fluid.surfaceY(level: model.level(at: now).shown, height: size.height)
                 withAnimation(Motion.quick) {
                     model.tap(x: min(size.width - 24, max(24, e.location.x)), y0: min(surface - 60, e.location.y),
                               surface: surface, now: now)

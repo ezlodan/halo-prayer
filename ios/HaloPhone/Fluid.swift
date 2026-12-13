@@ -175,17 +175,13 @@ struct FluidLayer: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        let (level, draining) = fluid.model.level(at: fluid.t)
+        let level = fluid.model.level(at: fluid.t).shown
         let surface = fluid.surface(level: level)
         let c = fluid.colours()
         let shape = FluidBody(surface: surface)
         let t = fluid.t
         let top = Fluid.surfaceY(level: level, height: fluid.size.height) / max(1, fluid.size.height)
         ZStack {
-            if draining > 0.001 {
-                FluidBody(surface: fluid.surface(level: draining, wave: false))
-                    .fill(LinearGradient(colors: [c.mid.color.opacity(0.35), c.deep.color.opacity(0.5)], startPoint: .top, endPoint: .bottom))
-            }
             if fluid.style == .frosted {
                 if !reduceTransparency { shape.fill(.ultraThinMaterial) }
                 shape.fill(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.04), c.deep.color.opacity(0.12)],
