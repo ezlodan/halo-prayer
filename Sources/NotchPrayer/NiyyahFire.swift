@@ -84,7 +84,7 @@ struct Motes: View {
     }()
 
     var body: some View {
-        let active = niyyah.hold > 0 && niyyah.holdBegins && niyyah.session == nil || niyyah.burstAt != nil
+        let active = niyyah.level > 0 && niyyah.session == nil && niyyah.finished == nil || niyyah.burstAt != nil
         GeometryReader { g in
             if active {
                 let origin = g.frame(in: .named("canvas")).origin
@@ -125,7 +125,7 @@ struct Motes: View {
     }
 
     private func strength(_ burst: Double?) -> Double {
-        burst.map { max(0, 1 - $0 / 0.9) } ?? niyyah.hold
+        burst.map { max(0, 1 - $0 / 0.9) } ?? niyyah.level
     }
 
     /// The heat off the lava once it nears the card's top: soft flames blurred into one
@@ -140,7 +140,7 @@ struct Motes: View {
                 let x = (Double(i) + 0.5 + 0.5 * m.sway) / Double(count) * width
                 let beat = sin(time * (1.7 + 1.2 * m.along) + m.phase)
                 let tall = (16 + 34 * power * (0.4 + 0.6 * m.along)) * (1 + 0.22 * beat)
-                let foot = Double(card.minY) + max(0, Double(Molten.surface(x, card.size, level: niyyah.hold, time: time))) + 4
+                let foot = Double(card.minY) + max(0, Double(Molten.surface(x, card.size, level: niyyah.level, time: time))) + 4
                 let lean = Self.curl(foot - tall, time, m.phase) * 6
                 let cx = Double(card.minX) + x, half = 15.0
                 var flame = Path()
@@ -164,7 +164,7 @@ struct Motes: View {
             let p = turn - floor(turn)
             // A new place each time round.
             let x = (m.from * 1.25 + floor(turn) * 0.618).truncatingRemainder(dividingBy: 1) * Double(card.width)
-            let base = Double(card.minY + max(0, Molten.surface(x, card.size, level: niyyah.hold, time: time)))
+            let base = Double(card.minY + max(0, Molten.surface(x, card.size, level: niyyah.level, time: time)))
             let climb = (60 + 110 * m.along) * (0.5 + 0.5 * power)
             func at(_ q: Double) -> CGPoint {
                 let y = base - climb * (1 - pow(1 - q, 1.6))
@@ -201,10 +201,10 @@ struct Motes: View {
                     let y = start.y + dy * e - loose * 26 + dx * 0.2 * m.sway * loose
                     return CGPoint(x: start.x + dx * e - dy * 0.45 * m.sway * loose + loose * 18 * Self.curl(y, time, m.phase), y: y)
                 }
-                let q = min(1, max(0, (niyyah.hold - m.from) / travel))
+                let q = min(1, max(0, (niyyah.level - m.from) / travel))
                 guard q > 0 else { continue }
                 // Each one is taken up by the light at the cursor as it arrives.
-                spark(&ctx, trail: (0..<6).map { at(niyyah.hold - 0.007 * Double($0)) }, size: m.size, heat: 0.25 + 0.42 * q,
+                spark(&ctx, trail: (0..<6).map { at(niyyah.level - 0.007 * Double($0)) }, size: m.size, heat: 0.25 + 0.42 * q,
                       alpha: min(1, q * 5) * (1 - pow(q, 5)) * flicker)
             }
         }
