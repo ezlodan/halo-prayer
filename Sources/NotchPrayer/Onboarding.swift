@@ -215,17 +215,31 @@ struct IntroDay {
 /// The sweep felt as a dial swelling and settling: a strong tick every 15 virtual minutes,
 /// sparse at the ends and a dense, even ratchet at full speed; a deep thump as the sun
 /// clears the skyline and another as it sets behind it; a third on landing at now, and a
-/// soft tap as the card arrives. After Skip, only the landing.
+/// soft tap as the card arrives. Under it all, a hum that rises and falls with the sun's
+/// speed. After Skip, only the landing.
 @MainActor
 enum IntroHapticTrack {
+    /// The hum at `t`: a slow purr as the sun starts to move, about 110 clicks a second at its
+    /// fastest, and back down into dusk. The clicks get heavier with speed too.
+    nonisolated static func hum(_ t: Double) -> IntroHum.Note? {
+        let speed = Beat.speed(t) / Beat.ramp
+        guard speed > 0.04 else { return nil }
+        return IntroHum.Note(rate: IntroHum.shimmer(28 + 82 * speed, at: t),
+                             waveform: speed < 0.1 ? 3 : speed < 0.25 ? 4 : 6)
+    }
+
     static func play(start: () -> Date, skipping: () -> Bool, schedule: () -> DaySchedule?) async {
         let spacing: TimeInterval = 15 * 60
         let clear = Double(IntroDay.clearance / IntroDay.peak(horizonY: IntroScene.horizonY))
         var lastIndex: Int?
         var lastElevation: Double?
         var landed = false, carded = false
+        IntroHaptics.startHum(zero: ProcessInfo.processInfo.systemUptime - Date().timeIntervalSince(start()),
+                              end: Beat.sweepEnd, note: hum)
+        defer { IntroHaptics.hum.stop() }
         while !Task.isCancelled && !carded {
             let t = Date().timeIntervalSince(start())
+            if skipping() { IntroHaptics.hum.stop() }
             if !skipping(), let d = schedule(),
                t > Beat.sweepStart, t < Beat.sweepEnd {
                 let day = IntroDay(schedule: d)
@@ -253,6 +267,17 @@ enum IntroHapticTrack {
             }
             try? await Task.sleep(for: .milliseconds(5))
         }
+    }
+
+    /// `--buzz-test`: a ladder of steady hums, then the intro's own, without ticks or thumps.
+    static func buzzTest() async {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        guard TrackpadActuator.shared.isAvailable else { print("Trackpad actuator: unavailable, so no hum."); return }
+        print("Rest a finger on the trackpad and listen close to it.")
+        await IntroHum.ladder()
+        try? await Task.sleep(for: .milliseconds(800))
+        print("Last: the intro's hum on its own")
+        print("      \(await IntroHum.play(seconds: Beat.sweepEnd, note: hum).summary)")
     }
 
     /// `--haptic-test`: the intro's haptics alone, with no window, printing each actuation.

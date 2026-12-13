@@ -116,10 +116,26 @@ enum IntroHaptics {
     /// Set by `--haptic-test` to print what fires, and at what system uptime.
     static var log: (@Sendable (TimeInterval, String) -> Void)?
 
-    /// One tooth of the dial. Where the teeth are at least 60 ms apart, a second actuation
+    /// The hum underneath. Thumps silence it while they play.
+    static let hum = IntroHum()
+
+    static func startHum(zero: TimeInterval, end: Double, note: @escaping @Sendable (Double) -> IntroHum.Note?) {
+        let log = log
+        hum.start(zero: zero, end: end, note: note, log: log) { stats in
+            log?(ProcessInfo.processInfo.systemUptime, "hum done: " + stats.summary)
+        }
+    }
+
+    /// One tooth of the dial. While the hum runs it's a stronger click within it.
+    /// Otherwise, where the teeth are at least 60 ms apart, a second actuation
     /// 10 ms later deepens it. Dropped if it comes too soon after the last.
     static func tick(gap: TimeInterval) {
         guard ProcessInfo.processInfo.systemUptime - last >= minGap else { return }
+        if hum.isRunning {
+            last = ProcessInfo.processInfo.systemUptime
+            hum.accent()
+            return
+        }
         burst("tick", count: gap >= 0.06 ? 2 : 1, spacing: 0.010)
     }
 
@@ -131,8 +147,10 @@ enum IntroHaptics {
 
     /// `count` actuations, starting now or as soon as the last burst is clear.
     private static func burst(_ name: String, count: Int, spacing: TimeInterval) {
-        let first = max(ProcessInfo.processInfo.systemUptime, last + minGap)
+        let clear = hum.makeWay()
+        let first = max(ProcessInfo.processInfo.systemUptime, last + minGap, clear)
         last = first + spacing * Double(count - 1)
+        hum.resume(after: last)
         let log = log
         queue.async {
             for i in 0..<count {
