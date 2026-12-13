@@ -1,0 +1,56 @@
+# The app with its desktop widget. `./install.sh` generates Halo.xcodeproj from this, builds and
+# installs. (`./build.sh` still makes a notch-only build without Xcode signing.)
+name: Halo
+options:
+  bundleIdPrefix: com.weeklybuild
+  deploymentTarget: { macOS: "14.0" }
+packages:
+  adhan-swift: { url: https://github.com/batoulapps/adhan-swift.git, from: 1.4.0 }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: Apple Development
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    HALO_APP_GROUP: $(DEVELOPMENT_TEAM).com.weeklybuild.halo
+targets:
+  Halo:
+    type: application
+    platform: macOS
+    sources: [Sources/NotchPrayer, Sources/Shared]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.weeklybuild.notchprayer
+      PRODUCT_NAME: Halo Prayer
+      PRODUCT_MODULE_NAME: NotchPrayer
+      EXECUTABLE_NAME: NotchPrayer
+      INFOPLIST_FILE: Support/Info.plist
+      CODE_SIGN_ENTITLEMENTS: Support/Halo.entitlements
+      ENABLE_APP_SANDBOX: NO
+    dependencies:
+      - { package: adhan-swift, product: Adhan }
+      - target: HaloWidget
+  HaloWidget:
+    type: app-extension
+    platform: macOS
+    sources: [Sources/HaloWidget, Sources/Shared]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.weeklybuild.notchprayer.widget
+      INFOPLIST_FILE: Support/Widget-Info.plist
+      CODE_SIGN_ENTITLEMENTS: Support/HaloWidget.entitlements
+      APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - { package: adhan-swift, product: Adhan }
+  RenderWidgets:
+    type: tool
+    platform: macOS
+    sources:
+      - Tools/RenderWidgets
+      - Sources/Shared
+      - { path: Sources/HaloWidget, excludes: [HaloWidgetBundle.swift] }
+    settings: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual }
+    dependencies:
+      - { package: adhan-swift, product: Adhan }
+schemes:
+  Halo: { build: { targets: { Halo: all } } }
+  RenderWidgets: { build: { targets: { RenderWidgets: all } } }

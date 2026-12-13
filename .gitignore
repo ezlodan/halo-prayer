@@ -9,3 +9,5 @@ screenshots/
 .env
 *.p12
 *.pem
+*.xcodeproj/
+.team

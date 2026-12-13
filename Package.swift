@@ -11,7 +11,8 @@ let package = Package(
         .executableTarget(
             name: "NotchPrayer",
             dependencies: [.product(name: "Adhan", package: "adhan-swift")],
-            path: "Sources/NotchPrayer"
+            path: "Sources",
+            sources: ["NotchPrayer", "Shared"]
         )
     ]
 )
