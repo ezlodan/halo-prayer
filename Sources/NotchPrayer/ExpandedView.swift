@@ -96,7 +96,7 @@ struct ExpandedView: View {
             // The minutes and "has begun" ease over; while the sun is moving they just keep up.
             .animation(Motion.standard, value: scrub.time == nil ? trailing(t, window: window) : "")
 
-            GlowBar(progress: 1 - (window?.progress ?? 0), color: accent, height: 3, trackOpacity: 0.16,
+            GlowBar(progress: window?.progress ?? 0, color: accent, height: 3, trackOpacity: 0.16,
                     animated: !scrub.isActive && scrub.time == nil)
         }
     }

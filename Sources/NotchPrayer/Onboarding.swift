@@ -861,7 +861,7 @@ private struct MiniNotch: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(height: notch.height)
-                    GlowBar(progress: 1 - progress, color: accent, height: 1.4, animated: false, drop: 1, bloom: 0.6)
+                    GlowBar(progress: progress, color: accent, height: 1.4, animated: false, drop: 1, bloom: 0.6)
                         .padding(.horizontal, 10)
                         .frame(height: 3.5, alignment: .bottom)
                 }
