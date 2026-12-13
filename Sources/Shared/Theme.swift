@@ -94,6 +94,34 @@ extension Palette {
     var accentColor: Color { accent.color }
 }
 
+extension Palette {
+    /// Colours for any moment of a day's schedule. Each prayer holds its own palette and only
+    /// blends into the next one in the half hour or so before it begins.
+    static func at(_ t: Date, schedule d: DaySchedule) -> Palette {
+        let noon = d[.dhuhr]
+        var keyed: [(Date, Palette)] = [
+            (d[.fajr], Palette.fajr), (d[.sunrise], Palette.sunrise),
+            (d[.sunrise].addingTimeInterval(50 * 60), Palette.morning),
+            (d[.dhuhr], Palette.dhuhr), (d[.asr], Palette.asr), (d[.maghrib], Palette.maghrib),
+            (d[.isha], Palette.isha),
+        ]
+        if let lt = d.time(.lastThird) { keyed.append((lt, Palette.deepNight)) }
+        var keys = keyed.map { (SunPath.fraction($0.0, noon: noon), $0.1) }
+        keys.sort { $0.0 < $1.0 }
+
+        let f = SunPath.fraction(t, noon: noon)
+        let n = keys.count
+        let after = keys.firstIndex { $0.0 > f } ?? 0
+        let a = keys[(after - 1 + n) % n], b = keys[after]
+        var span = b.0 - a.0; if span <= 0 { span += 1 }
+        var pos = f - a.0; if pos < 0 { pos += 1 }
+        let blend = min(0.028, span * 0.6)          // ≈ 40 minutes at most
+        guard pos > span - blend else { return a.1 }
+        let x = min(1, max(0, (pos - (span - blend)) / blend))
+        return a.1.mix(b.1, x * x * (3 - 2 * x))
+    }
+}
+
 /// Everything eases in and out; no bouncy overshoot.
 enum Motion {
     static let open = Animation.timingCurve(0.32, 0.0, 0.18, 1.0, duration: 0.5)

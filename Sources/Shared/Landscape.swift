@@ -21,6 +21,8 @@ struct Landscape: View {
     /// The welcome intro raises the three city layers from below the horizon, each with its
     /// own offset (pt, downwards) and opacity. Settled is all zero and fully opaque.
     var rise: LayerRise = .settled
+    /// Widgets are still pictures: the water doesn't move.
+    var still = false
 
     struct LayerRise: Equatable {
         var far: CGFloat = 0, mid: CGFloat = 0, near: CGFloat = 0
@@ -30,7 +32,9 @@ struct Landscape: View {
 
     var body: some View {
         Group {
-            if waterfront {
+            if waterfront && still {
+                Canvas { ctx, size in draw(&ctx, size: size, time: 0) }
+            } else if waterfront {
                 TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { tl in
                     let time = tl.date.timeIntervalSinceReferenceDate
                     Canvas { ctx, size in

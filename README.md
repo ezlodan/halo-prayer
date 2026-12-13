@@ -21,6 +21,14 @@ A macOS notch app for the five daily prayers. Minimal when closed, expressive wh
 
 This builds a release binary with Swift Package Manager, wraps it into `build/Halo Prayer.app`, ad-hoc signs it and launches it. Settings live in the moon icon in the menu bar.
 
+### With the desktop widget
+
+```sh
+./install.sh
+```
+
+Needs Xcode signed in to an Apple ID (a free one works) and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Builds the app and its Sunnah widget (small, medium, large; click a card to tick it), installs to `/Applications` and launches it. Then right-click the desktop, choose Edit Widgets and search for Halo.
+
 ## Prayer times
 
 Calculated on-device with [adhan-swift](https://github.com/batoulapps/adhan-swift) (high-precision astronomical equations from Jean Meeus).

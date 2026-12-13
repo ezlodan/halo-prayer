@@ -14,5 +14,6 @@
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocationUsageDescription</key><string>Halo uses your location to calculate accurate prayer times.</string>
     <key>NSLocationWhenInUseUsageDescription</key><string>Halo uses your location to calculate accurate prayer times.</string>
+    <key>HaloAppGroup</key><string>$(HALO_APP_GROUP)</string>
 </dict>
 </plist>

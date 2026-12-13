@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var notch: NotchController!
     private var statusItem: NSStatusItem!
     private let onboarding = OnboardingWindow()
+    private let widget = WidgetBridge()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         notch = NotchController(store: store)
@@ -16,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let firstRun = OnboardingWindow.needed
         store.start(requestLocation: !firstRun)
         setUpStatusItem()
+        widget.start()
 
         if firstRun {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
