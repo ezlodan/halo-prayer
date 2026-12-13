@@ -98,8 +98,8 @@ enum Haptics {
     }
 }
 
-/// The intro's own haptics, in time with the choir. Every tap is the strongest the trackpad
-/// makes, but each stays a tap of its own: closer together than about 50 ms they blur into a
+/// The intro's own haptics, in time with the choir. Every tap is firm, about 30% under the
+/// strongest the trackpad makes, and each stays a tap of its own: closer together than about 50 ms they blur into a
 /// buzz, so nothing here comes near that except the two hits of an accent.
 @MainActor
 enum IntroHaptics {
@@ -123,11 +123,12 @@ enum IntroHaptics {
     static func land() { tap("landing", count: 2, spacing: 0.055, fallback: .levelChange, quiet: 0.2) }
 
     /// The setup card settling.
-    static func card() { tap("card", 4, strength: 0, fallback: .alignment) }
+    static func card() { tap("card", 4, strength: 0.7, length: 1, fallback: .alignment) }
 
+    /// Strength isn't linear near the top: 2 is clamped to amplitude 70, and 1 plays 48.
     /// Fires off the main thread, so drawing the intro can't delay it.
-    private static func tap(_ name: String, _ waveform: Int32 = 6, strength: Float = 2, count: Int = 1,
-                            spacing: TimeInterval = 0, fallback: NSHapticFeedbackManager.FeedbackPattern,
+    private static func tap(_ name: String, _ waveform: Int32 = 6, strength: Float = 1, length: Float = 2,
+                            count: Int = 1, spacing: TimeInterval = 0, fallback: NSHapticFeedbackManager.FeedbackPattern,
                             quiet: TimeInterval = 0) {
         let first = ProcessInfo.processInfo.systemUptime
         quietUntil = max(quietUntil, first + quiet)
@@ -137,7 +138,7 @@ enum IntroHaptics {
                 let wait = first + spacing * Double(i) - ProcessInfo.processInfo.systemUptime
                 if wait > 0 { Thread.sleep(forTimeInterval: wait) }
                 let at = ProcessInfo.processInfo.systemUptime
-                let fired = TrackpadActuator.shared.fire(waveform, strength: strength, length: strength)
+                let fired = TrackpadActuator.shared.fire(waveform, strength: strength, length: length)
                 log?(at, "\(name) \(i + 1)/\(count): " + (fired ? "id \(waveform), strength \(strength)" : "public API fallback"))
                 guard !fired else { continue }
                 DispatchQueue.main.async {

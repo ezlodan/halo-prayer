@@ -265,14 +265,17 @@ enum IntroHapticTrack {
     static let cues = IntroSound.Cues(start: 0.65, peak: (Beat.sweepStart + Beat.sweepEnd) / 2,
                                       cardIn: Beat.cardIn, cardDone: Beat.cardDone)
 
-    /// `--sound-test`: the intro's sound alone, with no window or haptics.
+    /// `--sound-test`: the intro's sound alone, with no window or haptics, twice: as on a first
+    /// run and then a replay.
     static func soundTest() async {
         setvbuf(stdout, nil, _IOLBF, 0)
         print(String(format: "Swells from %.2f s, highest at %.2f s, fades out from %.2f to %.2f s with the card.",
                      cues.start, cues.peak, cues.cardIn, cues.cardDone))
-        await IntroSound.shared.prepare(cues) { print($0) }
-        IntroSound.shared.play(zero: ProcessInfo.processInfo.systemUptime + 0.1) { print($0) }
-        try? await Task.sleep(for: .seconds(IntroSound.isOn ? cues.cardDone + 0.4 : 0.1))
+        for _ in 1...2 {
+            await IntroSound.shared.prepare(cues) { print($0) }
+            IntroSound.shared.play(zero: ProcessInfo.processInfo.systemUptime + 0.1) { print($0) }
+            try? await Task.sleep(for: .seconds(IntroSound.isOn ? cues.cardDone + 1 : 0.1))
+        }
     }
 
     /// `--haptic-test`: the intro's haptics and sound, with no window, printing each actuation.
