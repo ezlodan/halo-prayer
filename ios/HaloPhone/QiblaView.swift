@@ -76,6 +76,14 @@ struct QiblaScreen: View {
     /// Without a compass (the simulator, or a Mac): drag to turn.
     @State private var virtualHeading = 0.0
     @State private var dragFrom: Double?
+    @AppStorage("qibla.style") private var style: Style = .liquid
+
+    enum Style: String, CaseIterable, Identifiable {
+        case liquid, glass
+        var id: String { rawValue }
+        var title: String { self == .liquid ? "Liquid" : "Liquid Glass" }
+        var symbol: String { self == .liquid ? "drop.fill" : "drop" }
+    }
 
     private static let kaaba = CLLocation(latitude: 21.4225, longitude: 39.8262)
 
@@ -103,7 +111,13 @@ struct QiblaScreen: View {
                     let _ = fluid.step(to: t, delta: delta)
                     ZStack {
                         NightSky(t: t, heading: heading, warmth: fluid.closeness)
-                        FerroDrop(t: t, angle: fluid.angle, closeness: bearing == nil ? 0 : fluid.closeness)
+                        Group {
+                            if style == .glass {
+                                GlassDrop(t: t, angle: fluid.angle, closeness: bearing == nil ? 0 : fluid.closeness)
+                            } else {
+                                FerroDrop(t: t, angle: fluid.angle, closeness: bearing == nil ? 0 : fluid.closeness)
+                            }
+                        }
                             .frame(width: g.size.width, height: g.size.width)
                             .position(x: g.size.width / 2, y: g.size.height * 0.43)
                     }
@@ -138,15 +152,33 @@ struct QiblaScreen: View {
 
     /// As Find My: a small label and the place as the title.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("QIBLA")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.6))
-            Text("Makkah")
-                .font(.system(size: 30, weight: .bold))
-                .foregroundStyle(.white)
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("QIBLA")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.6))
+                Text("Makkah")
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer()
+            Menu {
+                Picker("Style", selection: Binding(get: { style }, set: { s in
+                    Haptics.flip(); withAnimation(Motion.standard) { style = s }
+                })) {
+                    ForEach(Style.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                }
+            } label: {
+                Image(systemName: style.symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(GlassSurface(shape: Circle(), interactive: true))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .accessibilityLabel("Qibla style")
         }
-        .accessibilityElement(children: .combine)
     }
 
     /// As Find My's distance and direction: the turn large, which way dimmer, then how far.
@@ -195,6 +227,7 @@ struct QiblaScreen: View {
     /// `-HaloQiblaTurn 40` starts that many degrees from the Qibla (for screenshots).
     private func demo() {
         let d = UserDefaults.standard
+        if let s = d.string(forKey: "HaloQibla").flatMap(Style.init) { style = s }
         guard compass.heading == nil, let b = bearing else { return }
         virtualHeading = b - (d.object(forKey: "HaloQiblaTurn") != nil ? d.double(forKey: "HaloQiblaTurn") : 70)
     }
@@ -318,8 +351,28 @@ struct FerroDrop: View {
         .accessibilityHidden(true)
     }
 
-    /// The drop's edge: a circle with a slow wobble, drawn out towards `angle` as `c` nears 1.
     private func outline(centre: CGPoint, R: CGFloat, c: Double) -> Path {
+        FerroShape(t: t, angle: angle, closeness: c).path(centre: centre, R: R)
+    }
+}
+
+/// The drop's edge: a circle with a slow wobble, drawn out towards `angle` as `closeness` nears 1.
+/// Fills its frame the way FerroDrop draws it, so the glass and the liquid share one outline.
+struct FerroShape: Shape {
+    let t: Double
+    let angle: Double
+    let closeness: Double
+
+    func path(in rect: CGRect) -> Path {
+        let R = min(rect.width, rect.height) * 0.26
+        let k = pow(closeness, 1.6)
+        let lean = CGFloat(0.1 * k) * R
+        let centre = CGPoint(x: rect.midX + sin(angle) * lean, y: rect.midY - cos(angle) * lean)
+        return path(centre: centre, R: R)
+    }
+
+    func path(centre: CGPoint, R: CGFloat) -> Path {
+        let c = closeness
         let k = pow(c, 1.6)
         // Broad lean far off, a narrow rounded point when facing.
         let sharp = 2 + 22 * pow(c, 3)
@@ -335,13 +388,58 @@ struct FerroDrop: View {
             r += reach * pow(max(0, cos(rel)), sharp)
             r += side * (pow(max(0, cos(rel - 0.42)), 60) + pow(max(0, cos(rel + 0.42)), 60))
             r += calm * (0.028 * sin(3 * th + t * 1.1) + 0.02 * sin(5 * th - t * 1.7) + 0.012 * sin(7 * th + t * 2.3))
-            // Breathing with the pulse.
             r *= 1 + 0.012 * sin(t * 2.4)
             let p = CGPoint(x: centre.x + CGFloat(sin(th) * r) * R, y: centre.y - CGFloat(cos(th) * r) * R)
             if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
         }
         path.closeSubpath()
         return path
+    }
+}
+
+/// The same drop in Liquid Glass: clear, so the stars bend through it, with the colour living
+/// only in its rim, the light pooling in its point and the glow it casts.
+struct GlassDrop: View {
+    let t: Double
+    let angle: Double
+    let closeness: Double
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let shape = FerroShape(t: t, angle: angle, closeness: closeness)
+        let col = QiblaColour.at(closeness)
+        let k = pow(closeness, 1.6)
+        ZStack {
+            // The glow it casts on the sky.
+            shape.fill(col.glow.color).blur(radius: 46).opacity(0.28 + 0.3 * k)
+            // The glass itself.
+            glass(shape, tint: col.mid.color)
+            // Colour gathering inside the point as it forms, and a faint core.
+            shape.fill(RadialGradient(colors: [col.light.color.opacity(0.55 * k), .clear],
+                                      center: UnitPoint(x: 0.5 + 0.3 * sin(angle), y: 0.5 - 0.3 * cos(angle)),
+                                      startRadius: 0, endRadius: 90))
+                .blendMode(.plusLighter)
+            // A rim of coloured light, brightest towards the top left.
+            shape.stroke(LinearGradient(colors: [.white.opacity(0.9), col.light.color.opacity(0.35), col.glow.color.opacity(0.8)],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
+                .blur(radius: 0.4)
+            shape.stroke(col.glow.color.opacity(0.5 + 0.4 * k), lineWidth: 6)
+                .blur(radius: 8)
+                .mask(shape)
+        }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func glass(_ shape: FerroShape, tint: Color) -> some View {
+        if reduceTransparency {
+            shape.fill(Color.black.opacity(0.8))
+        } else if #available(iOS 26.0, *) {
+            Color.clear.glassEffect(Glass.clear.tint(tint.opacity(0.12 + 0.18 * closeness)), in: shape)
+        } else {
+            shape.fill(.ultraThinMaterial)
+                .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.18), tint.opacity(0.1), .white.opacity(0.02)],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing)))
+        }
     }
 }
 
