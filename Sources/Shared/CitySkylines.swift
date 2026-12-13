@@ -58,6 +58,8 @@ enum SkylineChoice {
 struct SkylineDrawing {
     var path = Path()
     var bodies: [CGRect] = []
+    /// Where a river runs through, under the bridges.
+    var water: [ClosedRange<CGFloat>] = []
 
     mutating func box(_ x: CGFloat, _ ground: CGFloat, w: CGFloat, h: CGFloat, windows: Bool = true) {
         let r = CGRect(x: x - w / 2, y: ground - h, width: w, height: h + 2)
@@ -80,7 +82,8 @@ struct SkylineDrawing {
 }
 
 enum CitySkyline {
-    /// Landmarks with clear space around them, ordinary buildings between, and the city's mosques.
+    /// The landmarks, the city's mosques, and an unbroken city around them: low beside a
+    /// landmark so its outline reads, rising between them, and a bank at each end of a bridge.
     static func build(city: City?, rng: inout SeededRandom, width w: CGFloat, ground g: CGFloat) -> SkylineDrawing {
         var d = SkylineDrawing()
         var sink: [CGPoint] = []
@@ -92,14 +95,28 @@ enum CitySkyline {
                 && placed.allSatisfy { abs($0.at * w - x) >= $0.half + s.half - 3 })
             if fits { placed.append(s) }
         }
-        filler(&d, rng: &rng, width: w, ground: g, dense: city?.dense ?? true, around: placed)
+        var plots: [Plot] = []
         var sights = Path()
         for s in placed {
-            var sketch = Sketch(rng: rng, x: s.at * w, g: g)
+            let x = s.at * w
+            var sketch = Sketch(rng: rng, x: x, g: g)
             s.draw(&sketch)
             rng = sketch.rng
-            sights = sights.union(sketch.d.path)
+            let path = sketch.d.path, tall = g - path.boundingRect.minY
+            sights = sights.union(path)
             d.bodies += sketch.d.bodies
+            if let half = s.water {
+                d.water.append(x - half ... x + half)
+                // Low roofs under the approaches, then the bank, higher than the deck.
+                plots.append(Plot(foot: x - half ... x + half, zone: x - s.half + 2 ... x + s.half - 2, low: 4.5, bank: true))
+            } else {
+                // Only what stands on the street keeps the houses off it: they run up to the foot
+                // of a tower even where its top is wide, and in among trees.
+                let street = path.intersection(Path(CGRect(x: 0, y: g - 5.5, width: w, height: 1))).boundingRect
+                let foot = s.isGreen || street.isEmpty ? nil : street.minX + 0.5 ... max(street.minX + 0.5, street.maxX - 0.5)
+                if let foot, s.podium > 0 { d.path.addRect(CGRect(x: foot.lowerBound, y: g - s.podium, width: foot.upperBound - foot.lowerBound, height: s.podium + 2)) }
+                plots.append(Plot(foot: foot, zone: x - s.half ... x + s.half, low: min(11, max(5.5, tall * 0.3)), bank: false))
+            }
         }
 
         // Every city has its mosques: one placed away from the landmarks, and a lone minaret
@@ -111,35 +128,82 @@ enum CitySkyline {
             if !free(w * (left ? 0.1 : 0.9), 22) { left.toggle() }
             let mx = w * CGFloat(left ? rng.range(0.08, 0.12) : rng.range(0.88, 0.92))
             let tx = w * CGFloat(left ? rng.range(0.9, 0.95) : rng.range(0.05, 0.1))
-            if free(mx, 22) { Skyline.mosque(&mosques, cx: mx, ground: g, scale: CGFloat(rng.range(0.6, 0.75)), rng: &rng, lights: &sink) }
-            if free(tx, 3) { Skyline.minaret(&mosques, x: tx, ground: g, height: CGFloat(rng.range(24, 32)), width: 2.6, rng: &rng) }
+            if free(mx, 22) {
+                Skyline.mosque(&mosques, cx: mx, ground: g, scale: CGFloat(rng.range(0.6, 0.75)), rng: &rng, lights: &sink)
+                let r = mosques.boundingRect
+                plots.append(Plot(foot: r.minX + 1 ... r.maxX - 1, zone: r.minX - 5 ... r.maxX + 5, low: 7, bank: false))
+            }
+            if free(tx, 3) {
+                Skyline.minaret(&mosques, x: tx, ground: g, height: CGFloat(rng.range(24, 32)), width: 2.6, rng: &rng)
+                plots.append(Plot(foot: nil, zone: tx - 7 ... tx + 7, low: 8, bank: false))
+            }
         }
+        streets(&d, rng: &rng, width: w, ground: g, dense: city?.dense ?? true, around: plots)
         d.path = d.path.union(sights).union(mosques)
         return d
     }
 
-    /// The far city, lost in haze: narrow towers, the odd dome and minaret. Different daily.
-    /// Kept lower than the landmarks, so it never competes with their outlines.
+    /// The ground a landmark takes: nothing is built on `foot`, and what's within `zone` stays low.
+    private struct Plot {
+        let foot: ClosedRange<CGFloat>?, zone: ClosedRange<CGFloat>
+        let low: CGFloat
+        /// A bridge: solid city stands at both ends of it.
+        let bank: Bool
+    }
+
+    /// Ordinary buildings, shoulder to shoulder from edge to edge.
+    private static func streets(_ d: inout SkylineDrawing, rng: inout SeededRandom, width w: CGFloat,
+                                ground g: CGFloat, dense: Bool, around plots: [Plot]) {
+        var x: CGFloat = -CGFloat(rng.range(1, 7))
+        while x < w + 4 {
+            if let f = plots.compactMap(\.foot).first(where: { $0.lowerBound <= x && x < $0.upperBound }) { x = f.upperBound; continue }
+            let next = plots.compactMap(\.foot?.lowerBound).filter { $0 > x }.min() ?? .infinity
+            var bw = CGFloat(rng.range(5, 12))
+            if x + bw > next - 2 { bw = next - x }
+            let mid = x + bw / 2
+            // Taller towards downtown, with a tower now and then.
+            let nearness = 1 - min(1, abs(mid - w * 0.5) / (w * 0.55))
+            let usual = dense ? 11 + 12 * nearness : 8 + 7 * nearness
+            var h = CGFloat(rng.range(6, Double(usual)))
+            if rng.chance(dense ? 0.32 : 0.24) { h = usual + CGFloat(rng.range(2, dense ? 12 : 8)) }
+            // Stepping up with distance from a landmark.
+            for p in plots {
+                let away = max(0, p.zone.lowerBound - mid, mid - p.zone.upperBound)
+                if p.bank, away > 0, away < 22 { h = min(26, max(h, 13 + CGFloat(rng.range(0, 7)))) } else {
+                    h = min(h, p.low + away * (p.bank ? 9 : 1.5) + CGFloat(rng.range(-1.5, 1.5)))
+                }
+            }
+            h = max(3.5, h)
+            d.box(mid, g, w: bw + 0.4, h: h)
+            // Set back or with something on the roof, so the line isn't all plain blocks.
+            if h > 12, bw > 6, rng.chance(0.4) { d.box(mid, g - h + 1, w: bw * 0.55, h: CGFloat(rng.range(3, 5)), windows: false) }
+            else if bw > 5, rng.chance(0.2) { d.box(mid + bw * 0.2, g - h + 1, w: 2, h: 2.6, windows: false) }
+            x += bw
+        }
+        // One outline, so the overlaps can't cancel out.
+        d.path = d.path.union(Path())
+    }
+
+    /// The far city, lost in haze: an unbroken line of narrow towers, the odd dome and minaret.
+    /// Different daily. Kept lower than the landmarks, so it never competes with their outlines.
     static func backdrop(city: City?, rng: inout SeededRandom, width w: CGFloat, ground g: CGFloat) -> SkylineDrawing {
         var d = SkylineDrawing()
-        var x: CGFloat = CGFloat(rng.range(0, 6))
+        var x: CGFloat = -CGFloat(rng.range(0, 6))
         while x < w {
             let bw = CGFloat(rng.range(4, 9))
             let nearness = 1 - min(1, abs(x - w * 0.5) / (w * 0.55))
-            let h = CGFloat(rng.range(7, 12 + (city?.dense ?? false ? 15 : 8) * nearness))
-            if rng.chance(0.15) {
-                Skyline.dome(&d.path, cx: x + 5, base: g - CGFloat(rng.range(4, 8)), r: CGFloat(rng.range(4, 6)))
-                d.box(x + 5, g, w: 10, h: 6, windows: false)
-                x += 12
+            var h = CGFloat(rng.range(9, 14 + (city?.dense ?? false ? 14 : 7) * nearness))
+            if rng.chance(0.16) { h += CGFloat(rng.range(4, 8)) }
+            if rng.chance(0.1) {
+                let wall = CGFloat(rng.range(8, 11)), r = CGFloat(rng.range(4, 5.5))
+                d.box(x + r, g, w: r * 2 + 0.4, h: wall, windows: false)
+                Skyline.dome(&d.path, cx: x + r, base: g - wall, r: r - 0.6)
+                x += r * 2
                 continue
             }
-            if rng.chance(0.08) {
-                Skyline.minaret(&d.path, x: x + 1.5, ground: g, height: CGFloat(rng.range(16, 22)), width: 2, rng: &rng)
-                x += 5
-                continue
-            }
-            if rng.chance(0.8) { d.box(x + bw / 2, g, w: bw, h: h) }
-            x += bw + CGFloat(rng.range(0, 2))
+            if rng.chance(0.07) { Skyline.minaret(&d.path, x: x + 2, ground: g, height: CGFloat(rng.range(18, 23)), width: 2, rng: &rng) }
+            d.box(x + bw / 2, g, w: bw + 0.4, h: h)
+            x += bw
         }
         return d
     }
@@ -154,13 +218,17 @@ enum CitySkyline {
     }
 
     /// The near rooftops: low and dark, with a small dome or two. Chicago gets the Bean.
-    static func foreground(city: City?, rng: inout SeededRandom, width w: CGFloat, ground g: CGFloat) -> SkylineDrawing {
+    static func foreground(city: City?, rng: inout SeededRandom, width w: CGFloat, ground g: CGFloat,
+                           water: [ClosedRange<CGFloat>]) -> SkylineDrawing {
         var d = SkylineDrawing()
         let beanX: CGFloat? = city?.id == "chicago" ? w * 0.42 : nil
         var x: CGFloat = -2
         while x < w + 4 {
             if let bx = beanX, abs(x - bx) < 14 { x += 3; continue }
-            let bw = CGFloat(rng.range(8, 20))
+            // Open at the river, so the water shows.
+            if let r = water.first(where: { $0.lowerBound - 8 < x + 6 && x < $0.upperBound + 6 }) { x = r.upperBound + 6; continue }
+            var bw = CGFloat(rng.range(8, 20))
+            if let r = water.first(where: { $0.lowerBound > x }) { bw = min(bw, max(6, r.lowerBound - 6 - x)) }
             let h = CGFloat(rng.range(2, 7))
             if rng.chance(0.07) {
                 Skyline.dome(&d.path, cx: x + 6, base: g - h, r: CGFloat(rng.range(3, 4.5)))
@@ -191,25 +259,6 @@ enum CitySkyline {
             if i == 0 { arch.move(to: pt) } else { arch.addLine(to: pt) }
         }
         d.path.addPath(arch.strokedPath(StrokeStyle(lineWidth: 1.8, lineCap: .butt, lineJoin: .round)))
-    }
-
-    // MARK: Filler
-
-    static func filler(_ d: inout SkylineDrawing, rng: inout SeededRandom, width w: CGFloat,
-                               ground g: CGFloat, dense: Bool, around sights: [Sight]) {
-        var x: CGFloat = CGFloat(rng.range(0, 8))
-        while x < w {
-            let bw = CGFloat(rng.range(5, 13))
-            // Taller towards downtown, lower towards the edges.
-            let nearness = 1 - min(1, abs(x - w * 0.5) / (w * 0.5))
-            let maxH = dense ? 8 + 24 * nearness : 6 + 10 * nearness
-            let h = CGFloat(rng.range(4, Double(maxH)))
-            // Kept low beside a landmark, or away altogether, so its outline stays clear.
-            let room = sights.filter { abs($0.at * w - x - bw / 2) < $0.half + bw / 2 }.map(\.skirt).min() ?? .infinity
-            let shown = min(h, room)
-            if rng.chance(dense ? 0.85 : 0.6), shown > 3 { d.box(x + bw / 2, g, w: bw, h: shown) }
-            x += bw + CGFloat(rng.range(0, 3))
-        }
     }
 
     // MARK: Chicago
