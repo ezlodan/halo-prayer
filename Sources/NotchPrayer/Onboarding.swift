@@ -210,6 +210,68 @@ struct IntroDay {
     }
 }
 
+// MARK: - Haptics
+
+/// The sweep felt as a dial swelling and settling: a strong tick every 15 virtual minutes,
+/// sparse at the ends and a dense, even ratchet at full speed; a deep thump as the sun
+/// clears the skyline and another as it sets behind it; a third on landing at now, and a
+/// soft tap as the card arrives. After Skip, only the landing.
+@MainActor
+enum IntroHapticTrack {
+    static func play(start: () -> Date, skipping: () -> Bool, schedule: () -> DaySchedule?) async {
+        let spacing: TimeInterval = 15 * 60
+        let clear = Double(IntroDay.clearance / IntroDay.peak(horizonY: IntroScene.horizonY))
+        var lastIndex: Int?
+        var lastElevation: Double?
+        var landed = false, carded = false
+        while !Task.isCancelled && !carded {
+            let t = Date().timeIntervalSince(start())
+            if !skipping(), let d = schedule(),
+               t > Beat.sweepStart, t < Beat.sweepEnd {
+                let day = IntroDay(schedule: d)
+                let v = day.time(Beat.sweep(t))
+                let index = Int(v.timeIntervalSince(day.from) / spacing)
+                let e = day.elevation(v)
+                if let le = lastElevation, (le < clear) != (e < clear) {
+                    IntroHaptics.pulse()
+                } else if let last = lastIndex, index > last {
+                    // Seconds between teeth at the sweep's current speed.
+                    let teeth = day.to.timeIntervalSince(day.from) / spacing
+                    let gap = (Beat.sweepEnd - Beat.sweepStart) / (teeth * max(Beat.speed(t), 0.01))
+                    IntroHaptics.tick(gap: gap)
+                }
+                lastIndex = index
+                lastElevation = e
+            }
+            if !landed && t >= Beat.landed {
+                landed = true
+                IntroHaptics.land()
+            }
+            if landed && t >= Beat.cardTick {
+                carded = true
+                if !skipping() { Haptics.open() }
+            }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    /// `--haptic-test`: the intro's haptics alone, with no window, printing each actuation.
+    static func test() async {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        print("Rest a finger on the trackpad.",
+              TrackpadActuator.shared.isAvailable ? "Trackpad actuator: active." : "Trackpad actuator: unavailable, using the public API.")
+        let store = PrayerStore()
+        store.start(requestLocation: false)
+        try? await Task.sleep(for: .seconds(1))
+        let start = Date(), zero = ProcessInfo.processInfo.systemUptime
+        IntroHaptics.log = { print(String(format: "%.3fs ", $0 - zero), $1) }
+        await play(start: { start }, skipping: { false },
+                   schedule: { store.today ?? OnboardingView.fallbackSchedule })
+        print("card tap: id 3, default strength")
+        try? await Task.sleep(for: .milliseconds(200))
+    }
+}
+
 // MARK: - Root
 
 struct OnboardingView: View {
@@ -261,42 +323,9 @@ struct OnboardingView: View {
         .task { await playHaptics() }
     }
 
-    /// The sweep felt as a dial swelling and settling: a strong tick every 15 virtual minutes,
-    /// sparse at the ends and a dense, even ratchet at full speed; a firm pulse as the sun
-    /// clears the skyline and another as it sets behind it; a heavy double pulse on landing at
-    /// now, and a soft one as the card arrives. After Skip, only the landing.
     private func playHaptics() async {
-        let spacing: TimeInterval = 15 * 60
-        let clear = Double(IntroDay.clearance / IntroDay.peak(horizonY: IntroScene.horizonY))
-        var lastIndex: Int?
-        var lastElevation: Double?
-        var landed = false, carded = false
-        while !Task.isCancelled && !carded {
-            let t = Date().timeIntervalSince(start)
-            if !skipping, let d = store.today ?? Self.fallbackSchedule,
-               t > Beat.sweepStart, t < Beat.sweepEnd {
-                let day = IntroDay(schedule: d)
-                let v = day.time(Beat.sweep(t))
-                let index = Int(v.timeIntervalSince(day.from) / spacing)
-                let e = day.elevation(v)
-                if let le = lastElevation, (le < clear) != (e < clear) {
-                    Haptics.pulse()
-                } else if let last = lastIndex, index > last {
-                    Haptics.sweepTick(speed: Beat.speed(t))
-                }
-                lastIndex = index
-                lastElevation = e
-            }
-            if !landed && t >= Beat.landed {
-                landed = true
-                Haptics.land()
-            }
-            if landed && t >= Beat.cardTick {
-                carded = true
-                if !skipping { Haptics.open() }
-            }
-            try? await Task.sleep(for: .milliseconds(5))
-        }
+        await IntroHapticTrack.play(start: { start }, skipping: { skipping },
+                                    schedule: { store.today ?? Self.fallbackSchedule })
     }
 
     /// Reduce Motion: a plain cross-fade from black to the scene as it is now, with the card.
@@ -336,7 +365,7 @@ struct OnboardingView: View {
 
     /// Before a location is set: a schedule for this time zone's longitude, so the intro still
     /// shows a believable day.
-    private static let fallbackSchedule: DaySchedule? = {
+    fileprivate static let fallbackSchedule: DaySchedule? = {
         let lon = Double(TimeZone.current.secondsFromGMT()) / 3600 * 15
         return DaySchedule(day: Calendar.current.startOfDay(for: Date()),
                            coordinates: Coordinates(latitude: 30, longitude: lon),
