@@ -33,7 +33,7 @@ enum TasbihStyle: String, CaseIterable, Identifiable {
     /// A line of why, shown quietly under the count.
     var note: String {
         switch self {
-        case .water, .frosted: "Alhamdulillah fills the scale. · Muslim 223"
+        case .water, .frosted: "Sins forgiven, though they be like the foam of the sea. · Muslim 597"
         case .ember: "Light upon light. · Quran 24:35"
         case .olive: "A blessed olive tree, neither of the east nor of the west. · Quran 24:35"
         case .palm: "SubhanAllahi wa bihamdihi plants a palm in Paradise. · Tirmidhi 3464"
@@ -466,11 +466,11 @@ struct WheatLayer: View {
             let grainColour = colour.mix(RGB(0xFFFFFF), 0.25).color
             ctx.drawLayer { l in
                 l.addFilter(.shadow(color: glow.color.opacity(0.8), radius: 4))
-                for i in 0..<9 {
-                    let born = Double(i) / 9 * 0.35
+                for i in 0..<7 {
+                    let born = Double(i) / 7 * 0.35
                     let f = ease((g - born) / 0.35)
                     guard f > 0 else { continue }
-                    let side = Double(i) / 8 * 2 - 1
+                    let side = Double(i) / 6 * 2 - 1
                     let wind = sin(t * 0.8 + Double(i) * 0.5) * 0.05 + sin(t * 1.7 + Double(i)) * 0.02
                     let angle = side * 0.42 + wind
                     let height = CGFloat(125 + 85 * (1 - abs(side) * 0.4)) * CGFloat(0.35 + 0.65 * f)

@@ -116,8 +116,8 @@ struct QiblaScreen: View {
                         let at = CGPoint(x: g.size.width / 2, y: g.size.height * 0.43)
                         if style == .glass {
                             // The sky seen through the glass: magnified about the drop, as a lens bends it.
-                            NightSky(t: t, heading: heading, warmth: c, centreY: 0.43)
-                                .scaleEffect(1.45, anchor: UnitPoint(x: 0.5, y: 0.43))
+                            NightSky(t: t, heading: heading, warmth: c, centreY: 0.43, lens: true)
+                                .scaleEffect(2.1, anchor: UnitPoint(x: 0.5, y: 0.43))
                                 .mask(FerroShape(t: t, angle: fluid.angle, closeness: c)
                                     .frame(width: frame.width, height: frame.height).position(at))
                             GlassDrop(t: t, angle: fluid.angle, closeness: c)
@@ -386,11 +386,14 @@ struct FerroShape: Shape {
         // stands up to a magnet, and smaller spikes rising either side of it.
         let sigma = 0.95 - 0.8 * pow(c, 2.5)
         let reach = 0.1 + 1.0 * k
-        let side = 0.3 * pow(c, 5)
-        let outer = 0.14 * pow(c, 7)
-        let calm = 1 - 0.7 * k
+        // The side spikes only stand up in the last few degrees, so turning in reads as one lean
+        // becoming one point, and facing it brings the crown.
+        func rise(_ a: Double, _ b: Double) -> Double { let x = min(1, max(0, (c - a) / (b - a))); return x * x * (3 - 2 * x) }
+        let side = 0.3 * rise(0.93, 0.995)
+        let outer = 0.15 * rise(0.965, 0.999)
+        let calm = 1 - 0.92 * k
         var path = Path()
-        let n = 220
+        let n = 540
         for i in 0...n {
             let th = Double(i) / Double(n) * 2 * .pi
             let rel = th - angle
@@ -399,8 +402,8 @@ struct FerroShape: Shape {
             if w > .pi { w -= 2 * .pi }
             if w < -.pi { w += 2 * .pi }
             r += reach * exp(-w * w / (2 * sigma * sigma))
-            r += side * (exp(-pow(w - 0.4, 2) / 0.009) + exp(-pow(w + 0.4, 2) / 0.009))
-            r += outer * (exp(-pow(w - 0.78, 2) / 0.006) + exp(-pow(w + 0.78, 2) / 0.006))
+            r += side * (exp(-pow(w - 0.42, 2) / 0.018) + exp(-pow(w + 0.42, 2) / 0.018))
+            r += outer * (exp(-pow(w - 0.8, 2) / 0.013) + exp(-pow(w + 0.8, 2) / 0.013))
             r += calm * (0.028 * sin(3 * th + t * 1.1) + 0.02 * sin(5 * th - t * 1.7) + 0.012 * sin(7 * th + t * 2.3))
             r *= 1 + 0.012 * sin(t * 2.4)
             let p = CGPoint(x: centre.x + CGFloat(sin(th) * r) * R, y: centre.y - CGFloat(cos(th) * r) * R)
@@ -467,16 +470,18 @@ struct NightSky: View {
     let heading: Double
     let warmth: Double
     var centreY: CGFloat = 0.43
+    /// Seen through the glass: stars only, brighter, no haze.
+    var lens = false
 
     var body: some View {
         Canvas { ctx, size in
             let col = QiblaColour.at(warmth)
             // A haze low in the sky, in the drop's colour.
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
+            if !lens { ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
                 Gradient(stops: [.init(color: .black, location: 0),
                                  .init(color: col.deep.color.opacity(0.55), location: 0.75),
                                  .init(color: col.deep.color.opacity(0.9), location: 1)]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height))) }
 
             // The stars turn about the drop as the phone turns, so the sky stays put.
             let centre = CGPoint(x: size.width / 2, y: size.height * centreY)
@@ -490,7 +495,7 @@ struct NightSky: View {
                 let big = hash(i, 3)
                 let s = 0.6 + 1.6 * pow(big, 6)
                 let twinkle = 0.55 + 0.45 * sin(t * (0.6 + 1.8 * hash(i, 4)) + hash(i, 5) * 6.3)
-                let o = (0.15 + 0.7 * pow(big, 2)) * twinkle
+                let o = min(1, (0.15 + 0.7 * pow(big, 2)) * twinkle * (lens ? 1.6 : 1))
                 let rect = CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s)
                 if s > 1.6 {
                     var g = ctx
