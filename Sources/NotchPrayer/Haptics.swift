@@ -98,76 +98,48 @@ enum Haptics {
     }
 }
 
-/// The intro's own haptics, as heavy as the trackpad goes: every actuation is the strongest
-/// waveform at full strength. Bursts are timed on their own queue so drawing the intro can't
-/// smear them, and a new one never starts until `minGap` after the last actuation, so they
-/// never overlap or pile up.
+/// The intro's own haptics: a few single taps that accompany the choir. Never a train: each
+/// moment is one actuation, and light taps stay clear of the accents.
 @MainActor
 enum IntroHaptics {
-    private nonisolated static let waveform: Int32 = 6
-    private nonisolated static let strength: Float = 2
-    private nonisolated static let length: Float = 2
-
-    private static let minGap: TimeInterval = 0.03
     private static let queue = DispatchQueue(label: "intro.haptics", qos: .userInteractive)
-    /// When the latest burst's final actuation is due.
     private static var last: TimeInterval = 0
+    /// No light tap before this, so each accent stands alone.
+    private static var quietUntil: TimeInterval = 0
 
     /// Set by `--haptic-test` to print what fires, and at what system uptime.
     static var log: (@Sendable (TimeInterval, String) -> Void)?
 
-    /// The hum underneath. Thumps silence it while they play.
-    static let hum = IntroHum()
-
-    static func startHum(zero: TimeInterval, end: Double, note: @escaping @Sendable (Double) -> IntroHum.Note?) {
-        let log = log
-        hum.start(zero: zero, end: end, note: note, log: log) { stats in
-            log?(ProcessInfo.processInfo.systemUptime, "hum done: " + stats.summary)
-        }
+    /// An hour of the day going by: light while the sun is slow, medium at its fastest.
+    static func tick(speed: Double) {
+        guard ProcessInfo.processInfo.systemUptime >= quietUntil else { return }
+        tap("hour", speed > 0.5 ? 4 : 3, fallback: .alignment)
     }
 
-    /// One tooth of the dial. While the hum runs it's a stronger click within it.
-    /// Otherwise, where the teeth are at least 60 ms apart, a second actuation
-    /// 10 ms later deepens it. Dropped if it comes too soon after the last.
-    static func tick(gap: TimeInterval) {
-        guard ProcessInfo.processInfo.systemUptime - last >= minGap else { return }
-        if hum.isRunning {
-            last = ProcessInfo.processInfo.systemUptime
-            hum.accent()
-            return
-        }
-        burst("tick", count: gap >= 0.06 ? 2 : 1, spacing: 0.010)
-    }
+    /// The sun clearing the skyline, or setting behind it, as the chord changes: one firm tap.
+    static func pulse() { tap("chord", 5, fallback: .generic, quiet: 0.15) }
 
-    /// The sun clearing the skyline, or setting behind it: a deep thump.
-    static func pulse() { burst("pulse", count: 3, spacing: 0.015) }
+    /// The sky landing on now, with the bell: one deep tap, the heaviest of the intro.
+    static func land() { tap("landing", 6, strength: 1, fallback: .levelChange, quiet: 0.2) }
 
-    /// The sweep landing on now: the same thump, slightly wider.
-    static func land() { burst("land", count: 3, spacing: 0.018) }
+    /// The setup card settling.
+    static func card() { tap("card", 3, fallback: .alignment) }
 
-    /// `count` actuations, starting now or as soon as the last burst is clear.
-    private static func burst(_ name: String, count: Int, spacing: TimeInterval) {
-        let clear = hum.makeWay()
-        let first = max(ProcessInfo.processInfo.systemUptime, last + minGap, clear)
-        last = first + spacing * Double(count - 1)
-        hum.resume(after: last)
+    /// Fires off the main thread, so drawing the intro can't delay it.
+    private static func tap(_ name: String, _ waveform: Int32, strength: Float = 0,
+                            fallback: NSHapticFeedbackManager.FeedbackPattern, quiet: TimeInterval = 0) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - last >= 0.03 else { return }
+        last = now
+        quietUntil = now + quiet
         let log = log
         queue.async {
-            for i in 0..<count {
-                let wait = first + spacing * Double(i) - ProcessInfo.processInfo.systemUptime
-                if wait > 0 { Thread.sleep(forTimeInterval: wait) }
-                let at = ProcessInfo.processInfo.systemUptime
-                let fired = TrackpadActuator.shared.fire(waveform, strength: strength, length: length)
-                if let log {
-                    log(at, "\(name) \(i + 1)/\(count)  "
-                        + (fired ? "id \(waveform), strength \(strength), length \(length)" : "public API fallback"))
-                }
-                if !fired {
-                    DispatchQueue.main.async {
-                        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-                    }
-                    return
-                }
+            let at = ProcessInfo.processInfo.systemUptime
+            let fired = TrackpadActuator.shared.fire(waveform, strength: strength, length: strength)
+            log?(at, "\(name): " + (fired ? "id \(waveform), strength \(strength)" : "public API fallback"))
+            guard !fired else { return }
+            DispatchQueue.main.async {
+                NSHapticFeedbackManager.defaultPerformer.perform(fallback, performanceTime: .now)
             }
         }
     }
