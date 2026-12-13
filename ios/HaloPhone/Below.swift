@@ -33,10 +33,10 @@ struct BelowNotch: View {
 
     var body: some View {
         LazyVStack(spacing: 14) {
-            if store.today != nil { SunnahSection() }
-            TasbihCard()
-            QiblaCard()
-            IslandSection()
+            if store.today != nil { SunnahSection().id("sunnah") }
+            TasbihCard().id("tasbih")
+            QiblaCard().id("qibla")
+            IslandSection().id("halo")
             SettingsSection(showPlace: $showPlace)
             Footer()
         }

@@ -48,6 +48,7 @@ struct HaloRoot: View {
             ZStack(alignment: .top) {
                 Color.black
 
+                ScrollViewReader { reader in
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
                         // Pulling down at the top opens the notch; scrolling away closes it.
@@ -65,6 +66,16 @@ struct HaloRoot: View {
                 .onPreferenceChange(ScrollTop.self) { y in
                     if open && y < -28 { setOpen(false) }
                     if !open && y > 70 { setOpen(true) }
+                }
+                .onAppear {
+                    // `-HaloClosed YES` closes the notch; `-HaloScroll tasbih|sunnah|qibla|halo` shows that card.
+                    let d = UserDefaults.standard
+                    if d.bool(forKey: "HaloClosed") { open = false }
+                    if let target = d.string(forKey: "HaloScroll") {
+                        open = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { reader.scrollTo(target, anchor: .center) }
+                    }
+                }
                 }
 
                 NotchView(open: open, island: island, panel: panel, showPlace: $showPlace)
