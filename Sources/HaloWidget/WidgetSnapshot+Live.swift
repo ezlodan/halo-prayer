@@ -17,7 +17,7 @@ extension WidgetSnapshot {
         let cal = Calendar.current
         self.init(
             palette: Palette.at(date, schedule: schedule),
-            dateLine: hijri.string(from: date) + " · " + settings.place,
+            dateLine: hijri.string(from: Ramadan.hijriDate(for: date)) + " · " + settings.place,
             city: City.near(latitude: settings.latitude, longitude: settings.longitude),
             waterfront: settings.waterfront,
             cards: SunnahDay.items(on: today).map { item in

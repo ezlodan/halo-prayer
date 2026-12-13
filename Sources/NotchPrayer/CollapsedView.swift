@@ -13,8 +13,13 @@ struct CollapsedView: View {
         // niyyah runs they share the notch: the prayer on the left, the niyyah on the right.
         let window = store.window(at: store.now)
         let accent = palette.light(for: window)
-        let name = window?.title ?? "Locating"
-        let left = window.map { store.countdown(to: $0.end, compact: true) } ?? ""
+        let name = switch state.fast {
+        case .suhoor: "Suhoor ends"
+        case .iftar: "Iftar"
+        case nil: window?.title ?? "Locating"
+        }
+        let time = window.map { store.countdown(to: $0.end, compact: true) } ?? ""
+        let left = state.fast == nil ? time : "in \(time)"
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 wing(state.hasNiyyah ? "\(name) \(left)" : name)
