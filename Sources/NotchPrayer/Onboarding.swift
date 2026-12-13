@@ -213,16 +213,18 @@ struct IntroDay {
 
 // MARK: - Haptics
 
-/// The intro's haptics, scored to the choir: a light tap for each hour of the day going by, so
-/// they gather and thin out with the sun's speed; a firm one at each chord change, as the sun
-/// clears the skyline and sets behind it; a deep one with the bell as the sky lands on now;
-/// and a soft one as the card settles. After Skip, only the landing.
+/// The intro's haptics, scored to the choir: strong single taps that gather as the sun speeds
+/// up, closest together at the music's peak, and thin out into dusk; a double tap at each chord
+/// change, as the sun clears the skyline and sets behind it; the heaviest one with the bell as
+/// the sky lands on now; and a medium one as the card settles. After Skip, only the landing.
 @MainActor
 enum IntroHapticTrack {
+    /// Sweep taps per second: 6 while the sun is slow, 18 at its fastest (one every 55 ms).
+    private static func rate(_ t: Double) -> Double { 6 + 12 * Beat.speed(t) / Beat.ramp }
+
     static func play(start: () -> Date, skipping: () -> Bool, schedule: () -> DaySchedule?) async {
-        let spacing: TimeInterval = 3600
         let clear = Double(IntroDay.clearance / IntroDay.peak(horizonY: IntroScene.horizonY))
-        var lastIndex: Int?
+        var beat = 0.0, lastT: Double?
         var lastElevation: Double?
         var landed = false, carded = false
         while !Task.isCancelled && !carded {
@@ -231,16 +233,18 @@ enum IntroHapticTrack {
                t > Beat.sweepStart, t < Beat.sweepEnd {
                 let day = IntroDay(schedule: d)
                 let v = day.time(Beat.sweep(t))
-                let index = Int(v.timeIntervalSince(day.from) / spacing)
+                beat += rate(t) * (t - (lastT ?? t))
+                lastT = t
                 let e = day.elevation(v)
                 if let le = lastElevation, (le < clear) != (e < clear) {
                     IntroHaptics.pulse()
-                } else if let last = lastIndex, index > last,
-                          // Leave a breath before a chord's tap, so the two don't stutter.
-                          (day.elevation(day.time(Beat.sweep(t + 0.12))) < clear) == (e < clear) {
-                    IntroHaptics.tick(speed: Beat.speed(t) / Beat.ramp)
+                    beat = 0
+                } else if beat >= 1 {
+                    beat -= 1
+                    // Leave a breath before a chord's taps, so the two don't stutter.
+                    let soon = day.elevation(day.time(Beat.sweep(t + 0.08)))
+                    if (soon < clear) == (e < clear) { IntroHaptics.tick() }
                 }
-                lastIndex = index
                 lastElevation = e
             }
             if !landed && t >= Beat.landed {
