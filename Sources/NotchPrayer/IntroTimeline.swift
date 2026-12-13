@@ -37,8 +37,10 @@ enum Beat {
     /// starts from rest, is never hurried, and comes to rest again.
     static func sweep(_ t: Double) -> Double { (1 - cos(.pi * u(t))) / 2 }
 
-    /// Speed of the sweep at `t`, as a part of its fastest.
-    static func speed(_ t: Double) -> Double { sin(.pi * u(t)) }
+    /// The second at which the sweep reaches `p`.
+    static func time(sweep p: Double) -> Double {
+        sweepStart + (sweepEnd - sweepStart) * acos(1 - 2 * min(1, max(0, p))) / .pi
+    }
 
     /// Dusk to now, as the title appears.
     static func toNow(_ t: Double) -> Double { ease(t, sweepEnd, landed) }

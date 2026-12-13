@@ -28,6 +28,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
+        // `--run-setup`: choose Run Setup Again from the menu, for checking the opening's log.
+        if CommandLine.arguments.contains("--run-setup") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, let menu = self.statusItem.menu else { return }
+                    self.menuNeedsUpdate(menu)
+                    guard let i = menu.items.firstIndex(where: { $0.action == #selector(self.showWelcome) }) else { return }
+                    menu.performActionForItem(at: i)
+                }
+            }
+        }
         // `--preview-open`: hold the notch open (for checking the design or taking screenshots).
         if CommandLine.arguments.contains("--preview-open") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in

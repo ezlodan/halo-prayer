@@ -47,6 +47,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         w.setFrame(NSRect(origin: .zero, size: size), display: false)
         w.center()
         window = w
+        Haptics.isMuted = true
         w.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -56,6 +57,8 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         guard let w = notification.object as? NSWindow, w === window else { return }
         w.contentView = nil
         window = nil
+        HapticLog.zero = nil
+        Haptics.isMuted = false
         IntroSound.shared.stop()
     }
 
@@ -73,7 +76,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         guard let w = window else { notch.peek(); return }
         shrinkIntoNotch(w) {
             w.close()
-            notch.peek()
+            notch.peek(quietly: true)
         }
     }
 
@@ -129,49 +132,33 @@ final class WelcomeWindow: NSWindow {
 
 // MARK: - Haptics
 
-/// The intro's haptics, in time with the choir: strong single taps that gather as the sun speeds
-/// up, closest together as the music swells highest, and thin out into dusk; a double tap as the
-/// sun clears the skyline and another as it sets behind it; the heaviest one as the sky lands on
-/// now; and a medium one as the card settles. After Skip, only the landing.
+/// The intro's haptics: the sun turns a dial. One identical click for every equal step it takes
+/// from horizon to horizon, and nothing else. The steps are even in distance, so the clicks
+/// gather speed and slow down again exactly as the sun does.
 @MainActor
 enum IntroHapticTrack {
-    /// Sweep taps per second: 3 while the sun is slow, 11 at its fastest (one every 90 ms).
-    private static func rate(_ t: Double) -> Double { 3 + 8 * Beat.speed(t) }
+    /// Steps from horizon to horizon: at the sun's fastest, one about every 0.1 s.
+    static let steps = 24
+
+    /// When click `k` is due, in seconds into the intro.
+    private static func time(_ k: Int, _ day: IntroDay) -> Double {
+        let up = day.set.timeIntervalSince(day.rise)
+        let at = day.rise.timeIntervalSince(day.from) + up * Double(k) / Double(steps)
+        return Beat.time(sweep: at / day.to.timeIntervalSince(day.from))
+    }
 
     static func play(start: () -> Date, skipping: () -> Bool, schedule: () -> DaySchedule?) async {
-        let clear = Double(IntroDay.clearance / IntroDay.peak(horizonY: IntroScene.horizonY))
-        var beat = 0.0, lastT: Double?
-        var lastElevation: Double?
-        var landed = false, carded = false
-        while !Task.isCancelled && !carded {
-            let t = Date().timeIntervalSince(start())
-            if !skipping(), let d = schedule(),
-               t > Beat.sweepStart, t < Beat.sweepEnd {
-                let day = IntroDay(schedule: d)
-                let v = day.time(Beat.sweep(t))
-                beat += rate(t) * (t - (lastT ?? t))
-                lastT = t
-                let e = day.elevation(v)
-                if let le = lastElevation, (le < clear) != (e < clear) {
-                    IntroHaptics.horizon()
-                    beat = 0
-                } else if beat >= 1 {
-                    beat -= 1
-                    // Leave a breath before a double tap, so the two don't stutter.
-                    let soon = day.elevation(day.time(Beat.sweep(t + 0.08)))
-                    if (soon < clear) == (e < clear) { IntroHaptics.tick() }
+        for k in 0...steps {
+            while !Task.isCancelled && !skipping() {
+                var wait = 5.0
+                if let d = schedule() {
+                    wait = (time(k, IntroDay(schedule: d)) - Date().timeIntervalSince(start())) * 1000
+                    if wait <= 0 { break }
                 }
-                lastElevation = e
+                try? await Task.sleep(for: .milliseconds(min(5, max(1, wait))))
             }
-            if !landed && t >= Beat.landed {
-                landed = true
-                IntroHaptics.land()
-            }
-            if t >= Beat.cardDone {
-                carded = true
-                if !skipping() { IntroHaptics.card() }
-            }
-            try? await Task.sleep(for: .milliseconds(5))
+            guard !Task.isCancelled, !skipping() else { return }
+            IntroHaptics.click(k + 1)
         }
     }
 
@@ -284,6 +271,7 @@ struct OnboardingView: View {
         if !skipping {
             let lead = 0.1
             start = Date().addingTimeInterval(lead)
+            HapticLog.zero = ProcessInfo.processInfo.systemUptime + lead
             IntroSound.shared.play(zero: ProcessInfo.processInfo.systemUptime + lead)
         }
         await IntroHapticTrack.play(start: { start ?? .distantFuture }, skipping: { skipping },
@@ -430,7 +418,7 @@ private struct IntroScene: View {
         // How far each body is above the horizon, faded over its last few points so it
         // slips behind the skyline rather than popping.
         let sunShown = sweeping ? 1 : (day.isDay(now) ? toNow : 0)
-        let sunUp = smoothstep(-4, 34, horizonY - sun.y) * sunShown
+        let sunUp = smoothstep(-14, 10, horizonY - sun.y) * sunShown
         let moonUp = sweeping || day.isDay(now) ? 0 : smoothstep(-4, 34, horizonY - moon.y) * toNow
         let headroom: CGFloat = 110
         let iris = Beat.ease(t, 0, Beat.irisDone)

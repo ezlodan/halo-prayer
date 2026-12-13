@@ -338,11 +338,14 @@ final class NotchController {
     func endPreview() { setPreview(open: false, immediately: true) }
 
     /// Briefly opens the notch (like an arrival, without the haptic) so it's clear where the app lives.
-    func peek() {
+    /// `quietly`: no taps while it's open, so setting up ends without stray ones.
+    func peek(quietly: Bool = false) {
+        if quietly { Haptics.isMuted = true }
         withAnimation(Motion.open) { state.isArrival = true }
         syncMouseEvents()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in
             MainActor.assumeIsolated {
+                if quietly { Haptics.isMuted = false }
                 guard let self, self.store.arrival == nil else { return }
                 withAnimation(Motion.close) { self.state.isArrival = false }
                 self.syncMouseEvents()
@@ -353,7 +356,7 @@ final class NotchController {
     private func arrivalChanged(_ on: Bool) {
         withAnimation(on ? Motion.open : Motion.close) { state.isArrival = on }
         syncMouseEvents()
-        if on { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
+        if on { Haptics.arrive() }
     }
 
     /// The built-in display with a notch, otherwise the main display (where we draw a notch-sized pill).
