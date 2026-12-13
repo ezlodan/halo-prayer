@@ -28,6 +28,8 @@ sleep 0.5
 rm -rf "$APP"
 # Moved, not copied: a second copy on disk would register as a second Halo widget.
 mv "$BUILT" "$APP"
+# macOS restarts the widget when it next needs it; left alone, the old version can keep running.
+pkill -x HaloWidget 2>/dev/null || true
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$PWD/$BUILT" 2>/dev/null || true
 open "$APP"
 echo "Installed: $APP"
