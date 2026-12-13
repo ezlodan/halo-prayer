@@ -171,6 +171,9 @@ enum Motion {
     static let slow = eased(slowTime)
 
     static let open = eased(0.5)
+    /// The halo's pulse: up in `slow`, then this long to fade.
+    static let fadeTime = 1.8
+    static let fade = eased(fadeTime)
     static let close = standard
 
     /// The sky, glass, rim and open content appear at once on open: the growing notch outline

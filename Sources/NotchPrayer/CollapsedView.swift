@@ -39,7 +39,7 @@ struct CollapsedView: View {
 
             // Sits low in the strip (the line 1 pt above the bottom edge) and glows downward,
             // so none of its light is lost behind the hardware notch above it.
-            GlowBar(progress: window?.progress(at: store.now) ?? 0, color: accent, height: 2, drop: 1.5, bloom: 0.85)
+            GlowBar(progress: window?.progress(at: store.now) ?? 0, color: accent, height: 2, drop: 1.5, bloom: 0.85, pulse: store.pulse)
                 .padding(.horizontal, 12)
                 .frame(height: NotchState.chin, alignment: .bottom)
         }
@@ -58,6 +58,8 @@ struct GlowBar: View {
     var drop: CGFloat = 0
     /// Strength of the wide outer glow (0 = none).
     var bloom: Double = 0
+    /// The whole line lighting up for a moment.
+    var pulse: Double = 0
     @ViewState private var shown: Double = -1
 
     var body: some View {
@@ -73,6 +75,7 @@ struct GlowBar: View {
                     .shadow(color: color.opacity(0.6), radius: drop > 0 ? 3 : 4, y: drop)
                     // A wider, softer bloom so the line reads as lit, not just coloured.
                     .shadow(color: color.opacity(bloom), radius: 9, y: drop * 2)
+                PulseLight(shape: Capsule(), color: color, pulse: pulse)
                 Circle()
                     .fill(.white)
                     .frame(width: height * 2, height: height * 2)
@@ -123,6 +126,8 @@ struct MinimalCollapsedView: View {
             .stroke(accent, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             .shadow(color: accent.opacity(store.isApproaching ? 0.95 : 0.75), radius: 2.5)
             .shadow(color: accent.opacity(0.6), radius: 7)
+            .overlay(PulseLight(shape: NotchTrace(bottomRadius: 10 + gap).stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round)),
+                                color: accent, pulse: store.pulse))
             .padding(.horizontal, -gap)
             .padding(.bottom, -gap)
             .onAppear { shown = progress }
@@ -140,7 +145,8 @@ struct TinyCollapsedView: View {
 
     var body: some View {
         LightCapsule(progress: store.window(at: store.now)?.progress(at: store.now) ?? 0, color: palette.light(for: store.window(at: store.now)),
-                     width: NotchState.capsuleWidth, breathing: store.isApproaching)
+                     width: NotchState.capsuleWidth, breathing: store.isApproaching,
+                     pulse: store.pulse, rise: store.pulseRise)
             .frame(height: state.notchSize.height * 2 / 3)
             .frame(height: state.notchSize.height)
             .frame(width: state.notchSize.width, alignment: .trailing)
@@ -157,6 +163,8 @@ struct LightCapsule: View {
     /// Slowly dims and brightens: the last ten minutes.
     var breathing = false
     var still = false
+    var pulse: Double = 0
+    var rise: Double = 1
     @ViewState private var shown: Double = -1
 
     var body: some View {
@@ -173,11 +181,29 @@ struct LightCapsule: View {
                         .shadow(color: color.opacity(0.75), radius: 2.5)
                         .shadow(color: color.opacity(0.6), radius: 7)
                 }
+                // Emptied by the new prayer, it fills with light once, from the bottom.
+                PulseLight(shape: Capsule(), color: color, pulse: pulse)
+                    .frame(height: max(width, g.size.height * rise))
             }
         }
         .frame(width: width)
         .onAppear { shown = progress }
-        .onChange(of: progress) { _, new in GlowBar.advance(from: shown, to: new, animated: true) { shown = $0 } }
+        .onChange(of: progress) { _, new in GlowBar.advance(from: shown, to: new, animated: new > shown - 0.5) { shown = $0 } }
+    }
+}
+
+/// The pulse's light on a progress line: the whole line, bright, with a wide halo. Nothing at rest.
+struct PulseLight<S: Shape>: View {
+    let shape: S
+    let color: Color
+    let pulse: Double
+
+    var body: some View {
+        shape.fill(color)
+            .shadow(color: color, radius: 4)
+            .shadow(color: color.opacity(0.9), radius: 12)
+            .shadow(color: color.opacity(0.6), radius: 22)
+            .opacity(pulse)
     }
 }
 
