@@ -22,12 +22,13 @@ struct CollapsedView: View {
         let left = state.fast == nil ? time : "in \(time)"
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                wing(state.hasNiyyah ? "\(name) \(left)" : name)
-                Color.clear.frame(width: state.notchSize.width)
                 if let session = niyyah.session, state.hasNiyyah {
-                    let time = store.countdown(to: session.end, compact: true)
-                    wing(state.isOverWing && !session.text.isEmpty ? session.text : time, counts: !state.isOverWing)
+                    pair(name, left)
+                    Color.clear.frame(width: state.notchSize.width)
+                    pair(session.text.isEmpty ? "Niyyah" : session.text, store.countdown(to: session.end, compact: true))
                 } else {
+                    wing(name)
+                    Color.clear.frame(width: state.notchSize.width)
                     wing(left, counts: true)
                 }
             }
@@ -36,7 +37,7 @@ struct CollapsedView: View {
 
             // Sits low in the strip (the line 1 pt above the bottom edge) and glows downward,
             // so none of its light is lost behind the hardware notch above it.
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 GlowBar(progress: window?.progress(at: store.now) ?? 0, color: accent, height: 2, drop: 1.5, bloom: 0.85,
                         pulse: store.pulse)
                 if state.hasNiyyah, let progress = niyyah.progress(at: store.now) {
@@ -53,12 +54,35 @@ struct CollapsedView: View {
             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
             .monospacedDigit()
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .minimumScaleFactor(0.75)
             .foregroundStyle(.white.opacity(0.92))
             .contentTransition(counts ? .numericText(countsDown: true) : .opacity)
             .animation(Motion.standard, value: text)
-            .padding(.horizontal, state.hasNiyyah ? 6 : 0)
-            .frame(width: state.wingWidth)
+            .padding(.horizontal, 2)
+            .frame(width: NotchState.wing)
+    }
+
+    /// Two lights share the notch at its usual width: each wing then has what it is over how
+    /// long is left.
+    private func pair(_ title: String, _ time: String) -> some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.95))
+                .minimumScaleFactor(0.85)
+                .contentTransition(.opacity)
+            Text(time)
+                .font(.system(size: 9, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.7))
+                .contentTransition(.numericText(countsDown: true))
+        }
+        .lineLimit(1)
+        .truncationMode(.tail)
+        .animation(Motion.standard, value: time)
+        .padding(.leading, 5)
+        .padding(.trailing, 4)
+        .frame(width: NotchState.wing)
     }
 }
 
@@ -196,7 +220,7 @@ struct LightCapsule: View {
     var still = false
     var pulse: Double = 0
     var rise: Double = 1
-    /// The niyyah's bright core.
+    /// The niyyah's deep orange inside a warm rim.
     var core = false
     @ViewState private var shown: Double = -1
 
@@ -209,8 +233,8 @@ struct LightCapsule: View {
                 Capsule().fill(.white.opacity(0.36))
                 Breathing(active: breathing) {
                     Capsule()
-                        .fill(color)
-                        .overlay { if core { Capsule().fill(Palette.candleCore).padding(width * 0.27) } }
+                        .fill(core ? Palette.lavaRim : color)
+                        .overlay { if core { Capsule().fill(Palette.lavaCore).padding(width * 0.28) } }
                         .frame(height: max(width, g.size.height * value))
                         .shadow(color: color.opacity(0.75), radius: 2.5)
                         .shadow(color: color.opacity(0.6), radius: 7)

@@ -24,7 +24,8 @@ struct NotchRootView: View {
         let steady = store.palette(at: minute)
         // A prayer's arrival takes the notch, whatever was showing.
         let showsNiyyah = expanded && niyyah.isShowing && !state.isArrival
-        let palette = showsNiyyah ? .niyyah : scrub.time.map(store.palette) ?? steady
+        let prayerPalette = scrub.time.map(store.palette) ?? steady
+        let palette = showsNiyyah ? .niyyah(warmth: niyyah.warmth) : prayerPalette
         let shape = NotchShape(topRadius: flare, bottomRadius: radius)
         let glassStyle = state.glassFade && !reduceTransparency && !high
         let glassFade = expanded && glassStyle
@@ -41,7 +42,7 @@ struct NotchRootView: View {
             NotchGlow(shape: shape, size: outer, color: palette.accent.mix(palette.skyBottom, 0.35).color,
                       radius: expanded ? 13 : 8, drop: expanded ? 5 : 3,
                       opacity: (expanded ? 0.34 : (bare ? 0 : (store.isApproaching ? 0.15 : 0.07)))
-                          + (bare ? 0 : 0.5) * store.pulse)
+                          + (bare ? 0 : 0.5) * store.pulse + (showsNiyyah ? 0.4 * niyyah.heat : 0))
 
             ZStack {
                 // Kept in place while closed (hidden), not inserted on open: an inserted view gets
@@ -94,7 +95,7 @@ struct NotchRootView: View {
                     // uncovers it, so the open is one motion instead of a squeeze then a fill.
                     // The clip sits on the container below: a view that is just being inserted
                     // gets its final frame at once, so a clip of its own would not grow.
-                    ExpandedView(palette: palette, glassFade: glassFade, showsNiyyah: showsNiyyah)
+                    ExpandedView(palette: palette, prayerPalette: prayerPalette, glassFade: glassFade, showsNiyyah: showsNiyyah)
                         .frame(width: state.expandedSize.width, height: state.expandedSize.height, alignment: .top)
                         .transition(Motion.reveal)
                 }

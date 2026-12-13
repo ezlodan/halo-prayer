@@ -36,18 +36,12 @@ final class NotchState: ObservableObject {
     @Published var isHeld = false
     /// A niyyah is running, so the closed notch shows its light beside the prayer's.
     @Published var hasNiyyah = false
-    /// The pointer is over the closed notch's right wing.
-    @Published var isOverWing = false
 
     var isExpanded: Bool { isHovering || isArrival || isPreviewing || isHeld }
 
     /// Closed: room either side of the notch (prayer name left, countdown right).
     /// "Maghrib" is 46 pt at 11.5 semibold rounded, plus 6 pt each side.
     static let wing: CGFloat = 58
-    /// Wider while a niyyah runs: the left wing then holds both the prayer and its time.
-    var wingWidth: CGFloat {
-        hasNiyyah ? (fast == .suhoor ? 124 : 104) : fast == nil ? Self.wing : 84
-    }
     /// In Ramadan, the wings count down to the end of suhoor or to iftar.
     @Published var fast: PrayerStore.Fast?
     /// Open: the expanded notch keeps its original width.
@@ -68,7 +62,7 @@ final class NotchState: ObservableObject {
 
     var collapsedSize: CGSize {
         if isBare { return notchSize }
-        return CGSize(width: notchSize.width + wingWidth * 2, height: notchSize.height + Self.chin)
+        return CGSize(width: notchSize.width + Self.wing * 2, height: notchSize.height + Self.chin)
     }
 
     var expandedSize: CGSize {
@@ -381,7 +375,7 @@ final class NotchController {
 
     func endPreview() { setPreview(open: false, immediately: true) }
 
-    /// The wings make room for Ramadan's longer words.
+    /// The wings take up Ramadan's words.
     func followFast() {
         guard state.fast != store.fast else { return }
         withAnimation(Motion.standard) { state.fast = store.fast }
@@ -522,10 +516,6 @@ final class NotchController {
         } else if pointer.location != nil {
             pointer.location = nil
         }
-        let wing = NSRect(x: screenFrame.midX + state.notchSize.width / 2, y: screenFrame.maxY - state.notchSize.height,
-                          width: state.wingWidth, height: state.notchSize.height + 1)
-        let overWing = state.hasNiyyah && !state.isExpanded && state.closedStyle == .detailed && wing.contains(mouse)
-        if overWing != state.isOverWing { withAnimation(Motion.quick) { state.isOverWing = overWing } }
         if state.isExpanded && niyyah.isShowing {
             scrub.update(pointer: nil, store: store)
         } else if state.isExpanded {

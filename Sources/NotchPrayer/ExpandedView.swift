@@ -9,6 +9,8 @@ struct ExpandedView: View {
     @EnvironmentObject var niyyah: NiyyahModel
     @Environment(\.colorSchemeContrast) private var contrast
     let palette: Palette
+    /// The prayers' own colours, whichever side is up.
+    let prayerPalette: Palette
     var glassFade = false
     /// The Niyyah side is up.
     var showsNiyyah = false
@@ -29,29 +31,64 @@ struct ExpandedView: View {
             .frame(height: state.notchSize.height)
             .padding(.horizontal, 14)
 
-            if let today = store.today, showsNiyyah {
-                NiyyahView(schedule: today, glassFade: glassFade)
+            if let today = store.today {
+              ZStack(alignment: .top) {
+               ground(today)
+               if showsNiyyah {
+                NiyyahView(schedule: today)
                     .transition(.opacity)
-            } else if let today = store.today {
-              VStack(spacing: 0) {
+               } else {
+               VStack(spacing: 0) {
                 hero(high: high)
+                    .frame(height: Self.header, alignment: .top)
                     .padding(.horizontal, 22)
                     .padding(.top, 8)
-                SkyScene(schedule: today, palette: palette, glassFade: glassFade)
-                    .frame(height: 108)
+                SkyScene(schedule: today, palette: palette)
+                    .frame(height: Self.scene)
                     .padding(.horizontal, 12)
                     .padding(.top, 4)
                 PrayerCards(schedule: today, accent: palette.accentColor)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
+               }
+               .transition(.opacity)
+               }
               }
-              .transition(.opacity)
             } else {
                 EmptyLocationView().frame(maxHeight: .infinity)
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .overlay(Motes())
+    }
+
+    /// Both sides share these heights, so the city stands in the same place on each.
+    static let header: CGFloat = 42, scene: CGFloat = 108
+
+    /// The city and the light over it, behind either side.
+    private func ground(_ today: DaySchedule) -> some View {
+        let size = CGSize(width: state.expandedSize.width - 24, height: Self.scene)
+        let path = SunPath(size: size, schedule: today)
+        let sun = path.point(scrub.time ?? store.now)
+        let warmth = niyyah.warmth
+        let heat = showsNiyyah ? niyyah.heat : 0
+        return ZStack(alignment: .top) {
+            // Light spreading up the sky from behind the city.
+            RadialGradient(colors: [Color(hex: 0xFFC068), Color(hex: 0xFF7A22).opacity(0.55), Color(hex: 0xD04A14).opacity(0.22), .clear],
+                           center: .center, startRadius: 0, endRadius: 210)
+                .frame(width: 440, height: 440)
+                .scaleEffect(x: 1.15, y: 0.5 + 0.25 * heat)
+                .offset(y: size.height * SunPath.horizonRatio - 220)
+                .opacity(heat)
+                .blendMode(.plusLighter)
+                .frame(width: size.width, height: size.height, alignment: .top)
+                .allowsHitTesting(false)
+            SceneGround(palette: prayerPalette, schedule: today, size: size,
+                        orbX: showsNiyyah ? NiyyahArc.point(niyyah.sun(at: store.now), size).x : sun.x,
+                        orbAbove: showsNiyyah || sun.y < path.horizonY,
+                        candle: showsNiyyah ? 1 : 0, warmth: warmth, glassFade: glassFade)
+        }
+        .padding(.top, 8 + Self.header + 4)
     }
 
     private func locationButton(high: Bool) -> some View {

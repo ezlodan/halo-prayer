@@ -21,6 +21,9 @@ struct Landscape: View {
     /// The welcome intro raises the three city layers from below the horizon, each with its
     /// own offset (pt, downwards) and opacity. Settled is all zero and fully opaque.
     var rise: LayerRise = .settled
+    /// A city asleep that wakes: its windows light one by one as `wake` goes 0 to 1. `wakeAlpha`
+    /// is how much of the city this is, in place of its usual night lights (0 = none of it).
+    var wake = 0.0, wakeAlpha = 0.0
     /// Widgets are still pictures: the water doesn't move.
     var still = false
 
@@ -67,11 +70,34 @@ struct Landscape: View {
         return windows
     }
 
+    /// The waking windows in the order they light, as small groups, each with its brightness now.
+    private func wakingWindows(_ bodies: [CGRect], seed: UInt64) -> [(Path, Double)] {
+        guard wakeAlpha > 0.01, wake > 0.01 else { return [] }
+        let groups = 48
+        var paths = Array(repeating: Path(), count: groups)
+        var r = SeededRandom(seed: seed)
+        for body in bodies {
+            var y = body.minY + 2.2
+            while y < body.maxY - 3 {
+                var x = body.minX + 1.4
+                while x < body.maxX - 1.6 {
+                    if r.chance(0.42) { paths[min(groups - 1, Int(r.next() * Double(groups)))].addRect(CGRect(x: x, y: y, width: 1, height: 1.3)) }
+                    x += 2.4
+                }
+                y += 3
+            }
+        }
+        return paths.enumerated().compactMap { i, p in
+            let on = min(1, max(0, (wake - 0.9 * Double(i) / Double(groups)) / 0.1))
+            return on > 0 ? (p, on * wakeAlpha) : nil
+        }
+    }
+
     /// City in depth: three layers of architecture, each a step closer and darker.
     private func drawCity(_ ctx: inout GraphicsContext, size: CGSize) {
         let w = size.width
         let g = horizon + 2
-        let night = min(1, max(0, (palette.stars - 0.15) / 0.6))
+        let night = min(1, max(0, (palette.stars - 0.15) / 0.6)) * (1 - wakeAlpha)
         let lamp = Color(hex: 0xFFD08A)
 
         // Ground under everything.
@@ -96,6 +122,7 @@ struct Landscape: View {
         risen(&ctx, by: rise.mid, alpha: rise.midAlpha, above: g + 2, width: w) { c in
             c.fill(mid.path, with: .color(midColor.color))
             if night > 0 { c.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night))) }
+            for (p, on) in wakingWindows(mid.bodies, seed: seed &+ 99) { c.fill(p, with: .color(lamp.opacity(0.95 * on))) }
         }
 
         // A soft band of haze at street level separates the skyline from the rooftops.
@@ -132,7 +159,7 @@ struct Landscape: View {
         var rng = SeededRandom(seed: seed)
         let w = size.width
         let water = horizon + 1
-        let night = min(1, max(0, (palette.stars - 0.15) / 0.6))
+        let night = min(1, max(0, (palette.stars - 0.15) / 0.6)) * (1 - wakeAlpha)
 
         // Water: the low sky's colour at the waterline, deepening below.
         let surface = palette.skyBottom.mix(palette.hills[2], 0.45)
@@ -162,6 +189,7 @@ struct Landscape: View {
             }
         }
         let lamp = Color(hex: 0xFFD08A)
+        let waking = wakingWindows(skyline.bodies, seed: seed &+ 99)
 
         // Reflection: the skyline flipped about the waterline and slightly squashed, then cut
         // into thin horizontal ripples that drift sideways.
@@ -191,6 +219,13 @@ struct Landscape: View {
                     if case .move(to: let pt) = el { smears.addRect(CGRect(x: pt.x - 0.2, y: pt.y - 2.2, width: 1.4, height: 2.6)) }
                 }
                 layer.fill(smears, with: .color(lamp.opacity(0.7 * night)))
+            }
+            for (p, on) in waking {
+                var smears = Path()
+                p.applying(flip).forEach { el in
+                    if case .move(to: let pt) = el { smears.addRect(CGRect(x: pt.x - 0.2, y: pt.y - 2.2, width: 1.4, height: 2.6)) }
+                }
+                layer.fill(smears, with: .color(lamp.opacity(0.8 * on)))
             }
         }
 
@@ -224,6 +259,7 @@ struct Landscape: View {
         // The skyline itself, crisp, with its windows.
         ctx.fill(skyline.path, with: .color(building.color))
         if night > 0 { ctx.fill(windows, with: .color(lamp.opacity(0.85 * night))) }
+        for (p, on) in waking { ctx.fill(p, with: .color(lamp.opacity(0.95 * on))) }
     }
 }
 
