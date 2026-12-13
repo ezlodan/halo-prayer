@@ -7,7 +7,8 @@ enum Island {
     static func rect(width: CGFloat, top: CGFloat) -> CGRect {
         let hasIsland = top >= 51
         let w: CGFloat = 126, h: CGFloat = hasIsland ? 37.33 : 30
-        return CGRect(x: (width - w) / 2, y: hasIsland ? 11 : 4, width: w, height: h)
+        // The island sits 48 pt above the safe area's edge: 11 pt down where that is 59, 14 pt where it is 62.
+        return CGRect(x: (width - w) / 2, y: hasIsland ? top - 48 : 4, width: w, height: h)
     }
 
     /// Closed, detailed: the black shape's wings either side of the island, and its chin.
@@ -92,8 +93,9 @@ struct HaloRoot: View {
                 }
 
                 // Cards scrolling up fade into the black before they reach the island.
-                LinearGradient(colors: [.black, .black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: island.maxY + 26)
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.72),
+                                       .init(color: .black.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: island.maxY + 44)
                     .allowsHitTesting(false)
 
                 NotchView(open: open, island: island, panel: panel, showPlace: $showPlace)

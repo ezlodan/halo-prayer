@@ -89,7 +89,7 @@ struct TreeLayer: View {
     var body: some View {
         Canvas { ctx, size in
             // Never empty: at zero it is already a sapling with its first leaves.
-            let g = 0.16 + 0.84 * model.growth(at: t)
+            let g = 0.16 + 0.84 * pow(model.growth(at: t), 0.7)
             let base = CGPoint(x: size.width / 2, y: size.height - 92)
             drawGround(&ctx, size: size, y: base.y)
             if style == .palm { drawPalm(&ctx, base: base, size: size, g: g) }
@@ -214,9 +214,9 @@ struct TreeLayer: View {
                         l.fill(leaf, with: .color(leafColour.color.opacity(0.85)))
                     } else {
                         // Sidr: small round leaves, dense.
-                        let r = CGFloat(1.7 * lf)
+                        let r = CGFloat(1.35 * lf)
                         l.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                               with: .color(leafColour.color.opacity(0.8)))
+                               with: .color(leafColour.color.opacity(0.55)))
                     }
                 }
                 // Fruit late in the count: dark olives, or the sidr's small golden nabq.
@@ -413,7 +413,7 @@ struct WheatLayer: View {
     var body: some View {
         Canvas { ctx, size in
             // At zero the first shoots are already up.
-            let g = 0.12 + 0.88 * model.growth(at: t)
+            let g = 0.12 + 0.88 * pow(model.growth(at: t), 0.75)
             let seed = CGPoint(x: size.width / 2, y: size.height - 92)
             // The ground and the seed.
             var line = Path()

@@ -111,7 +111,8 @@ struct Fluid {
         let i = min(Self.day.count - 2, Int(x))
         let p = Self.day[i].mix(Self.day[i + 1], x - Double(i))
         // Clear water: the hour's light at the surface, its high sky in the depth.
-        return (p.accent.mix(p.glow, 0.3).mix(RGB(0xFFFFFF), 0.15), p.skyTop.mix(p.accent, 0.18), p.glow)
+        // The body stays clear water, deep blue-teal; the day only tints its surface and glow.
+        return (p.accent.mix(p.glow, 0.3).mix(RGB(0xFFFFFF), 0.15), RGB(0x174B63).mix(p.skyTop, 0.2), p.glow)
     }
 }
 
@@ -307,6 +308,28 @@ struct FluidLayer: View {
                         Gradient(colors: [Color(hex: 0xFFD08A).opacity(0.5 + 0.3 * g), Color(hex: 0xFF8A2A).opacity(0.4),
                                           Color(hex: 0xD04A14).opacity(0)]),
                         startPoint: CGPoint(x: 0, y: foot), endPoint: CGPoint(x: 0, y: foot - tall)))
+                }
+            }
+            // Sharper tips inside the glow, so it reads as flame.
+            ctx.drawLayer { l in
+                l.addFilter(.blur(radius: 2))
+                l.blendMode = .plusLighter
+                for i in 0..<7 {
+                    let fi = Double(i)
+                    let fx = CGFloat((fi + 0.5) / 7) * w + CGFloat(sin(t * 0.9 + fi * 1.3) * 6)
+                    let foot = surface(fx) + 2
+                    let flick = sin(t * (5 + fi) + fi * 2.1) * 0.25 + sin(t * 8.3 + fi) * 0.1
+                    let tall = CGFloat((6 + 52 * g * (0.5 + 0.5 * sin(fi * 1.9 + 0.4))) * (1 + flick))
+                    let half = CGFloat(7 + 5 * g)
+                    let lean = CGFloat(sin(t * 2.2 + fi) * 4) + CGFloat(tan(-fluid.lean)) * tall * 0.6
+                    var tip = Path()
+                    tip.move(to: CGPoint(x: fx - half, y: foot))
+                    tip.addQuadCurve(to: CGPoint(x: fx + lean, y: foot - tall), control: CGPoint(x: fx - half * 0.3, y: foot - tall * 0.45))
+                    tip.addQuadCurve(to: CGPoint(x: fx + half, y: foot), control: CGPoint(x: fx + half * 0.3, y: foot - tall * 0.45))
+                    tip.closeSubpath()
+                    l.fill(tip, with: .linearGradient(Gradient(colors: [Color(hex: 0xFFF1D0).opacity(0.75), Color(hex: 0xFFB347).opacity(0.45),
+                                                                        Color(hex: 0xFF7A22).opacity(0)]),
+                                                      startPoint: CGPoint(x: 0, y: foot), endPoint: CGPoint(x: 0, y: foot - tall)))
                 }
             }
             ctx.blendMode = .plusLighter

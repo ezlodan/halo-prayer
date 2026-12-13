@@ -151,7 +151,8 @@ struct TasbihCard: View {
                     counter
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(.top, 30)
-                        .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
+                        .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+                        .shadow(color: .black.opacity(0.35), radius: 10)
                         .allowsHitTesting(false)
                 } else {
                     VStack(spacing: 0) {
