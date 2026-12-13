@@ -67,11 +67,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if CommandLine.arguments.contains("--run-setup") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self, let menu = self.statusItem.menu else { return }
+                    guard let self else { return }
+                    let menu = self.menu
                     self.menuNeedsUpdate(menu)
                     guard let i = menu.items.firstIndex(where: { $0.action == #selector(self.showWelcome) }) else { return }
                     menu.performActionForItem(at: i)
                 }
+            }
+        }
+        // `--menu-test <item> [<item>]`: opens the menu and walks into those submenus with the
+        // arrow keys, then prints where every window is. For checking nothing covers the notch.
+        if let i = CommandLine.arguments.firstIndex(of: "--menu-test") {
+            let path = CommandLine.arguments[(i + 1)...].prefix { !$0.hasPrefix("-") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                MainActor.assumeIsolated { self?.walkMenu(Array(path)) }
             }
         }
         // `--preview-open`: hold the notch open (for checking the design or taking screenshots).
@@ -94,9 +103,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setUpStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "moon.stars", accessibilityDescription: "Halo")
-        let menu = NSMenu()
         menu.delegate = self
-        statusItem.menu = menu
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(openMenu)
+        statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        for p in [placement, stylePreview, regionPreview] { p.notch = notch }
+    }
+
+    private let menu = NSMenu()
+
+    /// Under the icon like any other, except that an icon close to the notch would put it over the
+    /// open notch; then it starts just past the notch's edge.
+    @objc private func openMenu() {
+        guard let button = statusItem.button, let window = button.window else { return }
+        let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let area = notch.menuArea(on: window.screen)
+        button.highlight(true)
+        menu.popUp(positioning: nil, at: NSPoint(x: max(icon.minX, area.minX), y: icon.minY - 5), in: nil)
+        button.highlight(false)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -124,6 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             methods.addItem(item)
             if choice == .auto { methods.addItem(.separator()) }
         }
+        methods.delegate = placement
         methodItem.submenu = methods
         menu.addItem(methodItem)
 
@@ -137,6 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.state = store.madhab.rawValue == value ? .on : .off
             madhabs.addItem(item)
         }
+        madhabs.delegate = placement
         madhabItem.submenu = madhabs
         menu.addItem(madhabItem)
 
@@ -153,6 +179,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu()
         menu.addItem(styleItem)
+        let skylineItem = NSMenuItem(title: "Skyline", action: nil, keyEquivalent: "")
+        skylineItem.submenu = skylineMenu()
+        menu.addItem(skylineItem)
         let reminders = NSMenuItem(title: "Halo Reminders", action: #selector(toggleReminders), keyEquivalent: "")
         reminders.target = self
         reminders.state = Reminders.isOn ? .on : .off
@@ -175,16 +204,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(quit)
     }
 
+    private func walkMenu(_ path: [String]) {
+        var menu = self.menu
+        menuNeedsUpdate(menu)
+        var keys: [(UInt16, Int)] = []
+        for title in path {
+            let rows = menu.items.filter { !$0.isSeparatorItem && !$0.isSectionHeader && ($0.action != nil || $0.submenu != nil || $0.view != nil) }
+            guard let at = rows.firstIndex(where: { $0.title == title }) else { print("no", title); return }
+            // Stepping into a submenu already lands on its first row.
+            for _ in 0..<(title == path.first ? at + 1 : at) { keys.append((125, NSDownArrowFunctionKey)) }
+            keys.append((124, NSRightArrowFunctionKey))
+            if let next = rows[at].submenu { menu = next }
+        }
+        for (n, key) in keys.enumerated() {
+            let t = Timer(timeInterval: 0.8 + 0.12 * Double(n), repeats: false) { _ in
+                let c = String(UnicodeScalar(UInt32(key.1))!)
+                for type in [NSEvent.EventType.keyDown, .keyUp] {
+                    if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [.function, .numericPad], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                windowNumber: 0, context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: key.0) { NSApp.postEvent(e, atStart: false) }
+                }
+            }
+            RunLoop.main.add(t, forMode: .common)
+        }
+        let report = Timer(timeInterval: 1.8 + 0.12 * Double(keys.count), repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                print("area", self.notch.menuArea(on: NSScreen.screens.first), "open", self.notch.state.isExpanded)
+                let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+                for w in list where w[kCGWindowOwnerPID as String] as? Int32 == getpid() {
+                    print(w[kCGWindowNumber as String] ?? "", w[kCGWindowLayer as String] ?? "", w[kCGWindowBounds as String] ?? "")
+                }
+                fflush(stdout)
+            }
+        }
+        RunLoop.main.add(report, forMode: .common)
+        openMenu()
+    }
+
     // MARK: Style menu
 
     /// While this menu is up the notch previews the look being changed: open for the open-notch
     /// options, closed for the closed-notch ones. It goes back to normal when the menu closes.
     private let stylePreview = StylePreview()
+    private let regionPreview = RegionPreview()
+    private let placement = MenuPlacement()
+
+    func confinementRect(for menu: NSMenu, on screen: NSScreen?) -> NSRect { notch.menuArea(on: screen) }
 
     private func styleMenu() -> NSMenu {
         let n = notch!
         let styles = NSMenu()
-        stylePreview.notch = n
         styles.delegate = stylePreview
         let showOpen = { n.setPreview(open: true) }
         let showClosed = { n.setPreview(open: false) }
@@ -214,6 +283,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             })
         }
         return styles
+    }
+
+    /// Where you are, the skyline of everywhere else, or any city in the world. The notch shows
+    /// each one as the pointer passes over it; a click keeps it. Prayer times never change.
+    private func skylineMenu() -> NSMenu {
+        let n = notch!
+        let here = store.city
+        let menu = NSMenu()
+        menu.delegate = stylePreview
+        func row(_ title: String, _ choice: String) -> NSMenuItem {
+            StayOpenMenuRow.item(title, isOn: { n.state.skyline == choice }, onHover: { n.showSkyline(choice) }) {
+                n.state.skyline = choice
+            }
+        }
+        menu.addItem(row(here.map { "Automatic (\($0.name))" } ?? "Automatic", SkylineChoice.automatic))
+        menu.addItem(row("Default", SkylineChoice.plain))
+        menu.addItem(.separator())
+        for region in City.Region.allCases {
+            let cities = City.inRegion(region)
+            let item = NSMenuItem(title: region.rawValue, action: nil, keyEquivalent: "")
+            let list = NSMenu()
+            list.delegate = regionPreview
+            for c in cities { list.addItem(row(c.name, c.id)) }
+            item.submenu = list
+            // Which region the picked city is in.
+            item.state = cities.contains { $0.id == n.state.skyline } ? .on : .off
+            menu.addItem(item)
+        }
+        return menu
     }
 
     func menuDidClose(_ menu: NSMenu) { notch.endPreview() }
@@ -386,10 +484,28 @@ final class StayOpenMenuRow: NSView {
 }
 
 
-/// Opens the notch while the Style menu is up, so changes show as they're made.
+/// Keeps a menu to the right of the open notch, clear of what it is changing.
 @MainActor
-final class StylePreview: NSObject, NSMenuDelegate {
+class MenuPlacement: NSObject, NSMenuDelegate {
     weak var notch: NotchController?
+    func confinementRect(for menu: NSMenu, on screen: NSScreen?) -> NSRect { notch?.menuArea(on: screen) ?? .zero }
+}
+
+/// Opens the notch while the Style or Skyline menu is up, so changes show as they're made.
+@MainActor
+final class StylePreview: MenuPlacement {
     func menuWillOpen(_ menu: NSMenu) { notch?.setPreview(open: true, immediately: true) }
-    func menuDidClose(_ menu: NSMenu) { notch?.endPreview() }
+    func menuDidClose(_ menu: NSMenu) {
+        notch?.showSkyline(nil)
+        notch?.endPreview()
+    }
+}
+
+/// A region's cities: each shows in the notch under the pointer, and the picked one again after.
+@MainActor
+final class RegionPreview: MenuPlacement {
+    func menuDidClose(_ menu: NSMenu) {
+        notch?.showSkyline(nil)
+        menu.supermenu?.items.forEach { $0.view?.needsDisplay = true }
+    }
 }

@@ -18,7 +18,7 @@ extension WidgetSnapshot {
         self.init(
             palette: Palette.at(date, schedule: schedule),
             dateLine: hijri.string(from: Ramadan.hijriDate(for: date)) + " · " + settings.place,
-            city: City.near(latitude: settings.latitude, longitude: settings.longitude),
+            city: SkylineChoice.city(settings.skyline, here: City.near(latitude: settings.latitude, longitude: settings.longitude)),
             waterfront: settings.waterfront,
             cards: SunnahDay.items(on: today).map { item in
                 Card(id: item.rawValue, group: item.group, detail: item.widgetDetail, symbol: item.widgetSymbol,

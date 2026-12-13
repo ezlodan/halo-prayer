@@ -111,6 +111,10 @@ struct Landscape: View {
         let far = layers.far
         let farColor = palette.hills[0].mix(palette.haze, 0.6)
         risen(&ctx, by: rise.far, alpha: rise.farAlpha, above: g + 1, width: w) { c in
+            if !layers.hills.isEmpty {
+                c.fill(layers.hills, with: .linearGradient(Gradient(colors: [palette.hills[0].mix(palette.haze, 0.78).color, palette.haze.color]),
+                                                           startPoint: CGPoint(x: 0, y: g - 40), endPoint: CGPoint(x: 0, y: g)))
+            }
             c.fill(far.path, with: .linearGradient(Gradient(colors: [farColor.color, palette.haze.color]),
                                                    startPoint: CGPoint(x: 0, y: g - 40), endPoint: CGPoint(x: 0, y: g)))
             if night > 0 { c.fill(litWindows(far.bodies, seed: seed &+ 31, chance: 0.12), with: .color(lamp.opacity(0.4 * night))) }
@@ -156,7 +160,6 @@ struct Landscape: View {
     }
 
     private func draw(_ ctx: inout GraphicsContext, size: CGSize, time: Double) {
-        var rng = SeededRandom(seed: seed)
         let w = size.width
         let water = horizon + 1
         let night = min(1, max(0, (palette.stars - 0.15) / 0.6)) * (1 - wakeAlpha)
@@ -169,7 +172,8 @@ struct Landscape: View {
                                        startPoint: CGPoint(x: 0, y: water),
                                        endPoint: CGPoint(x: 0, y: water + 46)))
 
-        let skyline = CitySkyline.build(city: city, rng: &rng, width: w, ground: water)
+        let layers = SkylineCache.layers(seed: seed, city: city, width: w, ground: water)
+        let skyline = layers.mid
         let building = palette.hills[1].mix(palette.haze, 0.12)
 
         // Lit windows: a sparse, seeded grid on each building (same every frame).
@@ -256,7 +260,11 @@ struct Landscape: View {
         ctx.fill(Path(CGRect(x: 0, y: water - 0.25, width: w, height: 0.5)),
                  with: .color(palette.glowColor.opacity(0.22)))
 
-        // The skyline itself, crisp, with its windows.
+        // The hills behind, then the skyline itself, crisp, with its windows.
+        if !layers.hills.isEmpty {
+            ctx.fill(layers.hills, with: .linearGradient(Gradient(colors: [palette.hills[0].mix(palette.haze, 0.7).color, palette.haze.color]),
+                                                         startPoint: CGPoint(x: 0, y: water - 40), endPoint: CGPoint(x: 0, y: water)))
+        }
         ctx.fill(skyline.path, with: .color(building.color))
         if night > 0 { ctx.fill(windows, with: .color(lamp.opacity(0.85 * night))) }
         for (p, on) in waking { ctx.fill(p, with: .color(lamp.opacity(0.95 * on))) }
@@ -385,18 +393,21 @@ enum Skyline {
 /// Skylines are generated once per day/city/width and reused; the scene redraws often
 /// (scrubbing changes the colours every frame) but the shapes never change within a day.
 enum SkylineCache {
-    struct Layers { let far: SkylineDrawing; let mid: SkylineDrawing; let near: SkylineDrawing }
+    struct Layers { let hills: Path; let far, mid, near: SkylineDrawing }
     private static let lock = NSLock()
     nonisolated(unsafe) private static var store: [String: Layers] = [:]
 
     static func layers(seed: UInt64, city: City?, width w: CGFloat, ground g: CGFloat) -> Layers {
-        let key = "\(seed)|\(city?.rawValue ?? "-")|\(Int(w))|\(Int(g))"
+        // Away from the known cities the skyline is one place, not a new one each day.
+        let seed = city == nil ? 7 : seed
+        let key = "\(seed)|\(city?.id ?? "-")|\(Int(w))|\(Int(g))"
         lock.lock(); defer { lock.unlock() }
         if let hit = store[key] { return hit }
         var rng = SeededRandom(seed: seed)
         var farRng = SeededRandom(seed: seed &+ 911)
         var nearRng = SeededRandom(seed: seed &+ 4242)
-        let layers = Layers(far: CitySkyline.backdrop(rng: &farRng, width: w, ground: g - 2),
+        let layers = Layers(hills: CitySkyline.hills(city: city, width: w, ground: g),
+                            far: CitySkyline.backdrop(city: city, rng: &farRng, width: w, ground: g - 2),
                             mid: CitySkyline.build(city: city, rng: &rng, width: w, ground: g),
                             near: CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9))
         if store.count > 8 { store.removeAll() }

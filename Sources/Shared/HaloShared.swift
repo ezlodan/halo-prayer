@@ -23,6 +23,8 @@ struct HaloSettings: Codable, Equatable {
     var method: String
     var madhab: Int
     var waterfront: Bool
+    /// A `SkylineChoice`; nil in settings saved before there was one.
+    var skyline: String?
 
     static func load(from defaults: UserDefaults) -> HaloSettings? {
         defaults.data(forKey: HaloShared.settingsKey).flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
