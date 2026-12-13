@@ -109,7 +109,7 @@ private final class Engine {
 
     func play(_ events: [CHHapticEvent]) {
         guard let engine, let pattern = try? CHHapticPattern(events: events, parameters: []) else {
-            fallback.impactOccurred(intensity: CGFloat(events.first?.parameters.first?.value ?? 0.6))
+            fallback.impactOccurred(intensity: CGFloat(events.first?.eventParameters.first?.value ?? 0.6))
             return
         }
         try? engine.start()

@@ -55,6 +55,7 @@ final class Tilt: ObservableObject {
 }
 
 /// The liquid's shape and light at one moment.
+@MainActor
 struct Fluid {
     let model: TasbihModel
     let t: Double
@@ -165,7 +166,7 @@ struct FluidLayer: View {
         .allowsHitTesting(false)
     }
 
-    private func draw(_ ctx: inout GraphicsContext, size: CGSize, surface: (CGFloat) -> CGFloat,
+    private func draw(_ ctx: inout GraphicsContext, size: CGSize, surface: @escaping (CGFloat) -> CGFloat,
                       colours c: (surface: RGB, deep: RGB, glow: RGB)) {
         let t = fluid.t, w = size.width, h = size.height
         let body = FluidBody(surface: surface).path(in: CGRect(origin: .zero, size: size))
