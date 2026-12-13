@@ -77,6 +77,9 @@ struct QiblaScreen: View {
     @State private var virtualHeading = 0.0
     @State private var dragFrom: Double?
     @AppStorage("qibla.style") private var style: Style = .liquid
+    @State private var dropArea: CGRect = .zero
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    private var glass: Bool { style == .glass && !reduceTransparency }
 
     enum Style: String, CaseIterable, Identifiable {
         case liquid, glass
@@ -106,8 +109,23 @@ struct QiblaScreen: View {
         GeometryReader { g in
             ZStack {
                 Color.black.ignoresSafeArea()
+                // The sky. In Liquid Glass the drop is a lens in it, bending what's behind.
                 TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !visible)) { tl in
-                    NightSky(t: tl.date.timeIntervalSinceReferenceDate, heading: heading, warmth: fluid.closeness)
+                    let t = tl.date.timeIntervalSinceReferenceDate
+                    let _ = fluid.step(to: t, delta: delta)
+                    if glass {
+                        let c = bearing == nil ? 0 : fluid.closeness
+                        let R = min(dropArea.width, dropArea.height) * 0.24
+                        let centre = FerroShape.centre(in: dropArea.size, R: R, angle: fluid.angle, closeness: c)
+                        QiblaBackdrop(t: t, heading: heading, warmth: c,
+                                      focus: CGPoint(x: dropArea.minX + dropArea.width / 2, y: dropArea.minY + dropArea.height / 2))
+                            .layerEffect(ShaderLibrary.qiblaLens(
+                                .float2(dropArea.minX + centre.x, dropArea.minY + centre.y), .float(R), .float(fluid.angle),
+                                .float(FerroShape.stretch(c)), .float(1 - 0.6 * c * c), .float(t)),
+                                maxSampleOffset: CGSize(width: 160, height: 160), isEnabled: dropArea.width > 0)
+                    } else {
+                        NightSky(t: t, heading: heading, warmth: fluid.closeness)
+                    }
                 }
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
@@ -121,13 +139,13 @@ struct QiblaScreen: View {
                         let t = tl.date.timeIntervalSinceReferenceDate
                         let _ = fluid.step(to: t, delta: delta)
                         let c = bearing == nil ? 0 : fluid.closeness
-                        if style == .glass {
-                            GlassDrop(t: t, angle: fluid.angle, closeness: c)
-                        } else {
+                        if !glass {
                             FerroDrop(t: t, angle: fluid.angle, closeness: c)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Where the drop sits on screen, for the lens drawn in the sky behind.
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dropArea = $0 }
                     readout
                         .padding(.horizontal, 20)
                         .padding(.bottom, 24)
@@ -421,90 +439,41 @@ struct FerroShape: Shape {
     }
 }
 
-/// The same drop in Liquid Glass: clear, so the stars bend through it, with the colour living
-/// only in its rim, the light pooling in its point and the glow it casts.
-struct GlassDrop: View {
+/// What the glass drop bends: the night sky, with a few broad ribbons of soft light sweeping
+/// slowly through where the drop sits, cool facing away and warming as you turn to Makkah.
+struct QiblaBackdrop: View {
     let t: Double
-    let angle: Double
-    let closeness: Double
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    let heading: Double
+    let warmth: Double
+    let focus: CGPoint
 
     var body: some View {
-        let shape = FerroShape(t: t, angle: angle, closeness: closeness)
-        let col = QiblaColour.at(closeness)
-        let k = pow(closeness, 1.6)
         ZStack {
-            // The glass itself, nearly clear.
-            glass(shape, tint: col.mid.color)
-            // Light through a bead of glass: caught bright on the lit side, gathered as a caustic on
-            // the far side, pooling in the point. Drawn clipped to the shape, so nothing stops at a line.
+            NightSky(t: t, heading: heading, warmth: warmth)
             Canvas { ctx, size in
-                let rect = CGRect(origin: .zero, size: size)
-                let R = min(size.width, size.height) * 0.24
-                let centre = FerroShape.centre(in: rect.size, R: R, angle: angle, closeness: closeness)
-                let edge = shape.path(centre: centre, R: R)
-
-                var glow = ctx
-                glow.addFilter(.blur(radius: R * 0.5))
-                glow.opacity = 0.22 + 0.3 * k
-                glow.fill(edge, with: .color(col.glow.color))
-                // Cut the glass's own area out of its glow, so the inside stays clear.
-                var inner = ctx
-                inner.clip(to: edge)
-                inner.blendMode = .plusLighter
-
-                // The caustic: the light focused through the bead, low and opposite the light.
-                var caustic = inner
-                caustic.addFilter(.blur(radius: R * 0.28))
-                caustic.opacity = 0.55 + 0.3 * k
-                let cp = CGPoint(x: centre.x + R * 0.32, y: centre.y + R * 0.45)
-                caustic.fill(Path(ellipseIn: CGRect(x: cp.x - R * 0.55, y: cp.y - R * 0.38, width: R * 1.1, height: R * 0.76)),
-                             with: .color(col.glow.color))
-
-                // The point filling with light.
-                if k > 0.02 {
-                    var tip = inner
-                    tip.addFilter(.blur(radius: R * 0.25))
-                    tip.opacity = 0.9 * k
-                    let reach = R * CGFloat(0.75 + FerroShape.stretch(closeness))
-                    let tp = CGPoint(x: centre.x + sin(angle) * reach, y: centre.y - cos(angle) * reach)
-                    tip.fill(Path(ellipseIn: CGRect(x: tp.x - R * 0.5, y: tp.y - R * 0.5, width: R, height: R)),
-                             with: .color(col.light.color))
+                let col = QiblaColour.at(warmth)
+                let colours = [col.glow, col.light, col.mid, col.glow]
+                ctx.addFilter(.blur(radius: 10))
+                ctx.blendMode = .plusLighter
+                for i in 0..<4 {
+                    let k = Double(i)
+                    let phase = t * (0.05 + 0.015 * k) + k * 1.7
+                    let width = CGFloat(26 + 18 * k)
+                    let off = CGFloat(-90 + 60 * k) + CGFloat(sin(phase) * 24)
+                    var band = Path()
+                    // A long S-curve from lower left to upper right through the drop.
+                    let a = CGPoint(x: -40, y: focus.y + 260 + off)
+                    let b = CGPoint(x: size.width + 40, y: focus.y - 260 + off)
+                    band.move(to: a)
+                    band.addCurve(to: b,
+                                  control1: CGPoint(x: size.width * 0.35, y: focus.y + 120 + off + CGFloat(cos(phase) * 40)),
+                                  control2: CGPoint(x: size.width * 0.6, y: focus.y - 160 + off - CGFloat(sin(phase * 1.3) * 40)))
+                    ctx.opacity = 0.16 + 0.05 * k
+                    ctx.stroke(band, with: .linearGradient(
+                        Gradient(colors: [colours[i].color.opacity(0), colours[i].color, colours[(i + 1) % 4].color.opacity(0)]),
+                        startPoint: a, endPoint: b), lineWidth: width)
                 }
-
-                // Thickness: light bending at the edge, a bright inner rim.
-                var thick = inner
-                thick.addFilter(.blur(radius: 5))
-                thick.stroke(edge, with: .linearGradient(
-                    Gradient(colors: [.white.opacity(0.7), col.light.color.opacity(0.25), col.glow.color.opacity(0.75)]),
-                    startPoint: CGPoint(x: centre.x - R, y: centre.y - R), endPoint: CGPoint(x: centre.x + R, y: centre.y + R)),
-                    lineWidth: 10)
-                // The fine outer edge.
-                ctx.stroke(edge, with: .linearGradient(
-                    Gradient(colors: [.white.opacity(0.85), .white.opacity(0.15), col.light.color.opacity(0.6)]),
-                    startPoint: CGPoint(x: centre.x - R, y: centre.y - R), endPoint: CGPoint(x: centre.x + R, y: centre.y + R)),
-                    lineWidth: 1)
-
-                // One soft highlight, top left.
-                var spec = ctx
-                spec.addFilter(.blur(radius: R * 0.06))
-                let lit = CGPoint(x: centre.x - R * 0.4, y: centre.y - R * 0.48)
-                spec.fill(Path(ellipseIn: CGRect(x: lit.x - R * 0.24, y: lit.y - R * 0.13, width: R * 0.48, height: R * 0.26)),
-                          with: .radialGradient(Gradient(colors: [.white.opacity(0.9), .white.opacity(0)]),
-                                                center: lit, startRadius: 0, endRadius: R * 0.26))
             }
-        }
-        .accessibilityHidden(true)
-    }
-
-    @ViewBuilder private func glass(_ shape: FerroShape, tint: Color) -> some View {
-        if reduceTransparency {
-            shape.fill(Color.black.opacity(0.8))
-        } else if #available(iOS 26.0, *) {
-            Color.clear.glassEffect(Glass.clear.tint(tint.opacity(0.03)), in: shape)
-        } else {
-            shape.fill(LinearGradient(colors: [.white.opacity(0.1), tint.opacity(0.05), .white.opacity(0.02)],
-                                      startPoint: .topLeading, endPoint: .bottomTrailing))
         }
     }
 }
