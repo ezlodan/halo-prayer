@@ -158,6 +158,7 @@ struct Sketch {
         for (i, h) in heights.enumerated() {
             let c = dx + (CGFloat(i) - CGFloat(heights.count - 1) / 2) * w
             box(c, w - 0.7, h, lit: true)
+            box(c, w + 0.2, min(6, h))
             if i.isMultiple(of: 2) { box(c, w * 0.62, h + 2, from: h); box(c, w * 0.3, h + 4, from: h + 2) }
             else { tri(c, w - 0.7, h, h + 5) }
         }
@@ -171,6 +172,15 @@ struct Sight {
     let draw: (inout Sketch) -> Void
     /// Scenery that the city stands in front of.
     var isBehind = false
+    /// Trees: the houses carry on among them.
+    var isGreen = false
+    /// A bridge, and how far the water under it reaches to each side.
+    var water: CGFloat? = nil
+    /// A wall or podium joining its parts at the street, this high.
+    var podium: CGFloat = 0
+    func joined(_ h: CGFloat = 5) -> Sight { var s = self; s.podium = h; return s }
+    func over(_ water: CGFloat) -> Sight { var s = self; s.water = water; return s }
+    func amongHouses() -> Sight { var s = self; s.isGreen = true; return s }
     init(_ at: CGFloat, _ half: CGFloat, skirt: CGFloat = 0, _ draw: @escaping (inout Sketch) -> Void) {
         self.at = at; self.half = half; self.skirt = skirt; self.draw = draw
     }
@@ -193,13 +203,13 @@ struct Sight {
     static func palms(_ at: CGFloat, _ hs: [CGFloat] = [17, 22, 15]) -> Sight {
         Sight(at, CGFloat(hs.count) * 5 + 3) { s in
             for (i, h) in hs.enumerated() { s.palm((CGFloat(i) - CGFloat(hs.count - 1) / 2) * 9.5, h) }
-        }
+        }.amongHouses()
     }
     static func suspension(_ at: CGFloat, _ half: CGFloat, tower: CGFloat, deck: CGFloat = 8, side: CGFloat = 14) -> Sight {
-        Sight(at, half + side) { $0.suspension(half, tower: tower, deck: deck, side: side) }
+        Sight(at, half + side) { $0.suspension(half, tower: tower, deck: deck, side: side) }.over(half + side * 0.4)
     }
     static func stays(_ at: CGFloat, mast: CGFloat, reach: CGFloat) -> Sight {
-        Sight(at, reach + 1) { $0.stays(0, mast: mast, deck: 6, reach: reach) }
+        Sight(at, reach + 1) { $0.stays(0, mast: mast, deck: 6, reach: reach) }.over(reach * 0.75)
     }
     static func houses(_ at: CGFloat, _ hs: [CGFloat]) -> Sight {
         Sight(at, CGFloat(hs.count) * 3.2 + 1) { $0.gables(0, hs) }
@@ -220,7 +230,7 @@ struct Sight {
             s.spire(0, tip, tip + 4)
             for dx in [-hall * 0.36, hall * 0.36] { s.dome(dx, r * 0.45, at: 9, tall: 1.1) }
             for dx in minarets { s.minaret(dx, mh) }
-        }
+        }.joined()
     }
 
     // MARK: North America
@@ -254,7 +264,7 @@ struct Sight {
     static func goldenGate(_ at: CGFloat) -> Sight { Sight(at, 40) { s in
         s.suspension(20, tower: 40, deck: 9, side: 20, w: 3.4)
         for x in [-20, 20] as [CGFloat] { for h in [14, 21, 28, 34] as [CGFloat] { s.gap([(x - 0.7, h), (x + 0.7, h), (x + 0.7, h + 4), (x - 0.7, h + 4)]) } }
-    } }
+    }.over(27) }
     static func customHouse(_ at: CGFloat) -> Sight { Sight(at, 8) { s in
         s.box(0, 14, 9); s.box(0, 7.6, 29, lit: true); s.tri(0, 8.6, 29, 39)
     } }
@@ -268,7 +278,7 @@ struct Sight {
     static func reunion(_ at: CGFloat) -> Sight { Sight(at, 8) { s in
         for x in [-2.4, 0, 2.4] as [CGFloat] { s.box(x, 1.1, 30) }
         s.oval(0, 35, 12, 12); s.spire(0, 41, 44)
-    } }
+    }.joined() }
     static func faceted(_ at: CGFloat) -> Sight { Sight(at, 8, skirt: 12) { s in
         s.poly([(-7, -1), (-7, 24), (-1, 42), (7, 30), (7, -1)]); s.d.bodies.append(CGRect(x: s.x - 6, y: s.g - 24, width: 12, height: 24))
     } }
@@ -293,7 +303,7 @@ struct Sight {
     } }
     static func canadaPlace(_ at: CGFloat) -> Sight { Sight(at, 24) { s in
         s.box(0, 46, 4)
-        for i in 0..<5 { let x = CGFloat(i) * 8.6 - 17.2; s.shape((x - 4.6, 3.6), [((x - 0.8, 6), (x, 15)), ((x + 0.8, 6), (x + 4.6, 3.6))]) }
+        for i in 0..<5 { let x = CGFloat(i) * 8.6 - 17.2; s.shape((x - 4.6, 3.6), [((x - 1.6, 9), (x, 20)), ((x + 1.6, 9), (x + 4.6, 3.6))]) }
     } }
     static func lookout(_ at: CGFloat) -> Sight { Sight(at, 7, skirt: 10) { s in
         s.box(0, 11, 24, lit: true); s.box(0, 3, 32); s.oval(0, 33, 11, 4); s.spire(0, 34, 43)
@@ -326,11 +336,11 @@ struct Sight {
         s.stroke([(-9, -1), (6, 40)], 2); s.stroke([(9, -1), (-6, 40)], 2); s.box(0, 50, 7, from: 5.4)
         for i in 1...5 { let u = CGFloat(i) / 5
             s.stroke([(-25 * u, 7), (-1 - 5 * u, 22 + 17 * u)], 0.35); s.stroke([(25 * u, 7), (1 + 5 * u, 22 + 17 * u)], 0.35) }
-    } }
+    }.over(20) }
     static func leaningMast(_ at: CGFloat) -> Sight { Sight(at, 24) { s in
         s.box(0, 46, 5, from: 3.4); s.poly([(4, 3), (-13, 30), (9, 3)])
         for i in 1...7 { s.stroke([(-13 + CGFloat(i), 30 - CGFloat(i) * 1.5), (22 - CGFloat(i) * 1.8, 5)], 0.35) }
-    } }
+    }.over(18) }
 
     // MARK: Europe
 
@@ -359,7 +369,7 @@ struct Sight {
             s.box(k * 11, 10, 3); s.box(k * 28, 3, 11); s.arc((k * 13, 19), (k * 20, 8), (k * 28, 10), 0.8)
             s.hole(k * 11, 2.4, 11.4, from: 7.2)
         }
-    } }
+    }.over(23) }
     static func tvTower(_ at: CGFloat) -> Sight { Sight(at, 7) { s in
         s.taper(0, 5, 1.6, 0, 36); s.oval(0, 38, 8.4, 8.4); s.spire(0, 41, 49, w: 1.4); s.spire(0, 49, 58, w: 0.7)
     } }
@@ -444,7 +454,7 @@ struct Sight {
     static func stoneBridge(_ at: CGFloat, tower: Bool = true) -> Sight { Sight(at, 25) { s in
         s.box(0, 48, 8); for i in 0..<5 { s.hole(CGFloat(i) * 9 - 18, 6.4, 5.6) }
         if tower { s.box(-21, 6, 20); s.tri(-21, 6.6, 20, 28) }
-    } }
+    }.over(20) }
     static func budapest(_ at: CGFloat) -> Sight { Sight(at, 32) { s in
         s.box(0, 60, 8, lit: true); s.poly([(-28, 8), (-26, 12), (26, 12), (28, 8)]); s.box(0, 15, 14); s.box(0, 11, 18)
         s.dome(0, 5.6, at: 18, tall: 1.5); s.tri(0, 2, 26, 37)
@@ -494,17 +504,17 @@ struct Sight {
         s.box(-17, 6, 28); s.box(-17, 7, 32.4, from: 28); s.hole(-17, 4, 31.6, from: 28.6); s.tri(-17, 6, 32.4, 42)
         s.box(8, 28, 8); for (x, r) in [(-2, 3), (8, 4.4), (18, 3)] as [Sketch.P] { s.box(x, r * 1.8, 10); s.dome(x, r, at: 10, tall: 1.3); s.spire(x, 10 + r, 13.6 + r * 1.3) }
         for x in [-2, 3, 8, 13, 18] as [CGFloat] { s.hole(x, 2.8, 5) }
-    } }
+    }.joined() }
     static func salute(_ at: CGFloat) -> Sight { Sight(at, 15) { s in
         s.box(0, 26, 8); s.box(0, 14, 13); s.dome(0, 7, at: 13, tall: 1.15); s.box(0, 2, 24, from: 20); s.box(9.6, 5, 12); s.dome(9.6, 3, at: 12, tall: 1.2); s.spire(0, 24, 27)
     } }
     static func rialto(_ at: CGFloat) -> Sight { Sight(at, 18) { s in
         s.poly([(-18, -1), (-17, 3), (-3, 11), (3, 11), (17, 3), (18, -1)]); s.box(0, 6, 15); s.tri(0, 7, 15, 18); s.eye(0, -1, 19, 15); s.hole(0, 2.6, 13.6, from: 11)
-    } }
+    }.over(12) }
     static func frauenkirche(_ at: CGFloat) -> Sight { Sight(at, 17) { s in
         s.box(6, 20, 13); s.poly([(-4, 13), (-3, 20), (14, 20), (16, 13)])
         for x in [-11.4, -3] as [CGFloat] { s.box(x, 6.6, 31, lit: true); s.dome(x, 3.5, at: 31, tall: 1.5); s.spire(x, 36, 39) }
-    } }
+    }.joined() }
     static func podTower(_ at: CGFloat, _ h: CGFloat = 36, pod: CGFloat = 7, tip: CGFloat = 50) -> Sight { Sight(at, pod / 2 + 3) { s in
         s.taper(0, 4, 2, 0, h); s.poly([(-1, h - 5), (-pod / 2, h - 1), (-pod / 2, h + 2), (pod / 2, h + 2), (pod / 2, h - 1), (1, h - 5)])
         s.box(0, pod * 0.5, h + 5, from: h); s.spire(0, h + 4, tip, w: 0.9)
@@ -512,13 +522,13 @@ struct Sight {
     static func cologne(_ at: CGFloat) -> Sight { Sight(at, 19) { s in
         s.box(5, 26, 14); s.poly([(-3, 14), (-3, 21), (16, 21), (18, 14)]); s.tri(8, 2.4, 20, 31)
         for x in [-13, -4.6] as [CGFloat] { s.box(x, 7.4, 27); s.tri(x, 6.4, 27, 49); for e in [-3, 3] as [CGFloat] { s.tri(x + e, 1.6, 27, 34) }; s.hole(x, 1.8, 23, from: 15) }
-    } }
+    }.joined() }
     static func archBridge(_ at: CGFloat, spans: Int = 3) -> Sight { Sight(at, CGFloat(spans) * 8 + 2) { s in
         s.box(0, CGFloat(spans) * 16 + 2, 5, from: 3.4)
         for i in 0..<spans { let c = (CGFloat(i) - CGFloat(spans - 1) / 2) * 16
             s.arc((c - 8, 4), (c, 19), (c + 8, 4), 1.2); for e in [-4, 0, 4] as [CGFloat] { s.spire(c + e, 4, e == 0 ? 11.4 : 9.4, w: 0.4) }; s.box(c - 8, 1.6, 5) }
         s.box(CGFloat(spans) * 8, 1.6, 5)
-    } }
+    }.over(CGFloat(spans) * 8 - 3) }
     static func castleRock(_ at: CGFloat) -> Sight { Sight(at, 32) { s in
         s.poly([(-32, -1), (-27, 9), (-20, 19), (14, 20), (22, 12), (32, -1)])
         s.box(-4, 34, 24, from: 18); s.box(-12, 9, 28, from: 18); s.box(4, 8, 30, from: 18); s.dome(-19, 4, at: 18, tall: 1.2); s.tri(4, 4, 30, 33)
@@ -547,12 +557,12 @@ struct Sight {
     static func harpBridge(_ at: CGFloat) -> Sight { Sight(at, 22) { s in
         s.box(0, 42, 5, from: 3.6); s.arc((-12, 3), (-10, 20), (8, 32), 1.8)
         for i in 0..<9 { let u = CGFloat(i) / 8; s.stroke([(-11 + 17 * u, 12 + 19 * u), (-4 + 24 * u, 5)], 0.35) }
-    } }
+    }.over(17) }
     static func goldenDomes(_ at: CGFloat) -> Sight { Sight(at, 25) { s in
         s.box(6, 30, 10); for (x, h, r) in [(6, 18, 4.6), (-1.6, 14, 3), (13.6, 14, 3), (-7, 11, 2.6), (19, 11, 2.6)] as [(CGFloat, CGFloat, CGFloat)] {
             s.box(x, r * 1.4, h); s.onion(x, r, at: h); s.spire(x, h + r * 1.2, h + r * 1.2 + 3, w: 0.5) }
         s.box(-18, 8, 12); s.box(-18, 6, 22); s.box(-18, 4.4, 29); s.onion(-18, 3, at: 29); s.hole(-18, 2.4, 20, from: 14)
-    } }
+    }.joined() }
 
     // MARK: Middle East and Africa
 
@@ -561,14 +571,14 @@ struct Sight {
     } }
     static func emiratesTowers(_ at: CGFloat) -> Sight { Sight(at, 11, skirt: 8) { s in
         s.box(-5, 6, 32, lit: true); s.poly([(-8, 32), (-8, 42), (-2, 32)]); s.spire(-7.6, 40, 47); s.box(5, 6, 25, lit: true); s.poly([(2, 25), (8, 34), (8, 25)]); s.spire(7.6, 32, 39)
-    } }
+    }.joined() }
     static func grandMosque(_ at: CGFloat) -> Sight { Sight(at, 36) { s in
         s.box(0, 60, 7); for i in 0..<9 { s.hole(CGFloat(i) * 6 - 24, 3.4, 5) }
         s.box(0, 24, 11); s.box(0, 12, 15); s.onion(0, 8, at: 15); s.spire(0, 25, 30)
         for x in [-12, 12] as [CGFloat] { s.box(x, 7, 12); s.onion(x, 4.6, at: 12); s.spire(x, 17.6, 21) }
         for x in [-21, -27, 21, 27] as [CGFloat] { s.dome(x, 2.4, at: 7, tall: 1.3) }
         for x in [-33, 33] as [CGFloat] { s.box(x, 4, 18); s.box(x, 3, 28); s.box(x, 4, 28.6, from: 27.4); s.box(x, 2, 34); s.onion(x, 1.8, at: 34); s.spire(x, 36, 39) }
-    } }
+    }.joined() }
     static func etihad(_ at: CGFloat) -> Sight { Sight(at, 16, skirt: 8) { s in
         for (x, h) in [(-12, 30), (-6, 38), (0.4, 46), (7, 41), (13, 33)] as [Sketch.P] { s.box(x, 5, h, lit: true); s.poly([(x - 2.5, h - 0.4), (x + 2.5, h + 5), (x + 2.5, h - 0.4)]) }
     } }
@@ -581,7 +591,7 @@ struct Sight {
     static func kuwaitTowers(_ at: CGFloat) -> Sight { Sight(at, 19) { s in
         s.taper(-4, 5, 0.6, 0, 52); s.oval(-4, 20, 13, 13); s.oval(-4, 35, 7.4, 7.4)
         s.taper(8, 4.4, 0.6, 0, 42); s.oval(8, 22, 10, 10); s.taper(16, 2.6, 0.5, 0, 33)
-    } }
+    }.joined() }
     static func twinSails(_ at: CGFloat) -> Sight { Sight(at, 15) { s in
         s.shape((-13, -1), [((-12, 26), (-3, 44)), ((-3, 20), (-2.4, -1))]); s.shape((13, -1), [((12, 26), (3, 44)), ((3, 20), (2.4, -1))])
         for h in [13, 21, 29] as [CGFloat] { s.box(0, 8, h + 0.8, from: h); s.stroke([(0, h - 3), (0, h + 4)], 0.5); s.stroke([(-2.6, h + 1), (2.6, h + 1)], 0.5) }
@@ -636,7 +646,7 @@ struct Sight {
         s.box(0, 38, 2.4)
         s.shape((-13, 2), [((-17, 12), (-9, 20)), ((-3, 25), (-2, 33)), ((-2, 14), (-2, 2))])
         s.shape((15, 2), [((19, 12), (11, 20)), ((5, 25), (4, 33)), ((4, 14), (4, 2))])
-    } }
+    }.joined() }
     static func azadi(_ at: CGFloat) -> Sight { Sight(at, 17) { s in
         s.shape((-16, -1), [((-7, 8), (-6, 20)), ((-6, 24), (-6.4, 34)), ((0, 35), (6.4, 34)), ((6, 24), (6, 20)), ((7, 8), (16, -1))])
         s.hole(0, 8, 13); for x in [-3.4, 0, 3.4] as [CGFloat] { s.box(x, 1.8, 36, from: 33) }
@@ -657,15 +667,15 @@ struct Sight {
     } }
     static func tallMinaret(_ at: CGFloat) -> Sight { Sight(at, 24) { s in
         s.box(8, 30, 8); s.box(8, 14, 13); s.dome(8, 6.6, at: 13, tall: 1.1); s.spire(8, 20, 24); s.box(-14, 5.6, 56, lit: true); s.box(-14, 3.6, 59)
-    } }
+    }.joined() }
     static func kicc(_ at: CGFloat) -> Sight { Sight(at, 13) { s in
         s.box(0, 10, 36, lit: true); s.poly([(-5, 34), (-7.4, 39), (7.4, 39), (5, 34)]); s.box(0, 1, 46); s.poly([(6, -1), (9, 12), (12, -1)])
-    } }
+    }.joined() }
     static func acacias(_ at: CGFloat) -> Sight { Sight(at, 17) { s in
         for (x, h, w) in [(-7, 13, 17), (8, 9, 12)] as [(CGFloat, CGFloat, CGFloat)] {
             s.box(x, 1.1, h); s.stroke([(x, h * 0.55), (x - w * 0.28, h)], 0.7); s.stroke([(x, h * 0.6), (x + w * 0.28, h)], 0.7); s.oval(x, h + 1, w, 4)
         }
-    } }
+    }.amongHouses() }
     static func tableMountain(_ at: CGFloat) -> Sight { .mountain(at, [(-104, -1), (-92, 9), (-84, 22), (-78, 29), (-70, 20), (-60, 16), (-51, 25), (-46, 33), (-40, 35.6), (-30, 36.2), (-10, 36), (14, 36.6), (30, 36.4), (38, 35.6), (44, 31), (51, 22), (58, 18), (64, 24), (70, 27), (76, 20), (88, 10), (104, -1)]) }
     static func johannesburg(_ at: CGFloat) -> Sight { Sight(at, 8) { s in
         s.box(0, 3.4, 48); s.box(0, 7, 42, from: 36); s.box(0, 6, 46, from: 43); s.spire(0, 48, 53)
@@ -695,7 +705,7 @@ struct Sight {
         s.poly([(-25, -1), (-22, 3), (0, 28), (22, 3), (25, -1)]); s.poly([(-25, -1), (-17, 13), (-9, 15), (0, 28), (9, 15), (17, 13), (25, -1)])
         s.gap([(-12, -1), (-5, 8), (0, 21), (-1.4, 8), (-3, -1)]); s.gap([(12, -1), (5, 8), (0, 21), (1.4, 8), (3, -1)])
         for x in [-28.6, -21, 21, 28.6] as [CGFloat] { s.taper(x, 2.4, 1.8, 0, 35); s.tri(x, 2.2, 35, 45) }
-    } }
+    }.joined() }
     static func indiaGate(_ at: CGFloat) -> Sight { Sight(at, 13) { s in
         s.box(0, 20, 21); s.box(0, 22, 18.4, from: 16.6); s.box(0, 14, 24); s.box(0, 8, 26); s.hole(0, 8, 15); s.box(0, 24, 2)
         s.gap([(-4, -3), (4, -3), (4, 3), (-4, 3)])
@@ -738,7 +748,7 @@ struct Sight {
             for (a, b) in [(5, 14.4), (10, 16.6), (15, 21), (25, 23.4), (31, 17), (36, 11.4)] as [Sketch.P] { s.spire(k * a, 6, b, w: 0.5) }
             for (a, b, c) in [(0, 5, 14.4), (5, 10, 16.6), (10, 15, 21), (15, 20, 29), (25, 20, 29), (31, 25, 23.4), (36, 31, 17)] as [(CGFloat, CGFloat, CGFloat)] { s.stroke([(k * a, 6), (k * b, c)], 0.4) }
         }
-    } }
+    }.over(31) }
     static func sangsad(_ at: CGFloat) -> Sight { Sight(at, 25) { s in
         s.box(0, 46, 11); for x in [-17, -8, 8, 17] as [CGFloat] { s.box(x, 7.6, 17) }; s.box(0, 12, 21)
         s.eye(0, 13, 7, 7); for x in [-17, 17] as [CGFloat] { s.eye(x, 10, 4.6, 4.6) }; for x in [-8, 8] as [CGFloat] { s.gap([(x - 2.4, 6), (x, 12), (x + 2.4, 6)]) }
@@ -866,7 +876,7 @@ struct Sight {
         for i in 1..<14 { let u = CGFloat(i) / 14, x = -29 + 58 * u, b = 2 + 4 * 23 * u * (1 - u), t = 8 + 4 * 24 * u * (1 - u)
             s.stroke([(x, b), (x, t)], 0.5); s.stroke([(x, b), (x + 4.1, t)], 0.4); if b > 10 { s.spire(x, 9, b, w: 0.4) } }
         for x in [-32, 32] as [CGFloat] { s.box(x, 5, 18) }
-    } }
+    }.over(28) }
     static func artsSpire(_ at: CGFloat) -> Sight { Sight(at, 13) { s in
         s.shape((-12, 2), [((-3, 5), (0, 46)), ((3, 5), (12, 2)), ((0, -1), (-12, 2))]); s.box(0, 24, 2.4)
     } }
@@ -880,7 +890,7 @@ extension Sight {
     static func hagiaSophia(_ at: CGFloat) -> Sight { Sight(at, 25) { s in
         s.box(0, 38, 9); s.box(0, 27, 13); s.dome(-10, 6, at: 12, tall: 0.8); s.dome(10, 6, at: 12, tall: 0.8); s.box(0, 17, 17.6)
         s.dome(0, 8.4, at: 17.4, tall: 0.75); s.spire(0, 23, 27); for x in [-22, -17, 17, 22] as [CGFloat] { s.minaret(x, abs(x) > 20 ? 33 : 30, 2.7) }
-    } }
+    }.joined() }
     /// A wide, low stadium roof.
     static func oratoryDome(_ at: CGFloat) -> Sight { Sight(at, 15) { s in s.box(0, 27, 6); s.dome(0, 13, at: 6, tall: 0.75) } }
     /// The skyline of everywhere else: a mosque at the heart of a quiet city.
@@ -912,15 +922,15 @@ extension Sight {
     static func burjAlArab(_ at: CGFloat) -> Sight { Sight(at, 9, skirt: 0) { CitySkyline.burjAlArab(&$0.d, $0.x, $0.g) } }
     static func kingdomCentre(_ at: CGFloat) -> Sight { Sight(at, 8, skirt: 10) { CitySkyline.kingdomCentre(&$0.d, $0.x, $0.g) } }
     static func faisaliah(_ at: CGFloat) -> Sight { Sight(at, 7, skirt: 8) { CitySkyline.faisaliah(&$0.d, $0.x, $0.g) } }
-    static func clockTower(_ at: CGFloat) -> Sight { Sight(at, 34, skirt: 0) { CitySkyline.clockTower(&$0.d, $0.x, $0.g, rng: &$0.rng) } }
+    static func clockTower(_ at: CGFloat) -> Sight { Sight(at, 34, skirt: 0) { CitySkyline.clockTower(&$0.d, $0.x, $0.g, rng: &$0.rng) }.joined() }
     static func cnTower(_ at: CGFloat) -> Sight { Sight(at, 6, skirt: 10) { CitySkyline.cnTower(&$0.d, $0.x, $0.g) } }
     static func spaceNeedle(_ at: CGFloat) -> Sight { Sight(at, 8, skirt: 0) { CitySkyline.spaceNeedle(&$0.d, $0.x, $0.g) } }
     static func transamerica(_ at: CGFloat) -> Sight { Sight(at, 6, skirt: 12) { CitySkyline.transamerica(&$0.d, $0.x, $0.g) } }
     static func salesforce(_ at: CGFloat) -> Sight { Sight(at, 6, skirt: 14) { CitySkyline.salesforce(&$0.d, $0.x, $0.g) } }
-    static func petronas(_ at: CGFloat) -> Sight { Sight(at, 11, skirt: 10) { CitySkyline.petronas(&$0.d, $0.x, $0.g) } }
-    static func blueMosque(_ at: CGFloat) -> Sight { Sight(at, 31, skirt: 0) { CitySkyline.blueMosque(&$0.d, $0.x, $0.g, rng: &$0.rng) } }
+    static func petronas(_ at: CGFloat) -> Sight { Sight(at, 11, skirt: 10) { CitySkyline.petronas(&$0.d, $0.x, $0.g) }.joined() }
+    static func blueMosque(_ at: CGFloat) -> Sight { Sight(at, 31, skirt: 0) { CitySkyline.blueMosque(&$0.d, $0.x, $0.g, rng: &$0.rng) }.joined() }
     static func galata(_ at: CGFloat) -> Sight { Sight(at, 5, skirt: 6) { CitySkyline.galata(&$0.d, $0.x, $0.g) } }
     static func cairoTower(_ at: CGFloat) -> Sight { Sight(at, 5, skirt: 6) { CitySkyline.cairoTower(&$0.d, $0.x, $0.g) } }
-    static func citadelMosque(_ at: CGFloat) -> Sight { Sight(at, 18, skirt: 0) { CitySkyline.citadelMosque(&$0.d, $0.x, $0.g, rng: &$0.rng) } }
-    static func gatewayArch(_ at: CGFloat) -> Sight { Sight(at, 26, skirt: 0) { CitySkyline.gatewayArch(&$0.d, $0.x, $0.g) } }
+    static func citadelMosque(_ at: CGFloat) -> Sight { Sight(at, 18, skirt: 0) { CitySkyline.citadelMosque(&$0.d, $0.x, $0.g, rng: &$0.rng) }.joined() }
+    static func gatewayArch(_ at: CGFloat) -> Sight { Sight(at, 26, skirt: 0) { CitySkyline.gatewayArch(&$0.d, $0.x, $0.g) }.amongHouses() }
 }
