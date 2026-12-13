@@ -117,8 +117,11 @@ struct TodayScreen: View {
                 SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: reduceTransparency,
                               highContrast: contrast == .increased)
                     .frame(height: g.size.height * 0.75 + g.safeAreaInsets.top)
-                    .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.55),
-                                                 .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .overlay(LinearGradient(stops: [.init(color: .black.opacity(0), location: 0),
+                                                    .init(color: .black.opacity(0), location: 0.35),
+                                                    .init(color: .black.opacity(0.55), location: 0.67),
+                                                    .init(color: .black, location: 0.97)], startPoint: .top, endPoint: .bottom))
+                    .clipped()
                     .ignoresSafeArea()
                     .animation(Motion.slow, value: palette)
             }
@@ -353,8 +356,11 @@ struct NiyyahScreen: View {
                 SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: reduceTransparency,
                               highContrast: contrast == .increased)
                     .frame(height: g.size.height * 0.8 + g.safeAreaInsets.top)
-                    .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.5),
-                                                 .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .overlay(LinearGradient(stops: [.init(color: .black.opacity(0), location: 0),
+                                                    .init(color: .black.opacity(0), location: 0.30),
+                                                    .init(color: .black.opacity(0.55), location: 0.62),
+                                                    .init(color: .black, location: 0.97)], startPoint: .top, endPoint: .bottom))
+                    .clipped()
                     .ignoresSafeArea()
                     .animation(Motion.slow, value: niyyah.warmth)
             }

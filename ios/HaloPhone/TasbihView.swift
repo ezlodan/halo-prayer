@@ -127,9 +127,12 @@ struct TasbihScreen: View {
     @State private var visible = false
 
     var body: some View {
+        // The insets come from an outer reader that keeps the safe area; the screen itself runs edge to edge.
+        GeometryReader { outer in
+        let insets = outer.safeAreaInsets
         GeometryReader { g in
             let size = g.size
-            let safeTop = g.safeAreaInsets.top
+            let safeTop = insets.top
             ZStack(alignment: .topLeading) {
                 Color.black
                 TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !visible)) { tl in
@@ -145,7 +148,7 @@ struct TasbihScreen: View {
                 counter
                     .padding(.horizontal, 22)
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, g.safeAreaInsets.bottom + 26)
+                    .padding(.bottom, insets.bottom + 26)
                     .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
@@ -167,6 +170,7 @@ struct TasbihScreen: View {
             }
         }
         .ignoresSafeArea()
+        }
         .onAppear { visible = true; tilt.start(); apply(style) }
         .onDisappear { visible = false; tilt.stop() }
         .onChange(of: style) { _, s in apply(s) }

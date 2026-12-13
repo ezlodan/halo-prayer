@@ -451,7 +451,7 @@ struct WheatLayer: View {
     var body: some View {
         Canvas { ctx, size in
             // At zero the first shoots are already up.
-            let g = 0.12 + 0.88 * pow(model.growth(at: t), 0.75)
+            let g = 0.2 + 0.8 * pow(model.growth(at: t), 0.6)
             let seed = CGPoint(x: size.width / 2, y: size.height - 92)
             // The ground and the seed.
             var line = Path()
@@ -466,14 +466,14 @@ struct WheatLayer: View {
             let grainColour = colour.mix(RGB(0xFFFFFF), 0.25).color
             ctx.drawLayer { l in
                 l.addFilter(.shadow(color: glow.color.opacity(0.8), radius: 4))
-                for i in 0..<7 {
-                    let born = Double(i) / 7 * 0.35
+                for i in 0..<9 {
+                    let born = Double(i) / 9 * 0.35
                     let f = ease((g - born) / 0.35)
                     guard f > 0 else { continue }
-                    let side = Double(i) / 6 * 2 - 1
+                    let side = Double(i) / 8 * 2 - 1
                     let wind = sin(t * 0.8 + Double(i) * 0.5) * 0.05 + sin(t * 1.7 + Double(i)) * 0.02
                     let angle = side * 0.42 + wind
-                    let height = CGFloat(70 + 50 * (1 - abs(side) * 0.4)) * CGFloat(0.35 + 0.65 * f)
+                    let height = CGFloat(125 + 85 * (1 - abs(side) * 0.4)) * CGFloat(0.35 + 0.65 * f)
                     let top = CGPoint(x: seed.x + CGFloat(sin(angle)) * height, y: seed.y - CGFloat(cos(angle)) * height)
                     let ctrl = CGPoint(x: seed.x + CGFloat(sin(angle * 0.4)) * height * 0.5, y: seed.y - height * 0.55)
                     var stalk = Path()
@@ -490,14 +490,14 @@ struct WheatLayer: View {
                     // The ear: grains along the top, filling with the count.
                     let ear = ease((g - 0.15 - born) / 0.7)
                     guard ear > 0 else { continue }
-                    let grains = Int((14 * ear).rounded())
+                    let grains = Int((20 * ear).rounded())
                     let dir = CGPoint(x: CGFloat(sin(angle)), y: -CGFloat(cos(angle)))
                     for k in 0..<grains {
-                        let along = CGFloat(k / 2) * 3.6
+                        let along = CGFloat(k / 2) * 4.6
                         let s: CGFloat = k % 2 == 0 ? 1 : -1
-                        let c = CGPoint(x: top.x - dir.x * along + dir.y * s * 2.2, y: top.y - dir.y * along - dir.x * s * 2.2 * -1)
+                        let c = CGPoint(x: top.x - dir.x * along + dir.y * s * 2.8, y: top.y - dir.y * along - dir.x * s * 2.8 * -1)
                         let rot = CGFloat(angle) + s * 0.45
-                        var grain = Path(ellipseIn: CGRect(x: -1.4, y: -2.6, width: 2.8, height: 5.2))
+                        var grain = Path(ellipseIn: CGRect(x: -1.8, y: -3.4, width: 3.6, height: 6.8))
                         grain = grain.applying(CGAffineTransform(rotationAngle: rot)).applying(CGAffineTransform(translationX: c.x, y: c.y))
                         l.fill(grain, with: .color(grainColour.opacity(0.9)))
                     }

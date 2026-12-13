@@ -110,16 +110,24 @@ struct QiblaScreen: View {
                     let t = tl.date.timeIntervalSinceReferenceDate
                     let _ = fluid.step(to: t, delta: delta)
                     ZStack {
-                        NightSky(t: t, heading: heading, warmth: fluid.closeness)
-                        Group {
-                            if style == .glass {
-                                GlassDrop(t: t, angle: fluid.angle, closeness: bearing == nil ? 0 : fluid.closeness)
-                            } else {
-                                FerroDrop(t: t, angle: fluid.angle, closeness: bearing == nil ? 0 : fluid.closeness)
-                            }
+                        NightSky(t: t, heading: heading, warmth: fluid.closeness, centreY: 0.43)
+                        let c = bearing == nil ? 0 : fluid.closeness
+                        let frame = CGSize(width: g.size.width, height: g.size.width * 1.7)
+                        let at = CGPoint(x: g.size.width / 2, y: g.size.height * 0.43)
+                        if style == .glass {
+                            // The sky seen through the glass: magnified about the drop, as a lens bends it.
+                            NightSky(t: t, heading: heading, warmth: c, centreY: 0.43)
+                                .scaleEffect(1.45, anchor: UnitPoint(x: 0.5, y: 0.43))
+                                .mask(FerroShape(t: t, angle: fluid.angle, closeness: c)
+                                    .frame(width: frame.width, height: frame.height).position(at))
+                            GlassDrop(t: t, angle: fluid.angle, closeness: c)
+                                .frame(width: frame.width, height: frame.height)
+                                .position(at)
+                        } else {
+                            FerroDrop(t: t, angle: fluid.angle, closeness: c)
+                                .frame(width: frame.width, height: frame.height)
+                                .position(at)
                         }
-                            .frame(width: g.size.width, height: g.size.width)
-                            .position(x: g.size.width / 2, y: g.size.height * 0.43)
                     }
                 }
                 .ignoresSafeArea()
@@ -282,7 +290,7 @@ struct FerroDrop: View {
     var body: some View {
         Canvas { ctx, size in
             let c = closeness
-            let R = min(size.width, size.height) * 0.26
+            let R = size.width * 0.24
             let k = pow(c, 1.6)
             // The whole drop leans a little towards the point.
             let lean = CGFloat(0.1 * k) * R
@@ -364,7 +372,7 @@ struct FerroShape: Shape {
     let closeness: Double
 
     func path(in rect: CGRect) -> Path {
-        let R = min(rect.width, rect.height) * 0.26
+        let R = rect.width * 0.24
         let k = pow(closeness, 1.6)
         let lean = CGFloat(0.1 * k) * R
         let centre = CGPoint(x: rect.midX + sin(angle) * lean, y: rect.midY - cos(angle) * lean)
@@ -374,10 +382,12 @@ struct FerroShape: Shape {
     func path(centre: CGPoint, R: CGFloat) -> Path {
         let c = closeness
         let k = pow(c, 1.6)
-        // Broad lean far off, a narrow rounded point when facing.
-        let sharp = 2 + 22 * pow(c, 3)
-        let reach = 0.08 + 0.85 * k
-        let side = 0.28 * pow(c, 4)
+        // Far off a broad lean; facing, a narrow rounded spike with concave flanks, as ferrofluid
+        // stands up to a magnet, and smaller spikes rising either side of it.
+        let sigma = 0.95 - 0.8 * pow(c, 2.5)
+        let reach = 0.1 + 1.0 * k
+        let side = 0.3 * pow(c, 5)
+        let outer = 0.14 * pow(c, 7)
         let calm = 1 - 0.7 * k
         var path = Path()
         let n = 220
@@ -385,8 +395,12 @@ struct FerroShape: Shape {
             let th = Double(i) / Double(n) * 2 * .pi
             let rel = th - angle
             var r = 1.0
-            r += reach * pow(max(0, cos(rel)), sharp)
-            r += side * (pow(max(0, cos(rel - 0.42)), 60) + pow(max(0, cos(rel + 0.42)), 60))
+            var w = rel.truncatingRemainder(dividingBy: 2 * .pi)
+            if w > .pi { w -= 2 * .pi }
+            if w < -.pi { w += 2 * .pi }
+            r += reach * exp(-w * w / (2 * sigma * sigma))
+            r += side * (exp(-pow(w - 0.4, 2) / 0.009) + exp(-pow(w + 0.4, 2) / 0.009))
+            r += outer * (exp(-pow(w - 0.78, 2) / 0.006) + exp(-pow(w + 0.78, 2) / 0.006))
             r += calm * (0.028 * sin(3 * th + t * 1.1) + 0.02 * sin(5 * th - t * 1.7) + 0.012 * sin(7 * th + t * 2.3))
             r *= 1 + 0.012 * sin(t * 2.4)
             let p = CGPoint(x: centre.x + CGFloat(sin(th) * r) * R, y: centre.y - CGFloat(cos(th) * r) * R)
@@ -419,6 +433,9 @@ struct GlassDrop: View {
                                       center: UnitPoint(x: 0.5 + 0.3 * sin(angle), y: 0.5 - 0.3 * cos(angle)),
                                       startRadius: 0, endRadius: 90))
                 .blendMode(.plusLighter)
+            // The glass's thickness: light bending at its edge, darker just inside it.
+            shape.stroke(.black.opacity(0.35), lineWidth: 18).blur(radius: 10).mask(shape)
+            shape.stroke(.white.opacity(0.22), lineWidth: 4).blur(radius: 3).mask(shape)
             // A rim of coloured light, brightest towards the top left.
             shape.stroke(LinearGradient(colors: [.white.opacity(0.9), col.light.color.opacity(0.35), col.glow.color.opacity(0.8)],
                                         startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
@@ -434,7 +451,7 @@ struct GlassDrop: View {
         if reduceTransparency {
             shape.fill(Color.black.opacity(0.8))
         } else if #available(iOS 26.0, *) {
-            Color.clear.glassEffect(Glass.clear.tint(tint.opacity(0.12 + 0.18 * closeness)), in: shape)
+            Color.clear.glassEffect(Glass.clear.tint(tint.opacity(0.06 + 0.12 * closeness)), in: shape)
         } else {
             shape.fill(.ultraThinMaterial)
                 .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.18), tint.opacity(0.1), .white.opacity(0.02)],
@@ -449,6 +466,7 @@ struct NightSky: View {
     let t: Double
     let heading: Double
     let warmth: Double
+    var centreY: CGFloat = 0.43
 
     var body: some View {
         Canvas { ctx, size in
@@ -461,7 +479,7 @@ struct NightSky: View {
                 startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
 
             // The stars turn about the drop as the phone turns, so the sky stays put.
-            let centre = CGPoint(x: size.width / 2, y: size.height * 0.43)
+            let centre = CGPoint(x: size.width / 2, y: size.height * centreY)
             let spin = -heading * .pi / 180
             let span = hypot(size.width, size.height) * 0.62
             for i in 0..<220 {
