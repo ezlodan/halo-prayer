@@ -22,3 +22,7 @@ xcuserdata/
 
 # The iPhone app icon is a real asset.
 !ios/HaloPhone/Assets.xcassets/**/*.png
+
+# The moon map is a real asset too (NASA, public domain, near side).
+!ios/HaloPhone/Assets.xcassets/MoonMap.imageset/moon.jpg
+!site/img/*.jpg
