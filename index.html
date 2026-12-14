@@ -2,110 +2,572 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Halo · Prayer times, in your notch</title>
-<meta name="description" content="Halo keeps the day's prayers in your MacBook's notch and around your iPhone's Dynamic Island. The notch at the top of this page is the real thing: hover it.">
-<meta name="theme-color" content="#000000">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060919'/%3E%3Cpath d='M9 6v6a4 4 0 0 0 4 4h6a4 4 0 0 0 4-4V6' fill='none' stroke='%23B2BEF2' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="site/halo.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halo · Prayer, in the corner of your eye</title>
+<meta name="description" content="Halo keeps the day's prayers in your MacBook's notch and around your iPhone's Dynamic Island. Try it live, right here.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305061A'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23B2E6D3' stroke-width='2.5'/%3E%3C/svg%3E">
+<style>
+:root{
+  --fnd-frame:.35;      /* Layout: 0 full-bleed screen, 1 framed MacBook */
+  --fnd-voice:.45;      /* Type: 0 quiet line, 1 keynote headline */
+  --fnd-stars:.5;       /* Colour: 0 faint night, 1 clear night */
+  --fnd-glass:.55;      /* 0 thin glass, 1 thick lens with a bright rim */
+  --ease:cubic-bezier(.4,0,.2,1);
+  --spring:cubic-bezier(.34,1.32,.5,1);
+  --t1:.2s; --t2:.35s; --t3:.5s; --t4:.6s;
+  --ink:#fff; --ink2:#ffffffbf; --ink3:#ffffff99; --ink4:#ffffff66;
+  --accent:#B2E6D3; --glow:#F6F0D0; --skyTop:#205B60; --skyBot:#72978A;
+  font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{background:#000;color:var(--ink);-webkit-font-smoothing:antialiased}
+body{min-height:100vh;overflow-x:hidden}
+body.locked{overflow:hidden}
+button{font:inherit;color:inherit}
+.r{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif}
+.tab{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* ---------- top bar ---------- */
+.bar{position:fixed;inset:0 0 auto;z-index:40;display:grid;grid-template-columns:1fr auto;align-items:center;
+  padding:14px clamp(16px,3vw,32px);opacity:0;animation:in .6s var(--ease) 1.5s forwards}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;letter-spacing:-.01em;color:#fff;text-decoration:none}
+.brand i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.links{justify-self:end;display:flex;gap:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font:500 13px/1 inherit;font-family:inherit;color:var(--ink);text-decoration:none;cursor:pointer;border:0;background:none;
+  padding:8px 14px;border-radius:999px;box-shadow:inset 0 0 0 .5px #ffffff33;transition:background .2s var(--ease),transform .2s var(--ease)}
+.btn:hover{background:#ffffff14}
+.btn:active{transform:scale(.97)}
+.btn.solid{background:#fff;color:#000;box-shadow:none}
+.btn.solid:hover{background:#e8e8e8}
+.btn.big{font-size:15px;padding:13px 20px}
+.btn svg{width:15px;height:15px}
+
+/* ---------- stage ---------- */
+.stage{position:relative;min-height:100vh;display:grid;place-items:start center;padding-top:calc(76px + 40px * var(--fnd-frame));overflow:hidden}
+.view{width:100%;display:grid;justify-items:center;transition:opacity .5s var(--ease),filter .5s var(--ease),transform .5s var(--ease)}
+.view[hidden]{display:none}
+
+.mac{--s:1.3;
+  position:relative;width:min(1240px, calc(100vw - 32px * var(--fnd-frame) * 2));
+  height:calc(max(560px, 74vh) + 60px * (1 - var(--fnd-frame)));
+  border-radius:calc(22px * var(--fnd-frame)) calc(22px * var(--fnd-frame)) 0 0;
+  padding:calc(14px * var(--fnd-frame)) calc(14px * var(--fnd-frame)) 0;
+  background:linear-gradient(#2a2a2c,#1a1a1c);
+  box-shadow:0 0 0 calc(1px * var(--fnd-frame)) #ffffff1f inset;
+  -webkit-mask:linear-gradient(#000 70%,transparent);mask:linear-gradient(#000 70%,transparent);
+  opacity:0;animation:in .9s var(--ease) .1s forwards}
+.screen{position:relative;height:100%;border-radius:calc(10px * var(--fnd-frame)) calc(10px * var(--fnd-frame)) 0 0;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 120%, #10131c 0%, #07080c 60%),#050507}
+.stars{position:absolute;inset:0;width:100%;height:100%;opacity:0;animation:in 2.4s var(--ease) 1.2s forwards;
+  filter:brightness(calc(.75 + .7 * var(--fnd-stars)))}
+.menubar{position:absolute;inset:0 0 auto;height:calc(24px * var(--s));display:flex;align-items:center;justify-content:space-between;
+  padding:0 calc(12px * var(--s));font:500 calc(9.5px * var(--s))/1 -apple-system,system-ui;color:#ffffffd0;
+  opacity:0;animation:in .6s var(--ease) .9s forwards}
+.menubar .l,.menubar .rr{display:flex;gap:calc(14px * var(--s));align-items:center}
+.menubar b{font-weight:700}
+.menubar svg{width:calc(11px*var(--s));height:calc(11px*var(--s))}
+
+/* ---------- the notch (NotchShape: flares 7 closed, 14 open; bottom radius 9.5 closed, 30 open) ---------- */
+.notch{position:absolute;left:50%;top:0;translate:-50% 0;z-index:5;cursor:pointer;
+  --w:calc(186px * var(--s)); --h:calc(24px * var(--s)); --wing:calc(58px * var(--s)); --rad:calc(9.5px * var(--s)); --fl:calc(7px * var(--s));
+  width:calc(var(--w) + var(--wing) * 2 * var(--wingsOn,0));height:var(--h);
+  transition:width .35s var(--ease),height .35s var(--ease)}
+.notch .body{position:absolute;inset:0;background:#000;border-radius:0 0 var(--rad) var(--rad);
+  transition:border-radius .35s var(--ease),box-shadow .6s var(--ease);
+  box-shadow:0 2px 5px #0009}
+.notch .body::before,.notch .body::after{content:"";position:absolute;top:0;width:var(--fl);height:var(--fl);
+  background:radial-gradient(circle at 0 100%,transparent calc(var(--fl) - .5px),#000 var(--fl));transition:width .35s var(--ease),height .35s var(--ease)}
+.notch .body::before{right:100%;transform:scaleX(-1)}
+.notch .body::after{left:100%}
+.trace{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.trace path{fill:none;stroke:var(--accent);stroke-width:calc(1.5px*var(--s));stroke-linecap:round;
+  stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.1s var(--ease) .35s forwards, fade .6s var(--ease) 1.55s forwards}
+
+.wings{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 calc(10px*var(--s));
+  font:600 calc(11.5px*var(--s))/1 ui-rounded,"SF Pro Rounded",system-ui;color:#ffffffeb;opacity:var(--wingsOn,0);transition:opacity .35s var(--ease)}
+.wings .a{display:flex;align-items:center;gap:calc(5px*var(--s))}
+.dot{width:calc(5px*var(--s));height:calc(5px*var(--s));border-radius:50%;background:var(--accent)}
+.wbar{position:absolute;left:calc(10px*var(--s));right:calc(10px*var(--s));bottom:calc(3px*var(--s));height:calc(1.5px*var(--s));border-radius:2px;background:#ffffff1c;overflow:hidden;opacity:var(--wingsOn,0)}
+.wbar i{display:block;height:100%;width:var(--p,64%);background:var(--accent);transition:width .6s var(--ease)}
+
+.card{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .2s var(--ease);overflow:hidden;border-radius:0 0 var(--rad) var(--rad);
+  padding:calc(6px*var(--s)) calc(22px*var(--s)) calc(14px*var(--s));display:flex;flex-direction:column}
+.notch.is-open{--w:calc(432px*var(--s));--h:calc(272px*var(--s));--rad:calc(30px*var(--s));--fl:calc(14px*var(--s));width:var(--w);
+  transition:width .5s var(--ease),height .5s var(--ease)}
+.notch.is-open .body{transition:border-radius .5s var(--ease),box-shadow .6s var(--ease);
+  box-shadow:0 3px 8px #000b}
+.notch.is-open .body::before,.notch.is-open .body::after{transition:width .5s var(--ease),height .5s var(--ease)}
+.notch.is-open .card{opacity:1;pointer-events:auto;transition:opacity .35s var(--ease) .12s}
+.notch.is-open .wings,.notch.is-open .wbar{opacity:0}
+.card .bg{position:absolute;inset:0;background:linear-gradient(#000 0%,#000 8%,color-mix(in oklab,var(--skyTop) 55%,#000) 40%,color-mix(in oklab,var(--skyBot) 50%,#0a0a0a) 100%);transition:background .6s var(--ease)}
+.card>*:not(.bg){position:relative}
+.hdr{height:calc(28px*var(--s));display:flex;align-items:center;justify-content:space-between;font:500 calc(11px*var(--s))/1 ui-rounded,system-ui;color:var(--ink2)}
+.hdr .loc{display:flex;gap:calc(5px*var(--s));align-items:center}
+.mini{display:flex;padding:calc(2px*var(--s));border-radius:999px;background:#ffffff14}
+.mini span{padding:calc(4px*var(--s)) calc(9px*var(--s));border-radius:999px;font-weight:600;color:var(--ink3)}
+.mini span.on{background:#ffffff26;color:#fff}
+.title{display:flex;align-items:center;justify-content:space-between;margin-top:calc(8px*var(--s))}
+.title h2{display:flex;align-items:center;gap:calc(8px*var(--s));font:700 calc(23px*var(--s))/1.2 ui-rounded,"SF Pro Rounded",system-ui;white-space:nowrap}
+.title h2 svg{width:calc(16px*var(--s));height:calc(16px*var(--s));color:var(--accent);flex:none}
+.title p{font:500 calc(12px*var(--s))/1 ui-rounded,system-ui;color:var(--ink2);white-space:nowrap}
+.prog{margin-top:calc(9px*var(--s));height:calc(5px*var(--s));border-radius:9px;background:#ffffff1f;position:relative}
+.prog i{position:absolute;inset:0 auto 0 0;width:var(--p,64%);border-radius:9px;background:linear-gradient(90deg,color-mix(in oklab,var(--accent) 70%,transparent),var(--accent))}
+.prog i::after{content:"";position:absolute;right:calc(-3px*var(--s));top:50%;translate:0 -50%;width:calc(7px*var(--s));height:calc(7px*var(--s));border-radius:50%;background:#fff}
+.scene{flex:1;margin:calc(4px*var(--s)) calc(-22px*var(--s)) 0;min-height:0}
+.scene svg{width:100%;height:100%;display:block}
+.cards{display:grid;grid-template-columns:repeat(7,1fr);gap:calc(5px*var(--s))}
+.pc{border-radius:calc(11px*var(--s));padding:calc(7px*var(--s)) 0;text-align:center;background:#ffffff0f;box-shadow:inset 0 0 0 .5px #ffffff1f;
+  display:grid;gap:calc(4px*var(--s));justify-items:center;font:500 calc(9.5px*var(--s))/1 ui-rounded,system-ui;color:var(--ink2);cursor:pointer;transition:background .2s var(--ease)}
+.pc span{white-space:nowrap}
+.pc:hover{background:#ffffff1a}
+.pc b{font:600 calc(11px*var(--s))/1 ui-rounded,system-ui;color:#fff;font-variant-numeric:tabular-nums}
+.pc.now{background:#ffffff22;box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 60%,#fff 20%)}
+.pc svg{width:calc(10px*var(--s));height:calc(10px*var(--s));color:var(--ink2)}
+
+.copy{position:absolute;left:0;right:0;top:calc(min(max(300px, 40vh), 460px) + 40px * var(--fnd-frame));text-align:center;z-index:3;pointer-events:none;transition:opacity .35s var(--ease),transform .5s var(--ease);padding:0 20px}
+body.open .copy :is(h1,p,.hint,.place){opacity:0!important;transition:opacity .3s var(--ease)}
+.copy :is(h1,p){transition:opacity .4s var(--ease) .1s}
+.copy h1{font-weight:600;letter-spacing:-.025em;line-height:1.02;
+  font-size:calc(28px + 44px * var(--fnd-voice));opacity:0;filter:blur(12px);animation:sharpen .9s var(--ease) 1.65s forwards}
+.copy h1 span{color:var(--ink3)}
+.copy p{margin-top:16px;font-size:calc(15px + 3px * var(--fnd-voice));color:var(--ink2);opacity:0;animation:in .7s var(--ease) 2s forwards}
+.hint{display:inline-flex;align-items:center;gap:8px;margin-top:22px;font:500 12px/1 -apple-system,system-ui;color:var(--ink3);opacity:0;animation:in .6s var(--ease) 2.3s forwards;transition:opacity .3s}
+.hint kbd{font:inherit;padding:4px 8px;border-radius:6px;box-shadow:inset 0 0 0 .5px #ffffff40}
+body.tried .copy .hint{opacity:0!important}
+.place{display:inline-block;margin-top:14px;font:500 12px/1 ui-rounded,system-ui;color:var(--ink4);opacity:0;animation:in .6s var(--ease) 2.5s forwards;pointer-events:auto}
+.place button{border:0;background:none;color:var(--ink3);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit;padding:0}
+
+
+/* ---------- Liquid Glass ---------- */
+.glass{position:relative;isolation:isolate;
+  background:linear-gradient(180deg,#ffffff12,#ffffff05 40%,#ffffff08);
+  -webkit-backdrop-filter:blur(calc(2px + 6px * var(--fnd-glass))) saturate(1.6) brightness(1.08);
+  backdrop-filter:blur(calc(2px + 6px * var(--fnd-glass))) saturate(1.6) brightness(1.08);
+  box-shadow:inset 0 1px 0 #ffffff25,inset 0 0 0 .5px #ffffff22,0 16px 36px -24px #000b}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;
+  box-shadow:inset 0 0 0 1px #ffffff1f,inset 0 1px 0 #ffffff35}
+
+/* ---------- sections ---------- */
+.sec{position:relative;padding:clamp(72px,9vw,130px) clamp(16px,4vw,40px)}
+.sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.sky canvas{position:absolute;inset:0;width:100%;height:100%;filter:brightness(calc(.75 + .7 * var(--fnd-stars)))}
+.wrap{max-width:1120px;margin:0 auto;position:relative}
+.sec-h{display:grid;gap:14px;margin-bottom:clamp(32px,4vw,48px);max-width:660px}
+.kick{font:600 13px/1 ui-rounded,"SF Pro Rounded",system-ui;color:var(--accent);letter-spacing:.01em}
+.sec-h h2{font-weight:600;font-size:clamp(32px,4.4vw,52px);line-height:1.04;letter-spacing:-.025em}
+.sec-h p{font-size:17px;line-height:1.5;color:var(--ink2)}
+
+.devices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-bottom:20px}
+.device-card{position:relative;min-height:184px;padding:22px 24px;border-radius:28px;overflow:hidden;
+  background:linear-gradient(145deg,#11141b,#08090d 72%);
+  box-shadow:inset 0 0 0 .5px #ffffff24;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.device-copy{position:relative;z-index:1;max-width:260px}
+.device-copy .kick{display:block;margin-bottom:10px}
+.device-copy h3{font-size:22px;line-height:1.15;letter-spacing:-.02em;font-weight:600}
+.device-copy p{margin-top:8px;color:var(--ink2);font-size:14px;line-height:1.45}
+.notch-demo{width:176px;height:72px;flex:none;position:relative;border-radius:18px 18px 0 0;background:linear-gradient(#28282b,#151517);box-shadow:0 14px 28px #0008}
+.notch-demo::before{content:"";position:absolute;inset:0 0 0;background:radial-gradient(120% 80% at 50% 110%,#10131c,#07080c 70%);border-radius:11px 11px 0 0}
+.notch-demo-pill{position:absolute;top:0;left:50%;translate:-50% 0;width:96px;height:30px;background:#000;border-radius:0 0 12px 12px;display:flex;align-items:center;justify-content:center;gap:8px;font:600 9px/1 ui-rounded,system-ui;color:#fff}
+.notch-demo-pill i,.island-demo i{width:5px;height:5px;border-radius:50%;background:#B2E6D3}
+.notch-demo-pill small{color:#ffffffad;font-size:8px}
+.island-demo-phone{width:116px;height:150px;flex:none;position:relative;border-radius:24px;background:linear-gradient(145deg,#26262b,#101014);padding:8px;box-shadow:0 14px 28px #0008}
+.island-demo-screen{position:relative;height:100%;border-radius:18px;background:linear-gradient(155deg,#1c2934,#090b10 60%,#181124);overflow:hidden}
+.island-demo{position:absolute;top:10px;left:50%;translate:-50% 0;width:76px;height:23px;border-radius:20px;background:#000;display:flex;align-items:center;justify-content:center;gap:6px;font:600 8px/1 ui-rounded,system-ui;color:#fff;box-shadow:0 0 12px #000}
+.island-demo small{color:#ffffffa8;font-size:7px}
+.island-sky{position:absolute;left:0;right:0;bottom:0;height:45%;background:linear-gradient(transparent,#e9a06b44)}
+
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.slot{position:relative;min-width:0}
+.tile{position:relative;height:460px;border-radius:32px;padding:14px;display:flex;flex-direction:column;cursor:pointer;text-align:left;width:100%;border:0;
+  transition:transform var(--t2) var(--ease)}
+.slot>.tile:hover{transform:translateY(-3px)}
+.tile.moving{position:fixed;z-index:60;transition:top var(--t4) var(--ease),left var(--t4) var(--ease),width var(--t4) var(--ease),height var(--t4) var(--ease),border-radius var(--t4) var(--ease)}
+.tile.focus{cursor:default;border-radius:40px}
+.th{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:10px 10px 16px 12px}
+.th .kick{grid-column:1}
+.th h3{grid-column:1;font-weight:600;font-size:21px;line-height:1.2;letter-spacing:-.015em}
+.th .more{grid-column:1;display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--t3) var(--ease),opacity var(--t2) var(--ease)}
+.th .more>p{overflow:hidden;font-size:15px;line-height:1.5;color:var(--ink2);max-width:620px}
+.tile.focus .th .more{grid-template-rows:1fr;opacity:1;transition-delay:.25s}
+.tile.focus .th .more>p{padding-top:6px}
+.knob{grid-column:2;grid-row:1/3;align-self:start;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;border:0;cursor:pointer;color:#fff;z-index:3}
+.knob svg{width:15px;height:15px;transition:transform var(--t3) var(--ease)}
+.tile.focus .knob svg{transform:rotate(45deg)}
+.inst{position:relative;flex:1;min-height:0;border-radius:20px;overflow:hidden;background:#05060a;box-shadow:inset 0 0 0 .5px #ffffff1a}
+.tile.focus .inst{border-radius:26px}
+.slot>.tile .inst *{pointer-events:none}
+.ph{border-radius:32px;box-shadow:inset 0 0 0 1px #ffffff0d}
+.scrim{position:fixed;inset:0;z-index:55;background:#000a;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity var(--t3) var(--ease)}
+.scrim.on{opacity:1;pointer-events:auto}
+
+/* --- Niyyah instrument --- */
+.niy{position:absolute;inset:0;display:flex;flex-direction:column;padding:16px 18px 18px;font-family:ui-rounded,"SF Pro Rounded",system-ui;
+  background:linear-gradient(180deg,#050507,#101115 72%,#151316)}
+.niy-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;min-height:44px}
+.niy-field{flex:1;min-width:0;background:none;border:0;border-bottom:.75px solid #ffffff2e;color:#fff;font:500 16px/1.3 ui-rounded,"SF Pro Rounded",system-ui;padding:4px 0 6px;outline:none;transition:border-color .2s var(--ease)}
+.niy-field::placeholder{color:#ffffff8c}
+.niy-field:focus{border-bottom-color:#ffffff80}
+.niy-run{display:none;min-width:0}
+.niy-run b{display:block;font:700 21px/1.15 ui-rounded,"SF Pro Rounded",system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.niy-len{text-align:right;flex:none}
+.niy-len b{display:block;font:700 23px/1 ui-rounded,"SF Pro Rounded",system-ui;font-variant-numeric:tabular-nums}
+.niy-len span{font:500 12px/1.6 ui-rounded,system-ui;color:var(--ink2);font-variant-numeric:tabular-nums}
+.candle{height:6px;display:none;align-items:center;margin-top:10px}
+.candle span{position:relative;display:block;width:100%;height:1.9px;border-radius:2px;background:#ff802433}
+.candle i{position:absolute;inset:0 auto 0 0;border-radius:2px;width:var(--p,0%);background:#FFB347}
+.niy[data-phase=run] .niy-field,.niy[data-phase=done] .niy-field,.niy[data-phase=bless] .niy-field{display:none}
+.niy[data-phase=run] .niy-run,.niy[data-phase=done] .niy-run,.niy[data-phase=bless] .niy-run{display:block;flex:1}
+.niy[data-phase=run] .candle,.niy[data-phase=done] .candle{display:flex}
+.niy-scene{flex:1;min-height:90px;margin:6px -6px 0;touch-action:none;cursor:ew-resize}
+.niy-scene svg{width:100%;height:100%;display:block;overflow:visible}
+.niy-row{display:flex;gap:8px;height:62px;margin-top:10px}
+.hold{position:relative;flex:1;border-radius:13px;border:0;background:#0000003a;box-shadow:inset 0 0 0 1px #FF80244d;overflow:hidden;cursor:pointer;
+  display:grid;place-items:center;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;transition:box-shadow .3s var(--ease),transform .2s var(--ease)}
+.hold.lit{box-shadow:inset 0 0 0 1px #FF802499}
+.hold:active{transform:scale(.99)}
+.hold canvas{position:absolute;inset:0;width:100%;height:100%}
+.hold .lbl{position:relative;display:grid;gap:2px;text-align:center}
+.hold .lbl b{font:600 15px/1.1 ui-rounded,"SF Pro Rounded",system-ui}
+.hold .lbl small{font:500 11px/1.1 ui-rounded,system-ui;opacity:.85}
+.chip{border:0;cursor:pointer;border-radius:13px;padding:0 16px;font:600 13px/1 ui-rounded,"SF Pro Rounded",system-ui;color:#fff;background:#ffffff14;box-shadow:inset 0 0 0 .5px #ffffff33;transition:background .2s var(--ease)}
+.chip:hover{background:#ffffff22}
+.chip[aria-pressed=true]{background:#FF802440;box-shadow:inset 0 0 0 1px #FF802499}
+.niy .after{display:none}
+.niy[data-phase=done] .after{display:block}
+.niy[data-phase=done] .speed{display:none}
+
+/* --- Arrival instrument --- */
+.arr{position:absolute;inset:0;display:flex;flex-direction:column}
+.arr .mscreen{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 120%, #10131c 0%, #07080c 60%),#050507}
+.arr .mscreen .stars,.arr .mscreen .menubar{animation:none;opacity:1}
+.arr .menubar{height:calc(24px * var(--s))}
+.arr .ctl{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-top:.5px solid #ffffff14;background:#0a0b10}
+.arr .ctl .btn{white-space:nowrap;flex:none}
+.arr .ctl p{font:500 13px/1.35 ui-rounded,system-ui;color:var(--ink2);min-width:0}
+.arr .ctl p b{color:#fff;font-weight:600}
+
+/* --- Qibla instrument --- */
+.qib{position:absolute;inset:0;background:linear-gradient(145deg,#090b13,#030408 76%);touch-action:none;cursor:crosshair;overflow:hidden}
+.qib canvas{position:absolute;inset:0;width:100%;height:100%}
+.qib svg{position:absolute;inset:0;width:100%;height:100%}
+.q-read{position:absolute;left:18px;bottom:16px;right:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;font-family:ui-rounded,"SF Pro Rounded",system-ui;pointer-events:none}
+.q-read small{display:block;font:600 12px/1 ui-rounded,system-ui;color:var(--ink3);margin-bottom:6px}
+.q-read b{display:block;font:700 30px/1 ui-rounded,"SF Pro Rounded",system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.q-read span{display:block;margin-top:6px;font:500 13px/1.3 ui-rounded,system-ui;color:var(--ink2)}
+.q-read .rt{text-align:right}
+.q-tip{position:absolute;top:14px;left:0;right:0;text-align:center;font:500 12px/1 ui-rounded,system-ui;color:var(--ink3);pointer-events:none}
+
+/* --- Sunnah instrument --- */
+.snn{position:absolute;inset:0;padding:16px 16px 0;overflow:auto;background:linear-gradient(#06071a,#0b0d26 60%,#141838);font-family:ui-rounded,"SF Pro Rounded",system-ui;scrollbar-width:none}
+.snn::-webkit-scrollbar{display:none}
+.s-head small{font:600 12px/1 ui-rounded,system-ui;color:var(--ink3)}
+.s-head b{display:block;font:700 28px/1.1 ui-rounded,"SF Pro Rounded",system-ui;margin-top:4px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:14px 0 14px}
+.ring{display:grid;justify-items:center;gap:5px;font:600 11px/1 ui-rounded,system-ui;color:var(--ink3)}
+.ring svg{width:100%;max-width:40px;aspect-ratio:1;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:4.2}
+.ring .tr{stroke:#ffffff1a}
+.ring .fl{stroke:var(--sacc,#B3A8EC);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--f,0) * 100);transition:stroke-dashoffset var(--t3) var(--ease)}
+.ring.today{color:#fff}
+.rows{list-style:none;padding:0;display:grid;gap:8px;padding-bottom:16px}
+.row{border-radius:16px;background:#ffffff0d;box-shadow:inset 0 0 0 .5px #ffffff1f}
+.row-m{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:6px;padding:4px 6px 4px 14px;min-height:54px}
+.row-m .t{display:grid;gap:3px}
+.row-m .t b{font:600 15px/1.15 ui-rounded,"SF Pro Rounded",system-ui}
+.row-m .t span{font:500 12px/1.2 ui-rounded,system-ui;color:var(--ink3);font-variant-numeric:tabular-nums}
+.row button{border:0;background:none;cursor:pointer;color:#fff;width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.ck{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffffff4d;display:grid;place-items:center;transition:background var(--t1) var(--ease),box-shadow var(--t1) var(--ease),transform var(--t2) var(--spring)}
+.ck svg{width:14px;height:14px;opacity:0;transform:scale(.5);transition:opacity var(--t1) var(--ease),transform var(--t2) var(--spring);color:#0b0d26}
+.row.done .ck{background:var(--sacc,#B3A8EC);box-shadow:0 0 12px -2px var(--sacc,#B3A8EC)}
+.row.done .ck svg{opacity:1;transform:none}
+.row.extra .t b::after{content:" · extra";font-weight:500;color:var(--ink4)}
+.info{font:600 14px/1 ui-serif,Georgia,serif;color:var(--ink3)}
+.info span{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff4d;display:grid;place-items:center;font-style:italic;font-size:12px}
+.why{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--t3) var(--ease)}
+.why>div{overflow:hidden}
+.why p{padding:0 16px;font:500 13px/1.5 ui-rounded,system-ui;color:var(--ink2)}
+.why p:first-child{padding-top:2px}
+.why p:last-child{padding-bottom:14px;color:var(--ink4);font-size:12px;margin-top:6px}
+.row.open .why{grid-template-rows:1fr}
+
+/* ---------- downloads ---------- */
+.panel{border-radius:32px;padding:clamp(22px,3vw,32px);display:flex;flex-direction:column;gap:14px;min-width:0}
+.gets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.panel .note a{color:var(--ink3)}
+.panel h3{font-weight:600;font-size:clamp(22px,2.2vw,27px);line-height:1.15;letter-spacing:-.018em}
+.panel p,.panel li{font-size:15px;line-height:1.55;color:var(--ink2)}
+.panel .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:8px}
+.note{font:500 12px/1.4 ui-rounded,system-ui!important;color:var(--ink4)!important}
+footer{padding:40px clamp(16px,4vw,40px) 60px;text-align:center;font:500 13px/1.6 ui-rounded,system-ui;color:var(--ink4)}
+footer a{color:var(--ink3)}
+
+@keyframes in{to{opacity:1}}
+@keyframes fade{to{opacity:0}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes sharpen{to{opacity:1;filter:blur(0)}}
+@keyframes breathe{50%{opacity:.35;transform:scale(.8)}}
+
+@media (min-width:861px){
+  .slot.wide{grid-column:1 / -1}
+  .slot.wide .tile{height:470px}
+}
+@media (max-width:860px){
+  .tiles,.devices,.gets{grid-template-columns:1fr}
+  .tile{height:440px}
+}
+@media (max-width:640px){
+  .bar{grid-template-columns:1fr auto}
+  .th h3{font-size:19px}
+  .copy h1 br{display:none}
+  .tile{height:430px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important;transition-delay:0s!important}}
+
+/* ---------- Notch card controls (city + madhab switch) ---------- */
+.hdr .loc-btn{display:inline-flex;gap:calc(5px*var(--s));align-items:center;border:0;background:none;color:inherit;font:inherit;padding:calc(3px*var(--s)) calc(6px*var(--s));margin-left:calc(-6px*var(--s));border-radius:999px;cursor:pointer;transition:background .18s}
+.hdr .loc-btn:hover{background:#ffffff1a;color:#fff}
+.hdr .madhab-btn{border:0;background:#ffffff14;color:var(--ink2);font:600 calc(9.5px*var(--s))/1 ui-rounded,system-ui;padding:calc(4px*var(--s)) calc(9px*var(--s));border-radius:999px;cursor:pointer;transition:background .18s,color .18s}
+.hdr .madhab-btn:hover{background:#ffffff24;color:#fff}
+
+/* ---------- Tasbih instrument (TasbihView.swift + TasbihArt.swift) ---------- */
+.tas{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#050615,#090b1e 60%,#0d112b);font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui;user-select:none;-webkit-user-select:none}
+.tas .tcv{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
+.tas .tshade{position:absolute;left:0;right:0;bottom:0;height:min(300px,70%);background:linear-gradient(#0000,#0000006b);pointer-events:none}
+.tas .thead{position:absolute;left:18px;right:18px;top:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
+.tas .tey{display:block;font:600 11px/1.2 ui-rounded,system-ui;color:#ffffff99;letter-spacing:.03em}
+.tas .tttl{display:block;font:700 24px/1.15 ui-rounded,"SF Pro Rounded",system-ui;margin-top:2px;color:#fff}
+.tas .tstyle{pointer-events:auto;width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:#fff;
+  background:#ffffff1a;-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
+  box-shadow:inset 0 .75px 0 #ffffff59,inset 0 0 0 .75px #ffffff14;transition:background .18s,transform .15s}
+.tas .tstyle:hover{background:#ffffff26}
+.tas .tstyle:active{transform:scale(.95)}
+.tas .tstyle svg{width:17px;height:17px}
+.tas .tcount{position:absolute;left:18px;right:18px;bottom:18px;text-align:center;pointer-events:none;text-shadow:0 0 8px #00000059;z-index:2}
+.tas .ar{display:block;font:500 26px/1.45 "Geeza Pro","SF Arabic",system-ui}
+.tas .tr{display:block;font:500 14px/1.2 ui-rounded,system-ui;color:#ffffffb3;margin-top:2px}
+.tas .n{display:block;font:400 58px/1.05 ui-rounded,"SF Pro Rounded",system-ui;font-variant-numeric:tabular-nums;margin-top:2px}
+.tas .of{display:block;font:400 16px/1.1 ui-rounded,system-ui;color:#ffffff99}
+.tas .note{font:500 12px/1.35 ui-rounded,system-ui;color:#ffffffb3;margin:10px auto 0;max-width:300px;text-wrap:balance}
+.tas .src{display:block;font:400 11px/1.35 ui-rounded,system-ui;color:#ffffff85;margin-top:2px}
+.tile.focus .tas .tttl{font-size:30px}
+.tile.focus .tas .ar{font-size:34px}
+.tile.focus .tas .n{font-size:76px}
+.tile.focus .tas .of{font-size:20px}
+.tile.focus .tas .tcount{bottom:28px}
+.tas.free .ar,.tas.free .tr,.tas.free .of{display:none}
+.tas .tmenu{position:absolute;right:18px;top:64px;width:232px;border-radius:18px;padding:6px;z-index:8;
+  background:rgba(18,19,28,.94);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);
+  box-shadow:inset 0 .75px 0 #ffffff40,inset 0 0 0 .75px #ffffff1a,0 16px 40px -8px #000c;
+  opacity:0;transform:scale(.92) translateY(-6px);transform-origin:top right;pointer-events:none;transition:opacity .18s var(--ease),transform .22s var(--spring)}
+.tas .tmenu.open{opacity:1;transform:none;pointer-events:auto}
+.tas .tmenu-lbl{padding:6px 10px 3px;font:600 11px/1.2 ui-rounded,system-ui;color:#ffffff73;text-transform:uppercase;letter-spacing:.04em}
+.tas .tmenu-sep{height:.5px;background:#ffffff17;margin:5px 6px}
+.tas .tmenu button{width:100%;border:0;background:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:11px;font:500 14px/1.2 ui-rounded,system-ui;color:#fff;text-align:left;cursor:pointer;transition:background .15s}
+.tas .tmenu button:hover{background:#ffffff14}
+.tas .tmenu button .tm-l{display:flex;align-items:center;gap:8px}
+.tas .tmenu button svg{width:15px;height:15px;flex:none;opacity:.85}
+.tas .tmenu button .tm-ck{width:14px;height:14px;color:var(--accent);opacity:0}
+.tas .tmenu button[aria-checked="true"] .tm-ck{opacity:1}
+
+/* ---------- City, Method & Madhab picker modal (PlaceSheet.swift) ---------- */
+.cmodal{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px}
+.cmodal[hidden]{display:none}
+.cmodal-bg{position:absolute;inset:0;background:#000a;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.cmodal-card{position:relative;width:min(440px,100%);max-height:min(640px,calc(100svh - 32px));display:flex;flex-direction:column;border-radius:28px;overflow:hidden;
+  background:radial-gradient(120% 70% at 50% -10%,color-mix(in oklab,var(--skyTop) 55%,#0b0d1f),#080914 70%);
+  box-shadow:inset 0 .75px 0 #ffffff38,inset 0 0 0 .5px #ffffff1a,0 30px 80px #000c;font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui}
+.cmodal-nav{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 12px;border-bottom:.5px solid #ffffff14}
+.cmodal-nav h3{font:600 17px/1.2 inherit;color:#fff}
+.cmodal-done{border:0;background:none;color:var(--accent);font:600 15px/1 inherit;cursor:pointer;padding:4px 2px}
+.cmodal-body{overflow-y:auto;padding:16px 20px 22px;display:flex;flex-direction:column;gap:14px;scrollbar-width:none}
+.cmodal-body::-webkit-scrollbar{display:none}
+.cm-card{border-radius:18px;background:#ffffff12;box-shadow:inset 0 .75px 0 #ffffff24,inset 0 0 0 .5px #ffffff12;padding:12px 14px}
+.cm-inp{width:100%;border:0;outline:none;background:#ffffff10;color:#fff;border-radius:12px;padding:10px 12px;font:500 15px/1.2 inherit;box-shadow:inset 0 0 0 .5px #ffffff22}
+.cm-inp::placeholder{color:#ffffff73}
+.cm-inp:focus{box-shadow:inset 0 0 0 1px var(--accent)}
+.cm-loc{width:100%;border:0;background:none;display:flex;align-items:center;gap:8px;padding:11px 2px 4px;font:500 14.5px/1.2 inherit;color:var(--accent);cursor:pointer;text-align:left}
+.cm-loc svg{width:13px;height:13px;flex:none}
+.cm-cities{max-height:210px;overflow-y:auto;margin:8px -14px -12px;border-top:.5px solid #ffffff14;scrollbar-width:none}
+.cm-cities::-webkit-scrollbar{display:none}
+.cm-city{width:100%;border:0;background:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;text-align:left;font:500 14.5px/1.2 inherit;color:#fff;cursor:pointer}
+.cm-city+.cm-city{border-top:.5px solid #ffffff0f}
+.cm-city:hover{background:#ffffff10}
+.cm-city.on{color:var(--accent)}
+.cm-city small{font:400 12px/1 inherit;color:#ffffff80}
+.cm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.cm-row+.cm-row{border-top:.5px solid #ffffff14;margin-top:8px;padding-top:12px}
+.cm-row b{font:600 14.5px/1.2 inherit;color:#fff}
+.cm-sel{background:#ffffff14;color:#fff;border:0;border-radius:10px;padding:7px 10px;font:500 13.5px/1.2 inherit;max-width:210px;outline:none}
+.cm-sel option{background:#12131d;color:#fff}
+.cm-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:11px;background:#ffffff12;margin-top:8px}
+.cm-seg button{border:0;background:none;padding:8px 6px;border-radius:8px;font:600 12.5px/1.2 inherit;color:#ffffff99;cursor:pointer;transition:background .18s,color .18s}
+.cm-seg button.on{background:#ffffff24;color:#fff}
+</style>
+<link rel="stylesheet" href="site/embed.css">
 </head>
 <body>
-<canvas class="page-sky" id="pageSky" aria-hidden="true"></canvas>
 
-<!-- The top of this page is a MacBook's: a menu bar, and Halo in the notch. -->
-<div class="top" id="top">
-  <header class="menubar" id="menubar">
-    <div class="mb-l">
-      <a class="mb-brand" href="#hero">Halo</a>
-      <a class="mb-link" href="#get">Get Halo</a>
-      <a class="mb-link" href="https://github.com/ezlodan/halo-prayer" target="_blank" rel="noopener">Code</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="qdrop" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="b"/>
+      <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -11" result="shape"/>
+      <feComponentTransfer in="shape" result="body"><feFuncA type="linear" slope=".2"/></feComponentTransfer>
+      <feMorphology in="shape" operator="erode" radius="2.2" result="inner"/>
+      <feComposite in="shape" in2="inner" operator="out" result="rim"/>
+      <feColorMatrix in="rim" values=".5 0 0 0 .5  0 .5 0 0 .5  0 0 .5 0 .5  0 0 0 .85 0" result="rimW"/>
+      <feGaussianBlur in="rimW" stdDeviation=".7" result="rimS"/>
+      <feMorphology in="shape" operator="erode" radius="10" result="core"/>
+      <feGaussianBlur in="core" stdDeviation="12" result="coreS"/>
+      <feComposite in="shape" in2="coreS" operator="out" result="edge"/>
+      <feComponentTransfer in="edge" result="edgeA"><feFuncA type="linear" slope=".45"/></feComponentTransfer>
+      <feMerge><feMergeNode in="body"/><feMergeNode in="edgeA"/><feMergeNode in="rimS"/></feMerge>
+    </filter>
+  </defs>
+</svg>
+<svg id="glassDefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs></defs></svg>
+
+<header class="bar">
+  <a class="brand" href="#top"><i></i>Halo</a>
+  <div class="links">
+    <a class="btn" href="https://github.com/ezlodan/halo-prayer" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>Code</a>
+    <a class="btn solid" href="#get">Get Halo</a>
+  </div>
+</header>
+
+<main id="top">
+<section class="stage" aria-label="Halo">
+
+  <!-- ===== Hero ===== -->
+  <div class="view" id="mac">
+    <div class="mac">
+      <div class="screen">
+        <canvas class="stars" id="stars" aria-hidden="true"></canvas>
+        <div class="menubar">
+          <div class="l"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.8-2-1.600-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.400.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.6-4.1zM13.9 4.9c.7-.9 1.2-2.1 1.1-3.3-1 0-2.300.7-3 1.6-.7.8-1.2 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg><b>Halo</b><span>File</span><span>Edit</span><span>View</span></div>
+          <div class="rr"><button type="button" class="hx-item" id="haloItem" aria-label="Halo menu" aria-haspopup="menu"></button><span class="tab" id="clock">Fri 12:55</span></div>
+        </div>
+
+        <div class="hx hx-hero" id="hxNotch"></div>
+            </div>
     </div>
-    <div class="mb-r">
-      <button type="button" class="mb-halo" id="haloItem" aria-haspopup="menu" aria-expanded="false" aria-label="Halo’s menu"></button>
-      <span class="mb-clock" id="clock"></span>
+
+    <div class="copy">
+      <h1>Prayer, in the corner <br>of your eye.</h1>
+      <p>Quiet in your MacBook’s notch. Alive when you open it.</p>
+      <div class="hint" id="hint">Hover the notch, or press <kbd>Space</kbd></div><br>
+      <div class="place r" id="placeLine">Times for <span class="pl-name">New York</span> · <button type="button" class="pick-city">Change city</button> · <button type="button" class="use-loc">Use my location</button></div>
     </div>
-  </header>
-  <div class="hw-notch" aria-hidden="true"></div>
-  <div class="notch" id="notch"></div>
-</div>
+  </div>
+</section>
 
-<main>
-  <section class="hero" id="hero" aria-labelledby="hero-h">
-    <h1 id="hero-h">Prayer times, in your notch.</h1>
-    <p class="lede" id="hint">Hover the notch at the top of the page.</p>
-    <a class="btn mint" href="https://github.com/ezlodan/halo-prayer/releases/download/v0.1.0-buildathon/Halo-Prayer-0.1.0.dmg"><span class="ic-apple" aria-hidden="true"></span>Download for Mac</a>
-    <p class="place">Times for <b class="pl-name">New York</b> · <button type="button" class="link" id="pickCity">Change city</button> · <button type="button" class="link" id="useLoc">Use my location</button></p>
-  </section>
-
-  <section class="step" aria-labelledby="s1">
-    <h2 id="s1">Hold the sun. See any time.</h2>
-    <p>Open the notch and rest the pointer on the sun’s path. The sky, the city and the times follow it. Rest on a card to jump to that prayer.</p>
-    <button type="button" class="btn" data-do="open">Open the notch</button>
-  </section>
-
-  <section class="step" aria-labelledby="s2">
-    <h2 id="s2">Asr has begun.</h2>
-    <p>When a prayer’s time comes, the light swells and the notch opens for a moment, then closes again.</p>
-    <button type="button" class="btn" data-do="arrive">Watch the next prayer arrive</button>
-  </section>
-
-  <section class="step" aria-labelledby="s3">
-    <h2 id="s3">Set an intention. Hold to begin.</h2>
-    <p>On the Niyyah side, write what the time is for and drag the sun to set how long. Hold the card to begin. It stays beside the prayer while it runs.</p>
-    <button type="button" class="btn" data-do="niyyah">Try a niyyah</button>
-  </section>
-
-  <section class="step" aria-labelledby="s4">
-    <h2 id="s4">Three ways to close.</h2>
-    <p>The name and the time either side of the notch, a single line traced around it, or one small capsule beside it.</p>
-    <div class="seg" id="closedStyle" role="radiogroup" aria-label="Closed notch">
-      <button type="button" role="radio" data-v="detailed" aria-checked="true">Detailed</button>
-      <button type="button" role="radio" data-v="minimal" aria-checked="false">Minimal</button>
-      <button type="button" role="radio" data-v="tiny" aria-checked="false">Tiny</button>
+<!-- ===== Features ===== -->
+<section class="sec" id="try" aria-labelledby="try-h">
+  <div class="sky" aria-hidden="true"><canvas id="sky1"></canvas></div>
+  <div class="wrap">
+    <div class="sec-h">
+      <h2 id="try-h">Try it here.</h2>
+      <p>A day with Halo, from the call to prayer to the end of the week. Everything below runs live, with today’s times for <span class="pl-name">New York</span>.</p>
     </div>
-  </section>
-
-  <section class="phone-sec" id="iphone" aria-labelledby="iphone-h">
-    <div class="phone-copy">
-      <h2 id="iphone-h">Around the Dynamic Island.</h2>
-      <p>On iPhone the same light rings the island on every tab. Choose how it looks, then try the tabs.</p>
-      <div class="seg" id="islandStyle" role="radiogroup" aria-label="Island style">
-        <button type="button" role="radio" data-v="detailed" aria-checked="true">Detailed</button>
-        <button type="button" role="radio" data-v="minimal" aria-checked="false">Minimal</button>
-        <button type="button" role="radio" data-v="rings" aria-checked="false">Rings</button>
-      </div>
-      <p class="tab-note" id="tabNote"></p>
+    <div class="devices" aria-label="Mac and iPhone previews">
+      <article class="device-card glass">
+        <div class="device-copy"><span class="kick">Mac · Notch</span><h3>In the notch.</h3><p>The next prayer and the time left, either side of the notch. Hover to see the whole day.</p></div>
+        <div class="notch-demo" aria-hidden="true"><div class="notch-demo-pill"><i></i><span>Dhuhr</span><small>56m</small></div></div>
+      </article>
+      <article class="device-card glass">
+        <div class="device-copy"><span class="kick">iPhone · Dynamic Island</span><h3>Around the Dynamic Island.</h3><p>A halo in one of three styles, a Live Activity, and five tabs.</p></div>
+        <div class="island-demo-phone" aria-hidden="true"><div class="island-demo-screen"><div class="island-demo"><i></i><span>Asr</span><small>34m</small></div><div class="island-sky"></div></div></div>
+      </article>
     </div>
-    <div class="phone-stage" id="phoneStage"><div class="phone" id="phone"></div></div>
-  </section>
+    <div class="tiles">
+      <div class="slot wide"><div class="tile glass" data-k="arr" role="button" tabindex="0" aria-label="Open the prayer arrival instrument">
+        <div class="th"><span class="kick">When a prayer comes in · Mac and iPhone</span><h3>The notch opens on its own.</h3>
+          <div class="more"><p>When a prayer comes in, the wings count it down, the halo warms, and the sky opens for a moment before it closes again.</p></div>
+          <button class="knob glass" type="button" aria-label="Open"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg></button></div>
+        <div class="inst" id="arrInst"></div>
+      </div></div>
+      <div class="slot"><div class="tile glass" data-k="niy" role="button" tabindex="0" aria-label="Open the Niyyah instrument">
+        <div class="th"><span class="kick">Before you begin · Niyyah · Mac and iPhone</span><h3>Write what the time is for. Hold to begin.</h3>
+          <div class="more"><p>Drag the sun to set how long. Hold to light it, and hold again to end. Your intention stays in the notch, or on the Dynamic Island, while it runs.</p></div>
+          <button class="knob glass" type="button" aria-label="Open"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg></button></div>
+        <div class="inst" id="niyInst"></div>
+      </div></div>
+      <div class="slot"><div class="tile glass" data-k="tas" role="button" tabindex="0" aria-label="Open the Tasbih instrument">
+        <div class="th"><span class="kick">After the prayer · Tasbih · iPhone</span><h3>Every count, a drop.</h3>
+          <div class="more"><p>Tap anywhere and a drop falls into clear water that rises as you count. 33, 33 and 34 after prayer, or a free count without end.</p></div>
+          <button class="knob glass" type="button" aria-label="Open"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg></button></div>
+        <div class="inst" id="tasInst"></div>
+      </div></div>
+      <div class="slot"><div class="tile glass" data-k="qib" role="button" tabindex="0" aria-label="Open the Qibla instrument">
+        <div class="th"><span class="kick">Wherever you are · Qibla · iPhone</span><h3>A glass drop that leans to Makkah.</h3>
+          <div class="more"><p>The drop rests round and stretches toward the Kaaba as you turn closer, warming as you face it. On iPhone the turn clicks like a vault dial and settles with a soft clunk on the Qibla.</p></div>
+          <button class="knob glass" type="button" aria-label="Open"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg></button></div>
+        <div class="inst" id="qibInst"></div>
+      </div></div>
+      <div class="slot"><div class="tile glass" data-k="snn" role="button" tabindex="0" aria-label="Open the Sunnah instrument">
+        <div class="th"><span class="kick">Across the week · Sunnah · iPhone and Mac widget</span><h3>Seven rings for the week. No streaks.</h3>
+          <div class="more"><p>Tick each sunnah prayer to fill today’s ring. Tap ⓘ for why it matters, from the Quran and hadith. It stays on your device.</p></div>
+          <button class="knob glass" type="button" aria-label="Open"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg></button></div>
+        <div class="inst" id="snnInst"></div>
+      </div></div>
+    </div>
+  </div>
+</section>
 
-  <section class="get" id="get" aria-labelledby="get-h">
-    <h2 id="get-h">Get Halo.</h2>
+<!-- ===== Downloads ===== -->
+<section class="sec" id="get" aria-labelledby="get-h">
+  <div class="wrap">
+    <div class="sec-h">
+      <h2 id="get-h">Get Halo.</h2>
+    </div>
     <div class="gets">
-      <article class="panel">
-        <h3>Mac</h3>
+      <article class="panel glass">
+        <h3>Halo for Mac</h3>
         <p>For a MacBook with a notch, on macOS 14 or later.</p>
-        <a class="btn mint" href="https://github.com/ezlodan/halo-prayer/releases/download/v0.1.0-buildathon/Halo-Prayer-0.1.0.dmg" id="download"><span class="ic-apple" aria-hidden="true"></span>Download for Mac</a>
+        <div class="acts">
+          <a class="btn solid big" href="https://github.com/ezlodan/halo-prayer/releases/download/v0.1.0-buildathon/Halo-Prayer-0.1.0.dmg" id="download"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.8-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.6-4.1zM13.9 4.9c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg>Download for Mac</a>
+        </div>
         <p class="note">Halo isn’t notarised yet, so macOS stops it the first time. Open System Settings › Privacy &amp; Security, scroll down and choose Open Anyway. <a href="https://github.com/ezlodan/halo-prayer/releases/tag/v0.1.0-buildathon" target="_blank" rel="noopener">Release notes</a></p>
       </article>
-      <article class="panel">
-        <h3>iPhone</h3>
-        <p>Not on the App Store yet. Build it from source in Xcode and run it on your own iPhone.</p>
-        <a class="btn" href="https://github.com/ezlodan/halo-prayer/tree/main/ios" target="_blank" rel="noopener" id="ios-source">iPhone source</a>
+      <article class="panel glass">
+        <h3>Halo for iPhone</h3>
+        <p>Not on the App Store yet. You can build it from source in Xcode and run it on your own iPhone.</p>
+        <div class="acts">
+          <a class="btn big" href="https://github.com/ezlodan/halo-prayer/tree/main/ios" target="_blank" rel="noopener" id="ios-source">iPhone source</a>
+        </div>
       </article>
     </div>
-  </section>
+  </div>
+</section>
 </main>
 
-<footer class="foot">
-  <p>Made for the LaunchGood Ramadan Global Buildathon. Times by <a href="https://github.com/batoulapps/adhan-js" target="_blank" rel="noopener">Adhan</a>. Moon map by NASA.</p>
-</footer>
+<footer>Made for the LaunchGood Ramadan Global Buildathon. Prayer times by <a href="https://github.com/batoulapps/adhan-js" target="_blank" rel="noopener">adhan</a>, calculated on your device. <a href="https://github.com/ezlodan/halo-prayer" target="_blank" rel="noopener">Code</a></footer>
 
-<div class="menu-layer" id="menuLayer"></div>
-<dialog class="cities" id="cities" aria-label="Choose city">
-  <form method="dialog" class="c-head"><input type="search" id="citySearch" placeholder="Search cities" autocomplete="off" aria-label="Search cities"><button class="c-x" value="close">Done</button></form>
-  <ul class="c-list" id="cityList" role="listbox" aria-label="Cities"></ul>
-</dialog>
+<div class="scrim" id="scrim"></div>
+<div class="cmodal" id="cityModal" hidden role="dialog" aria-modal="true" aria-label="Place and method">
+  <div class="cmodal-bg"></div>
+  <div class="cmodal-card">
+    <div class="cmodal-nav"><h3>Place and method</h3><button type="button" class="cmodal-done">Done</button></div>
+    <div class="cmodal-body">
+      <div class="cm-card">
+        <input class="cm-inp" type="search" placeholder="Search a city…" aria-label="Search a city">
+        <button type="button" class="cm-loc"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 3 3 7.5z"/></svg>Use current location</button>
+        <div class="cm-cities"></div>
+      </div>
+      <div class="cm-card">
+        <div class="cm-row"><b>Method</b><select class="cm-sel" id="cmMethod" aria-label="Calculation method"></select></div>
+        <div class="cm-row" style="display:block"><b>Asr</b>
+          <div class="cm-seg" id="cmMadhab">
+            <button type="button" data-m="Shafi" class="on">Shafiʿi, Maliki, Hanbali</button>
+            <button type="button" data-m="Hanafi">Hanafi</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script src="site/vendor/adhan.min.js"></script>
 <script src="site/js/core.js"></script>
@@ -115,6 +577,325 @@
 <script src="site/js/menu.js"></script>
 <script src="site/js/glass.js"></script>
 <script src="site/js/phone.js"></script>
-<script src="site/js/app.js"></script>
+<script src="site/js/embed.js"></script>
+<script>
+/* =========================================================
+   Palettes (Theme.swift / halo.tokens.json)
+   ========================================================= */
+const PAL={
+  deepNight:{top:'#05061A',bottom:'#1E1B45',glow:'#9C8FD9',accent:'#B3A8EC',hill:['#2A2556','#1F1B45','#161334','#0D0B22'],haze:'#37306A',stars:.9},
+  fajr:{top:'#1A1840',bottom:'#6E4469',glow:'#E6A3B8',accent:'#EBB0C6',hill:['#4E3466','#3D2856','#2C1D44','#1C1230'],haze:'#6E4675',stars:.4},
+  sunrise:{top:'#2B2A57',bottom:'#9E6560',glow:'#F5C59A',accent:'#F2BE95',hill:['#6E4456','#553449','#3D263B','#27182A'],haze:'#8A5862',stars:0},
+  dhuhr:{top:'#205B60',bottom:'#72978A',glow:'#F6F0D0',accent:'#B2E6D3',hill:['#3F7065','#2F5A51','#21443D','#142E29'],haze:'#5E8A7F',stars:0},
+  asr:{top:'#5E3520',bottom:'#A8774A',glow:'#F5D78E',accent:'#F2CD86',hill:['#7A4E2E','#613D24','#472C1B','#2E1C12'],haze:'#8E6040',stars:0},
+  maghrib:{top:'#26163C',bottom:'#86403A',glow:'#EFA06C',accent:'#F2A684',hill:['#5A2838','#451F30','#321726','#200E19'],haze:'#6E3440',stars:.2},
+  isha:{top:'#060919',bottom:'#1A2149',glow:'#9FB0EE',accent:'#B2BEF2',hill:['#222851','#191E42','#121632','#0B0E22'],haze:'#2D3566',stars:1},
+};
+const ICON={
+  sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+  moon:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><path d="M17 3l.6 1.4L19 5l-1.4.6L17 7l-.6-1.4L15 5l1.4-.6z"/></svg>',
+  rise:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17a5 5 0 0 1 10 0" fill="currentColor"/><path d="M3 20h18M12 3v4M9.5 5.5 12 3l2.5 2.5M4.5 13l1.5 1M19.5 13 18 14"/></svg>',
+  set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17a5 5 0 0 1 10 0" fill="currentColor"/><path d="M3 20h18M12 7V3M9.5 4.5 12 7l2.5-2.5M4.5 13l1.5 1M19.5 13 18 14"/></svg>',
+  dawn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 15a5 5 0 0 1 10 0" fill="currentColor"/><path d="M3 18h18M6 21h12M12 4v3M5 9l1.5 1M19 9l-1.5 1"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" fill="currentColor" width="1em" height="1em"><path d="M21 3 3 10.5l7.5 3 3 7.5z"/></svg>',
+  check:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg>',
+};
+var APP={tab:'today',scrub:null,ready:false};
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const smooth=x=>x*x*(3-2*x);
+
+/* =========================================================
+   Place and times (adhan-js, PrayerModel.swift method rules)
+   ========================================================= */
+const METHOD_LABEL={NorthAmerica:'North America (ISNA)',UmmAlQura:'Umm al-Qura',Egyptian:'Egyptian',Karachi:'Karachi',Dubai:'Dubai',Kuwait:'Kuwait',Qatar:'Qatar',Singapore:'Singapore',Turkey:'Diyanet',Tehran:'Tehran',MoonsightingCommittee:'Moonsighting Committee',MuslimWorldLeague:'Muslim World League'};
+const TZ_METHOD=[
+  [/^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Indiana|Kentucky|North_Dakota|Toronto|Vancouver|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Montreal|Moncton)|Pacific\/Honolulu)/,'NorthAmerica'],
+  [/Riyadh|Aden|Bahrain|Muscat/,'UmmAlQura'],
+  [/Cairo|Damascus|Baghdad|Beirut|Amman|Gaza|Hebron|Tripoli|Khartoum|Algiers|Casablanca|Tunis/,'Egyptian'],
+  [/Karachi|Kolkata|Calcutta|Dhaka|Kabul|Kathmandu|Colombo/,'Karachi'],
+  [/Dubai/,'Dubai'],[/Kuwait/,'Kuwait'],[/Qatar/,'Qatar'],
+  [/Singapore|Kuala_Lumpur|Kuching|Jakarta|Pontianak|Makassar|Jayapura|Brunei/,'Singapore'],
+  [/Istanbul/,'Turkey'],[/Tehran/,'Tehran'],[/London|Dublin/,'MoonsightingCommittee'],
+];
+let PLACE={id:'newYork',name:'New York',lat:40.7128,lng:-74.006,tz:'America/New_York',methodChoice:'auto',method:'NorthAmerica',madhab:'Shafi',mine:false};
+const CITIES=[
+  {id:'makkah',name:'Makkah',region:'Middle East',lat:21.4225,lng:39.8262,tz:'Asia/Riyadh'},
+  {id:'madinah',name:'Madinah',region:'Middle East',lat:24.4672,lng:39.6112,tz:'Asia/Riyadh'},
+  {id:'jerusalem',name:'Jerusalem',region:'Middle East',lat:31.7767,lng:35.2345,tz:'Asia/Jerusalem'},
+  {id:'istanbul',name:'Istanbul',region:'Middle East',lat:41.0082,lng:28.9784,tz:'Europe/Istanbul'},
+  {id:'dubai',name:'Dubai',region:'Middle East',lat:25.2048,lng:55.2708,tz:'Asia/Dubai'},
+  {id:'abuDhabi',name:'Abu Dhabi',region:'Middle East',lat:24.4539,lng:54.3773,tz:'Asia/Dubai'},
+  {id:'doha',name:'Doha',region:'Middle East',lat:25.2854,lng:51.531,tz:'Asia/Qatar'},
+  {id:'riyadh',name:'Riyadh',region:'Middle East',lat:24.7136,lng:46.6753,tz:'Asia/Riyadh'},
+  {id:'amman',name:'Amman',region:'Middle East',lat:31.9539,lng:35.9106,tz:'Asia/Amman'},
+  {id:'beirut',name:'Beirut',region:'Middle East',lat:33.8938,lng:35.5018,tz:'Asia/Beirut'},
+  {id:'baghdad',name:'Baghdad',region:'Middle East',lat:33.3152,lng:44.3661,tz:'Asia/Baghdad'},
+  {id:'kuwaitCity',name:'Kuwait City',region:'Middle East',lat:29.3759,lng:47.9774,tz:'Asia/Kuwait'},
+  {id:'muscat',name:'Muscat',region:'Middle East',lat:23.588,lng:58.3829,tz:'Asia/Muscat'},
+  {id:'cairo',name:'Cairo',region:'Africa',lat:30.0444,lng:31.2357,tz:'Africa/Cairo'},
+  {id:'casablanca',name:'Casablanca',region:'Africa',lat:33.5731,lng:-7.5898,tz:'Africa/Casablanca'},
+  {id:'algiers',name:'Algiers',region:'Africa',lat:36.7538,lng:3.0588,tz:'Africa/Algiers'},
+  {id:'tunis',name:'Tunis',region:'Africa',lat:36.8065,lng:10.1815,tz:'Africa/Tunis'},
+  {id:'lagos',name:'Lagos',region:'Africa',lat:6.5244,lng:3.3792,tz:'Africa/Lagos'},
+  {id:'nairobi',name:'Nairobi',region:'Africa',lat:-1.2921,lng:36.8219,tz:'Africa/Nairobi'},
+  {id:'capeTown',name:'Cape Town',region:'Africa',lat:-33.9249,lng:18.4241,tz:'Africa/Johannesburg'},
+  {id:'newYork',name:'New York',region:'North America',lat:40.7128,lng:-74.006,tz:'America/New_York'},
+  {id:'chicago',name:'Chicago',region:'North America',lat:41.8781,lng:-87.6298,tz:'America/Chicago'},
+  {id:'toronto',name:'Toronto',region:'North America',lat:43.6532,lng:-79.3832,tz:'America/Toronto'},
+  {id:'sanFrancisco',name:'San Francisco',region:'North America',lat:37.7749,lng:-122.4194,tz:'America/Los_Angeles'},
+  {id:'losAngeles',name:'Los Angeles',region:'North America',lat:34.0522,lng:-118.2437,tz:'America/Los_Angeles'},
+  {id:'seattle',name:'Seattle',region:'North America',lat:47.6062,lng:-122.3321,tz:'America/Los_Angeles'},
+  {id:'washington',name:'Washington, D.C.',region:'North America',lat:38.9072,lng:-77.0369,tz:'America/New_York'},
+  {id:'houston',name:'Houston',region:'North America',lat:29.7604,lng:-95.3698,tz:'America/Chicago'},
+  {id:'detroit',name:'Detroit',region:'North America',lat:42.3314,lng:-83.0458,tz:'America/Detroit'},
+  {id:'montreal',name:'Montreal',region:'North America',lat:45.5017,lng:-73.5673,tz:'America/Toronto'},
+  {id:'london',name:'London',region:'Europe',lat:51.5074,lng:-0.1278,tz:'Europe/London'},
+  {id:'paris',name:'Paris',region:'Europe',lat:48.8566,lng:2.3522,tz:'Europe/Paris'},
+  {id:'berlin',name:'Berlin',region:'Europe',lat:52.52,lng:13.405,tz:'Europe/Berlin'},
+  {id:'amsterdam',name:'Amsterdam',region:'Europe',lat:52.3676,lng:4.9041,tz:'Europe/Amsterdam'},
+  {id:'sarajevo',name:'Sarajevo',region:'Europe',lat:43.8563,lng:18.4131,tz:'Europe/Sarajevo'},
+  {id:'madrid',name:'Madrid',region:'Europe',lat:40.4168,lng:-3.7038,tz:'Europe/Madrid'},
+  {id:'rome',name:'Rome',region:'Europe',lat:41.9028,lng:12.4964,tz:'Europe/Rome'},
+  {id:'karachi',name:'Karachi',region:'Asia',lat:24.8607,lng:67.0011,tz:'Asia/Karachi'},
+  {id:'lahore',name:'Lahore',region:'Asia',lat:31.5497,lng:74.3436,tz:'Asia/Karachi'},
+  {id:'islamabad',name:'Islamabad',region:'Asia',lat:33.6844,lng:73.0479,tz:'Asia/Karachi'},
+  {id:'delhi',name:'Delhi',region:'Asia',lat:28.6139,lng:77.209,tz:'Asia/Kolkata'},
+  {id:'dhaka',name:'Dhaka',region:'Asia',lat:23.8103,lng:90.4125,tz:'Asia/Dhaka'},
+  {id:'kualaLumpur',name:'Kuala Lumpur',region:'Asia',lat:3.139,lng:101.6869,tz:'Asia/Kuala_Lumpur'},
+  {id:'jakarta',name:'Jakarta',region:'Asia',lat:-6.2088,lng:106.8456,tz:'Asia/Jakarta'},
+  {id:'singapore',name:'Singapore',region:'Asia',lat:1.3521,lng:103.8198,tz:'Asia/Singapore'},
+  {id:'tokyo',name:'Tokyo',region:'Asia',lat:35.6762,lng:139.6503,tz:'Asia/Tokyo'},
+  {id:'seoul',name:'Seoul',region:'Asia',lat:37.5665,lng:126.978,tz:'Asia/Seoul'},
+  {id:'sydney',name:'Sydney',region:'Oceania',lat:-33.8688,lng:151.2093,tz:'Australia/Sydney'},
+  {id:'melbourne',name:'Melbourne',region:'Oceania',lat:-37.8136,lng:144.9631,tz:'Australia/Melbourne'},
+  {id:'saoPaulo',name:'São Paulo',region:'South America',lat:-23.5505,lng:-46.6333,tz:'America/Sao_Paulo'},
+  {id:'buenosAires',name:'Buenos Aires',region:'South America',lat:-34.6037,lng:-58.3816,tz:'America/Argentina/Buenos_Aires'},
+];
+function methodFor(tz){for(const [re,m] of TZ_METHOD) if(re.test(tz)) return m; return 'MuslimWorldLeague'}
+function parts(d,tz=PLACE.tz){const o={};for(const p of new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric',weekday:'short'}).formatToParts(d))o[p.type]=p.value;
+  return {y:+o.year,mo:+o.month,d:+o.day,h:+o.hour%24,mi:+o.minute,s:+o.second,wd:o.weekday}}
+const fmt=d=>d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:PLACE.tz}).replace(/\s?[AP]M/i,'');
+const dayFrac=d=>{const p=parts(d);return (p.h+p.mi/60+p.s/3600)/24};
+function dur(ms,short){const m=Math.max(0,Math.round(ms/60000)),h=Math.floor(m/60),r=m%60;
+  if(short) return h?`${h}h ${r}m`:`${r}m`;
+  return h?`${h} hr${r?` ${r} min`:''}`:`${r} min`}
+const isRamadan=d=>{try{return +new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{month:'numeric',timeZone:PLACE.tz}).format(d).replace(/\D/g,'')===9}catch(e){return false}};
+
+let EV=[],T={};
+function localDate(offsetDays){const p=parts(new Date(Date.now()+offsetDays*864e5));return new Date(p.y,p.mo-1,p.d)}
+function compute(){
+  const now=new Date();
+  PLACE.method=PLACE.methodChoice==='auto'?methodFor(PLACE.tz):PLACE.methodChoice;
+  if(window.adhan){
+    const c=new adhan.Coordinates(PLACE.lat,PLACE.lng),prm=adhan.CalculationMethod[PLACE.method]();
+    prm.madhab=PLACE.madhab==='Hanafi'?adhan.Madhab.Hanafi:adhan.Madhab.Shafi;
+    const pt=new adhan.PrayerTimes(c,localDate(0),prm),py=new adhan.PrayerTimes(c,localDate(-1),prm),pn=new adhan.PrayerTimes(c,localDate(1),prm);
+    const last=new adhan.SunnahTimes(py).lastThirdOfTheNight;
+    T={last,fajr:pt.fajr,sunrise:pt.sunrise,dhuhr:pt.dhuhr,asr:pt.asr,maghrib:pt.maghrib,isha:pt.isha,yIsha:py.isha,nLast:new adhan.SunnahTimes(pt).lastThirdOfTheNight,nFajr:pn.fajr};
+  }else{ // offline: the app's reference day in New York
+    const b=localDate(0),at=(h,m)=>new Date(b.getTime()+(h*60+m)*6e4);
+    T={last:at(1,23),fajr:at(5,49),sunrise:at(7,11),dhuhr:at(11,51),asr:at(14,48),maghrib:at(16,29),isha:at(17,51),yIsha:at(-6,-9),nLast:at(25,23),nFajr:at(29,49)};
+  }
+  EV=[
+    {k:'last',n:'Last ⅓',t:T.last,ic:'moon',sky:'deepNight'},
+    {k:'fajr',n:'Fajr',t:T.fajr,ic:'dawn',sky:'fajr'},
+    {k:'sunrise',n:'Sunrise',t:T.sunrise,ic:'rise',sky:'sunrise'},
+    {k:'dhuhr',n:'Dhuhr',t:T.dhuhr,ic:'sun',sky:'dhuhr'},
+    {k:'asr',n:'Asr',t:T.asr,ic:'sun',sky:'asr'},
+    {k:'maghrib',n:'Maghrib',t:T.maghrib,ic:'set',sky:'maghrib'},
+    {k:'isha',n:'Isha',t:T.isha,ic:'moon',sky:'isha'},
+  ];
+  EV.forEach(e=>e.x=dayFrac(e.t));
+}
+/* Where the day is: the current prayer, its end, and the fast in Ramadan. */
+function nowState(now=new Date()){
+  let i=-1;for(let j=0;j<EV.length;j++) if(EV[j].t<=now) i=j;
+  let cur,start,end;
+  if(i<0){cur={...EV[6],t:T.yIsha};start=T.yIsha;end=T.last;i=6}
+  else{cur=EV[i];start=cur.t;end=i<6?EV[i+1].t:T.nLast}
+  const left=end-now,p=clamp((now-start)/(end-start));
+  let leftText=`${dur(left)} left`,wing=dur(left,true);
+  if(cur.k==='last'){leftText=`Fajr in ${dur(left)}`}
+  let fast=null;
+  if(isRamadan(now)){
+    if(now<T.fajr){fast={label:'Suhoor',t:T.fajr}}else if(now<T.maghrib){fast={label:'Iftar',t:T.maghrib}}
+    if(fast) wing=dur(fast.t-now,true);
+  }
+  return {i,cur,start,end,left,leftText,wing,p,fast,x:dayFrac(now)};
+}
+
+function paint(el,sky){const k=PAL[sky];el.style.setProperty('--accent',k.accent);el.style.setProperty('--glow',k.glow);el.style.setProperty('--skyTop',k.top);el.style.setProperty('--skyBot',k.bottom)}
+
+/* =========================================================
+   Hero: the Mac notch, the app's own (site/js/mac.js)
+   ========================================================= */
+let S=null;
+function renderHero(){S=nowState();paint(document.documentElement,S.cur.sky);$$('.pl-name').forEach(n=>n.textContent=PLACE.name);if(window.HX)HX.sync()}
+function drawTrace(){}
+const setOpen=o=>window.HX&&HX.setOpen(o);
+addEventListener('keydown',e=>{
+  if(!$('#cityModal').hidden){if(e.key==='Escape'){e.preventDefault();closeCityModal()}return}
+  if(focused) return;
+  const free=e.target===document.body;
+  if(e.code==='Space'&&free&&scrollY<innerHeight*.6){e.preventDefault();document.body.classList.add('tried');setOpen(!(window.HX&&HX.isOpen()))}
+});
+
+/* =========================================================
+   Starry night: faint, slow, a little brighter than before
+   ========================================================= */
+function starfield(c,dens=1700,depth=1.6,tint='#DDE4FF'){
+  const x=c.getContext('2d');let S=[],w,h,dpr;
+  function size(){dpr=Math.min(2,devicePixelRatio||1);w=c.clientWidth;h=c.clientHeight;if(!w||!h)return;c.width=w*dpr;c.height=h*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+    const r=rng(11+Math.round(w));S=Array.from({length:Math.round(w*h/dens)},()=>{const y=Math.pow(r(),depth);return{x:r()*w,y:y*h,z:r(),a:(1-y*.85)*(.3+r()*.62),ph:r()*6.28,sp:.4+r()*1.2,big:r()>.97}})}
+  function f(t){if(!w){size();}x.clearRect(0,0,w,h);for(const s of S){const tw=.6+.4*Math.sin(t/1000*s.sp+s.ph);
+      x.globalAlpha=s.a*tw;x.fillStyle=tint;const px=(s.x+t*.002*(.3+s.z))%w;x.beginPath();x.arc(px,s.y,(.4+s.z*.85)*(s.big?1.5:1),0,6.283);x.fill()}
+    if(!RM.matches)requestAnimationFrame(f)}
+  size();new ResizeObserver(size).observe(c);requestAnimationFrame(f);
+}
+
+/* =========================================================
+   Liquid Glass: a rim lens (feDisplacementMap) behind every .glass,
+   plus a specular edge that follows the pointer
+   ========================================================= */
+const GLASS=new Map();let gid=0;
+function rimMap(w,h,r,rim){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),img=x.createImageData(w,h),d=img.data;
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    // distance to the rounded rectangle's edge, and the outward normal
+    const px=i+.5,py=j+.5,qx=Math.max(r-px,0,px-(w-r)),qy=Math.max(r-py,0,py-(h-r));let nx=0,ny=0,dist;
+    if(qx>0&&qy>0){const cx=px<r?r:w-r,cy=py<r?r:h-r,vx=px-cx,vy=py-cy,l=Math.hypot(vx,vy)||1;nx=vx/l;ny=vy/l;dist=r-l}
+    else{const dl=px,dr=w-px,dt=py,db=h-py,m=Math.min(dl,dr,dt,db);dist=m;if(m===dl)nx=-1;else if(m===dr)nx=1;else if(m===dt)ny=-1;else ny=1}
+    const t=clamp(1-dist/rim),mag=t*t*(3-2*t),o=(j*w+i)*4;
+    d[o]=128-nx*mag*127;d[o+1]=128-ny*mag*127;d[o+2]=128;d[o+3]=255}
+  x.putImageData(img,0,0);return c.toDataURL();
+}
+const lensOK=/Chrome|Chromium|Edg\//.test(navigator.userAgent); // SVG lenses in backdrop-filter: Chromium only, others keep the blur
+function glassify(el){
+  if(!lensOK) return;
+  const w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight);if(w<8||h<8||w*h>900000)return;
+  const prev=GLASS.get(el);if(prev&&prev.w===w&&prev.h===h)return;
+  const id=prev?.id||'lg'+(gid++),r=Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius)||20,w/2,h/2);
+  const g=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fnd-glass'))||.5;
+  const rim=Math.min(18+26*g,w/2,h/2),scale=18+46*g;
+  let f=document.getElementById(id);
+  if(!f){f=document.createElementNS('http://www.w3.org/2000/svg','filter');f.id=id;$('#glassDefs defs').appendChild(f)}
+  f.setAttribute('x',0);f.setAttribute('y',0);f.setAttribute('width',w);f.setAttribute('height',h);f.setAttribute('filterUnits','userSpaceOnUse');f.setAttribute('primitiveUnits','userSpaceOnUse');f.setAttribute('color-interpolation-filters','sRGB');
+  f.innerHTML=`<feImage href="${rimMap(w,h,r,rim)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/>
+    <feGaussianBlur in="SourceGraphic" stdDeviation="${(1+3*g).toFixed(1)}" result="b"/>
+    <feDisplacementMap in="b" in2="m" scale="${scale.toFixed(0)}" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feColorMatrix in="d" type="saturate" values="1.5"/>`;
+  el.style.backdropFilter=`url(#${id}) brightness(1.06)`;
+  GLASS.set(el,{id,w,h});
+}
+function glassAll(){$$('.glass').forEach(el=>{if(!el.classList.contains('moving'))glassify(el)})}
+/* =========================================================
+   Loop: one clock for every instrument
+   ========================================================= */
+const TICKS=[];let lastT=performance.now(),boot=40;
+function loop(t){const dt=Math.min(.05,(t-lastT)/1000);lastT=t;if(boot>0)boot--;for(const f of TICKS)f(t/1000,dt);requestAnimationFrame(loop)}
+
+/* =========================================================
+   One-page demo startup and controls
+   ========================================================= */
+let focused=null,returnTo=null,ARR=null;
+const vis=new Set(),scrim=$('#scrim');
+const io=new IntersectionObserver(es=>es.forEach(e=>{
+  e.isIntersecting?vis.add(e.target):vis.delete(e.target);
+  if(e.isIntersecting&&e.target.id==='arrInst'&&!e.target.dataset.seen){e.target.dataset.seen='1';setTimeout(()=>ARR&&ARR.st.phase==='idle'&&ARR.run(),1200)}
+}),{rootMargin:'100px'});
+function target(){const m=innerWidth<640?10:24,w=Math.min(innerWidth-m*2,980),h=Math.min(innerHeight-m*2,innerWidth<640?760:720);return{left:(innerWidth-w)/2,top:(innerHeight-h)/2,width:w,height:h}}
+function place(el,r){for(const k of ['left','top','width','height'])el.style[k]=r[k]+'px'}
+function openTile(tile){
+  if(focused)return;returnTo=document.activeElement&&document.activeElement!==document.body?document.activeElement:tile;focused=tile;$('.inst',tile).inert=false;
+  const slot=tile.parentElement,r=tile.getBoundingClientRect();slot.style.height=r.height+'px';
+  const ph=document.createElement('div');ph.className='ph';ph.style.height=r.height+'px';slot.appendChild(ph);
+  document.body.appendChild(tile);tile._slot=slot;tile._ph=ph;tile.classList.add('moving');place(tile,r);tile.getBoundingClientRect();
+  tile.classList.add('focus');place(tile,target());scrim.classList.add('on');document.body.classList.add('locked');
+  tile.setAttribute('aria-expanded','true');tile.setAttribute('role','dialog');tile.setAttribute('aria-modal','true');tile.removeAttribute('tabindex');$('.knob',tile).setAttribute('aria-label','Close');
+  setTimeout(()=>{if(focused===tile){glassify(tile);const f=$('textarea,input,.go,.ph-art',tile);(f&&f.tabIndex>=0?f:$('.knob',tile)).focus({preventScroll:true});if(tile.dataset.k==='arr'&&ARR.st.phase==='idle')ARR.run()}},620);
+}
+function closeTile(){
+  const tile=focused;if(!tile)return;focused=null;const slot=tile._slot,ph=tile._ph,r=ph.getBoundingClientRect();
+  tile.classList.remove('focus');place(tile,r);$('.inst',tile).inert=true;scrim.classList.remove('on');document.body.classList.remove('locked');
+  tile.setAttribute('aria-expanded','false');tile.setAttribute('role','button');tile.removeAttribute('aria-modal');tile.tabIndex=0;$('.knob',tile).setAttribute('aria-label','Open');
+  const done=()=>{tile.classList.remove('moving');['left','top','width','height'].forEach(k=>tile.style[k]='');slot.appendChild(tile);ph.remove();slot.style.height='';glassify(tile);(returnTo&&returnTo.isConnected?returnTo:tile).focus({preventScroll:true})};
+  RM.matches?done():setTimeout(done,620);
+}
+$$('.tile').forEach(t=>{
+  t.addEventListener('click',e=>{if(!focused)openTile(t);else if(e.target.closest('.knob'))closeTile()});
+  t.addEventListener('keydown',e=>{if(!focused&&(e.key==='Enter'||e.key===' ')&&e.target===t){e.preventDefault();openTile(t)}});
+});
+scrim.addEventListener('click',closeTile);
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&focused){e.preventDefault();closeTile()}
+  if(e.key==='Tab'&&focused){const f=$$('button,input,[tabindex="0"]',focused).filter(x=>x.offsetParent);if(!f.length)return;const a=f[0],b=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===a){e.preventDefault();b.focus()}else if(!e.shiftKey&&document.activeElement===b){e.preventDefault();a.focus()}}
+});
+addEventListener('resize',()=>{if(focused)place(focused,target())});
+
+const CITY_MODAL=$('#cityModal'),CITY_INPUT=$('.cm-inp',CITY_MODAL),CITY_LIST=$('.cm-cities',CITY_MODAL),METHOD=$('#cmMethod');
+function renderCities(){
+  const q=CITY_INPUT.value.trim().toLocaleLowerCase();
+  const matches=CITIES.filter(c=>!q||(c.name+' '+c.region).toLocaleLowerCase().includes(q)).slice(0,18);
+  CITY_LIST.innerHTML=matches.map(c=>`<button type="button" class="cm-city ${PLACE.id===c.id?'on':''}" data-city="${c.id}"><span>${c.name}</span><small>${c.region}</small></button>`).join('')||'<p class="cm-city">No cities found</p>';
+}
+function openCityModal(){setOpen(false);renderCities();CITY_MODAL.hidden=false;document.body.classList.add('locked');setTimeout(()=>CITY_INPUT.focus(),20)}
+function closeCityModal(){CITY_MODAL.hidden=true;document.body.classList.remove('locked')}
+function placeChanged(){
+  $('.place .pl-name')&&($('.place .pl-name').textContent=PLACE.name);
+  $('#placeLine').innerHTML=`Times for <span class="pl-name">${PLACE.name}</span> · <button type="button" class="pick-city">Change city</button> · <button type="button" class="use-loc">Use my location</button>`;
+  $('.pick-city').onclick=openCityModal;$('.use-loc').onclick=()=>locate(true);
+  $$('.pl-name').forEach(n=>n.textContent=PLACE.name);refresh();
+}
+function locate(showError){
+  if(!navigator.geolocation){if(showError)alert('Location is not available in this browser.');return}
+  navigator.geolocation.getCurrentPosition(p=>{
+    const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+    PLACE={...PLACE,id:'location',name:(tz.split('/').pop()||'Your place').replace(/_/g,' '),lat:p.coords.latitude,lng:p.coords.longitude,tz,method:methodFor(tz),mine:true};
+    try{localStorage.setItem('halo.place.ok','1')}catch(e){}
+    placeChanged();if(!CITY_MODAL.hidden)closeCityModal();
+  },()=>{if(showError)alert('Location was not shared. Choose a city instead.')},{maximumAge:36e5,timeout:8000});
+}
+function initCityModal(){
+  METHOD.innerHTML='<option value="auto">Automatic for city</option>'+Object.entries(METHOD_LABEL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  METHOD.value=PLACE.methodChoice;
+  $('#cmMadhab').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.m===PLACE.madhab);b.onclick=()=>{PLACE.madhab=b.dataset.m;$('#cmMadhab').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));refresh()}});
+  CITY_INPUT.addEventListener('input',renderCities);
+  CITY_LIST.addEventListener('click',e=>{const b=e.target.closest('[data-city]');if(!b)return;const c=CITIES.find(x=>x.id===b.dataset.city);if(!c)return;
+    PLACE={...PLACE,...c,methodChoice:'auto',method:methodFor(c.tz),mine:false};placeChanged();closeCityModal()});
+  $('.cm-loc',CITY_MODAL).onclick=()=>locate(true);
+  $('.cmodal-done',CITY_MODAL).onclick=closeCityModal;
+  $('.cmodal-bg',CITY_MODAL).onclick=closeCityModal;
+  METHOD.onchange=()=>{PLACE.methodChoice=METHOD.value;refresh()};
+}
+$('.pick-city').onclick=openCityModal;
+$('.use-loc').onclick=()=>locate(true);
+
+function tick(){
+  const d=new Date(),t=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:PLACE.tz}).replace(/\s?[AP]M/i,'');
+  $('#clock').textContent=d.toLocaleDateString('en-US',{weekday:'short',timeZone:PLACE.tz})+' '+t;
+  $$('.aclock').forEach(c=>c.textContent=t);
+}
+function refresh(){compute();renderHero();tick();if(ARR&&ARR.st.phase==='idle')ARR.idle()}
+function scale(){const v=Math.min(innerWidth/1000,innerHeight/640);$('.mac').style.setProperty('--s',Math.max(.78,Math.min(1.6,v*1.22)).toFixed(3))}
+function start(){
+  compute();renderHero();scale();
+  if(matchMedia('(hover: none)').matches)$('#hint').textContent='Tap the notch';
+  starfield($('#stars'));starfield($('#sky1'),2400,1.2);
+  initCityModal();
+  HX.start().then(()=>{ARR=HX.arrival});
+  $$('.inst').forEach(i=>{io.observe(i);i.inert=true});
+  requestAnimationFrame(loop);tick();setInterval(tick,15000);setInterval(()=>{compute();renderHero()},30000);
+  setTimeout(glassAll,60);addEventListener('resize',()=>{scale();clearTimeout(glassAll.t);glassAll.t=setTimeout(glassAll,200)});
+  const Q=new URLSearchParams(location.search);
+  if(Q.has('open'))setTimeout(()=>setOpen(true),600);
+  const tileKey=Q.get('tile');if(tileKey){setTimeout(()=>{const t=$(`.tile[data-k="${CSS.escape(tileKey)}"]`);if(t){t.scrollIntoView({block:'center'});setTimeout(()=>openTile(t),300)}},400)}
+}
+start();
+</script>
+<div class="menu-layer" id="menuLayer"></div>
 </body>
 </html>

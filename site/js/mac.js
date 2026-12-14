@@ -216,7 +216,7 @@
 
   class Notch {
     constructor(root) {
-      this.root = root;
+      this.root = root; this.offset = 0; this.stay = false;
       this.closedStyle = 'detailed';
       this.glass = true;
       this.waterfront = false;
@@ -233,9 +233,10 @@
       this.layers = null;
       this.build();
       this.lastFrame = performance.now();
-      this.lastNow = H.now();
+      this.lastNow = this.now();
       H.on(() => this.placeChanged());
       this.placeChanged();
+      if ('IntersectionObserver' in window) new IntersectionObserver((es) => { this.visible = es[0].isIntersecting; }, { rootMargin: '80px' }).observe(root);
       requestAnimationFrame((t) => this.frame(t));
     }
 
@@ -304,9 +305,9 @@
       document.addEventListener('pointerdown', (ev) => {
         if (!this.pinned) return;
         const [x, y] = local(ev);
-        if (!this.inside(x, y) && !ev.target.closest('.menu')) { this.pinned = false; this.setHover(false); }
+        if (!this.stay && !this.inside(x, y) && !ev.target.closest('.menu')) { this.pinned = false; this.setHover(false); }
       });
-      root.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { this.pinned = false; this.setHover(false); e.hit.focus(); } });
+      root.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !this.stay) { this.pinned = false; this.setHover(false); e.hit.focus(); } });
 
       e.loc.addEventListener('click', () => H.menu && H.menu.openPlaces(e.loc));
       e.toggle.addEventListener('click', (ev) => {
@@ -356,10 +357,11 @@
       hold.addEventListener('keyup', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') this.niyyah.release(); });
       hold.addEventListener('contextmenu', (ev) => ev.preventDefault());
       e.end.querySelector('.nn-done').addEventListener('click', () => { H.feel.click(0.4); this.niyyah.done(); });
-      e.end.querySelector('.nn-more').addEventListener('click', () => { H.feel.click(0.4); this.niyyah.extend(H.now()); });
+      e.end.querySelector('.nn-more').addEventListener('click', () => { H.feel.click(0.4); this.niyyah.extend(this.now()); });
     }
 
     niyyahHeld() { const n = this.niyyah; return this.showNiyyah && (this.typing || n.holding || !!n.finished || n.blessing); }
+    now() { return new Date(H.now().getTime() + this.offset); }
     get expanded() { return this.hovering || this.pinned || !!this.arrival || this.previewing || this.niyyahHeld(); }
 
     // Hover opens from the hardware notch itself (plus 1 pt below), after a 180 ms dwell. Open,
@@ -493,11 +495,12 @@
       requestAnimationFrame((t) => this.frame(t));
       if (!S.place || !document.body.contains(this.root)) return;
       const dt = Math.min(0.1, (ts - this.lastFrame) / 1000); this.lastFrame = ts;
-      const now = H.now();
+      const now = this.now();
       this.watchTime(this.lastNow, now); this.lastNow = now;
       this.niyyah.tick(dt, now);
       this.trackPointer(ts);
       this.sync();
+      if (this.visible === false) return;
       const shows = this.showNiyyah && this.expanded ? 1 : 0;
       this.nMix.set(shows, 0.35); this.candle.set(shows, 0.35);
       const d = H.today();
@@ -798,7 +801,7 @@
       if (this.showNiyyah) this.updateNiyyahUI(now);
     }
 
-    updateNiyyahUI(now = H.now()) {
+    updateNiyyahUI(now = this.now()) {
       const e = this.el, n = this.niyyah, run = n.session || n.finished;
       e.setup.hidden = !!run; e.run.hidden = !run;
       if (!run) {

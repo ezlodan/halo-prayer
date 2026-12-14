@@ -6,6 +6,7 @@
   const W = 402, HT = 874, TOP = 62, BOTTOM = 104;                    // safe area top; tab bar + home bar
   const ISL = { x: (W - 126) / 2, y: 14, w: 126, h: 37.33 };           // Island.rect
   ISL.midX = W / 2; ISL.midY = ISL.y + ISL.h / 2; ISL.maxY = ISL.y + ISL.h;
+  const NTOP = 24;                                                       // sky above the niyyah scene, for its hint
   const WING = 58, WIDE = 106, CHIN = 5, FLARE = 7, GAP = 1.5, RING = 25;
   const AMBER = H.hex(0xff8024);
   const TABS = [
@@ -52,8 +53,6 @@
   const CANDLE_TRACE = traceShape(ISL.x - GAP - 3, ISL.y - GAP - 3, ISL.w + (GAP + 3) * 2, ISL.h + (GAP + 3) * 2);
 
   const head = (eyebrow, control = '') => `<header class="ph-head"><div class="ph-titles"><small class="ph-eyebrow">${eyebrow}</small><h3 class="ph-title"></h3></div>${control}<button type="button" class="ph-glyph ph-gear" aria-label="Settings">${H.icon('gearshape.fill')}</button></header>`;
-  const placeTime = (t) => H.time(t);
-  const splitTime = (t) => { const s = H.time(t), m = s.match(/^(.*?)\s?([AP]M)$/i); return m ? [m[1], m[2]] : [s, '']; };
 
   /* ---------- Sunnah (SunnahParts, SunnahReference) ---------- */
   const SUNNAH = [
@@ -117,9 +116,10 @@
   }
 
   class Phone {
-    constructor(root) {
-      this.root = root;
-      this.tab = 'today';
+    constructor(root, opts = {}) {
+      this.root = root; this.opts = opts;
+      this.tab = opts.tab || 'today';
+      if (opts.solo) root.classList.add('solo');
       this.style = localStorage.getItem('halo.island') || 'detailed';
       this.niyyah = new H.Niyyah((why) => this.niyyahChanged(why));
       this.pulse = new H.Tween(0);
@@ -129,10 +129,11 @@
       this.build();
       this.wire();
       this.setStyle(this.style);
-      this.setTab('today');
+      this.setTab(this.tab);
       this.lastFrame = performance.now(); this.lastNow = H.now();
       H.on(() => this.placeChanged()); this.placeChanged();
       this.fit(); addEventListener('resize', () => this.fit());
+      if (opts.fit && 'ResizeObserver' in window) new ResizeObserver(() => this.fit()).observe(root.parentElement);
       if ('IntersectionObserver' in window) new IntersectionObserver((es) => { this.visible = es[0].isIntersecting; }).observe(root);
       requestAnimationFrame((t) => this.frame(t));
     }
@@ -225,7 +226,8 @@
     }
 
     fit() {
-      const avail = Math.min(innerHeight * 0.86, 780) / HT, k = Math.max(0.5, Math.min(avail, (innerWidth - 40) / W, 0.9));
+      const avail = Math.min(innerHeight * 0.86, 780) / HT, k = this.opts.fit ? this.opts.fit() : Math.max(0.5, Math.min(avail, (innerWidth - 40) / W, 0.9));
+      if (!k) return;
       this.k = k; this.root.style.setProperty('--pk', k.toFixed(4));
     }
     local(ev, el) { const b = el.getBoundingClientRect(), k = b.width / (el._w || el.clientWidth || 1); return [(ev.clientX - b.left) / k, (ev.clientY - b.top) / k]; }
@@ -292,6 +294,7 @@
       const d = H.today(), time = ts / 1000;
       this.steady = H.paletteAt(new Date(Math.floor(now / 60000) * 60000), d);
       this.drawIsland(now, d, time);
+      this.root.style.setProperty('--tint', C(this.steady.accent));
       if (this.tab === 'today') this.drawToday(dt, now, d, time);
       else if (this.tab === 'niyyah') this.drawNiyyah(dt, now, d, time);
       else if (this.tab === 'tasbih') this.drawTasbih(dt);
@@ -313,7 +316,7 @@
 
     slowText(now, d) {
       setText(this.el.clock, H.time(now).replace(/\s?[AP]M$/i, ''));
-      const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric', timeZone: S.place.tz });
+      const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', timeZone: S.place.tz });
       setText($('.ph-hijri', this.root), f.format(now));
       if (this.tab === 'sunnah') this.renderSunnah();
     }
@@ -375,13 +378,16 @@
       this.stage = new H.Canvas($('.ph-stage', p)); this.bar = new H.Canvas($('.ph-bar', p));
       this.groundC = document.createElement('canvas');
       const list = $('.ph-times', p);
-      list.innerHTML = H.KINDS.map((k) => `<li data-k="${k}"><button type="button"><i>${H.icon(H.SYMBOL[k])}</i><span>${H.TITLE[k]}</span><time></time><em></em></button></li>`).join('');
+      list.innerHTML = H.KINDS.map((k) => `<li data-k="${k}"><button type="button"><i>${H.icon(H.SYMBOL[k])}</i><span>${H.TITLE[k]}</span><em></em><time></time></button></li>`).join('');
       this.rows = [...list.children];
-      // Tap a time: the sun glides there and back.
-      this.rows.forEach((li) => li.querySelector('button').addEventListener('click', () => {
-        H.feel.click(0.4); this.scrub.pinned = li.dataset.k; clearTimeout(this._pin);
-        this._pin = setTimeout(() => { this.scrub.pinned = null; }, 2600);
-      }));
+      // Hold a time: the sun glides there, and back when you let go.
+      this.rows.forEach((li) => {
+        const b = li.querySelector('button');
+        b.addEventListener('pointerdown', (ev) => { b.setPointerCapture(ev.pointerId); H.feel.click(0.4); this.scrub.pinned = li.dataset.k; });
+        for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, () => { if (this.scrub.pinned === li.dataset.k) this.scrub.pinned = null; });
+        b.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') this.scrub.pinned = li.dataset.k; });
+        b.addEventListener('keyup', () => { this.scrub.pinned = null; });
+      });
       const st = this.stage.el;
       st.addEventListener('pointerdown', (ev) => { st.setPointerCapture(ev.pointerId); this.scrub.grabbed = true; this.scrub.pinned = null; this.scrub.x = this.local(ev, st)[0]; H.feel.click(0.45); });
       st.addEventListener('pointermove', (ev) => { if (this.scrub.grabbed) this.scrub.x = this.local(ev, st)[0]; });
@@ -444,11 +450,11 @@
       H.drawPathLines(ctx, path, d, pal.accent);
       if (s.active) {
         const m = s.snapped, text = m ? `${m === 'lastThird' ? 'Last third' : m === 'midnight' ? 'Midnight' : H.TITLE[m]} · ${H.time(t)}` : H.time(t);
-        ctx.font = `${m ? 600 : 500} 13px ${ROUNDED()}`;
-        const tw = ctx.measureText(text).width + (m ? 18 : 0), half = tw / 2 + 2;
-        const lx = Math.min(Math.max(sx, half), SW - half), ly = Math.max(11, sy - 21);
-        if (m) { ctx.fillStyle = 'rgba(255,255,255,.16)'; capsule(ctx, lx - tw / 2, ly - 10, tw, 20); ctx.fill(); }
-        ctx.fillStyle = m ? '#fff' : 'rgba(255,255,255,.8)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, lx, ly + 0.5);
+        ctx.font = `${m ? 600 : 500} 12px ${ROUNDED()}`;
+        const tw = ctx.measureText(text).width + (m ? 16 : 0), half = tw / 2 + 2;
+        const lx = Math.min(Math.max(sx, half), SW - half), ly = Math.max(9, sy - 21);
+        if (m) { ctx.fillStyle = 'rgba(255,255,255,.16)'; capsule(ctx, lx - tw / 2, ly - 10, tw, 20); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 0.75; ctx.stroke(); }
+        ctx.fillStyle = m ? '#fff' : 'rgba(255,255,255,.85)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, lx, ly + 0.5);
       }
       H.drawOrb(ctx, sx, sy, rise, pal, H.moonPhase(t), s.grabbed, !!s.snapped, 14);
       ctx.restore();
@@ -458,22 +464,20 @@
       H.glowBar(bctx, 1, 4.5, W - 42, 3, H.progress(tw, t), accent, { track: 0.16 });
       setText($('.ph-eyebrow', p), this.arrival ? `${H.TITLE[this.arrival]} has begun` : 'Prayer Times');
       setText($('.ph-title', p), s.snapped === 'lastThird' ? 'Last third' : s.snapped === 'midnight' ? 'Midnight' : tw.title);
-      if (s.active) {
-        const [n, u] = splitTime(t); setText($('.ph-num', p), n); setText($('.ph-unit', p), u);
-        const a = Math.round((t - now) / 1000), abs = Math.abs(a) * 1000;
-        setText($('.ph-ends', p), Math.abs(a) < 60 ? 'Now' : a > 0 ? `In ${H.span(abs)}` : `${H.span(abs)} ago`);
-      } else {
-        setText($('.ph-num', p), H.span(win.end - now)); setText($('.ph-unit', p), win.isWaiting ? 'away' : 'left');
-        setText($('.ph-ends', p), `${win.isWaiting ? 'Begins' : 'Ends'} at ${H.time(win.end)}`);
+      if (s.time) { setText($('.ph-num', p), H.time(t)); setText($('.ph-unit', p), ''); }
+      else {
+        setText($('.ph-num', p), win.end - now < 60000 ? '1m' : H.span(win.end - now)); setText($('.ph-unit', p), win.isWaiting ? 'away' : 'left');
       }
+      setText($('.ph-ends', p), `${tw.isWaiting ? 'Begins' : 'Ends'} at ${H.time(tw.end)}`);
       p.style.setProperty('--accent', C(this.steady.accent));
       // The six times.
       const current = win.isWaiting ? null : win.kind;
       for (const li of this.rows) {
         const k = li.dataset.k, at = d.times[k];
-        setText(li.querySelector('time'), H.shortTime(at));
+        const day = win.isWaiting && now > d.times.fajr ? d.tomorrow : d.times;
+        setText(li.querySelector('time'), H.time(day[k]));
         li.classList.toggle('current', k === current);
-        li.classList.toggle('past', at < now && k !== current && !(win.isWaiting && k === 'isha'));
+        li.classList.toggle('past', !win.isWaiting && day[k] < now && k !== current);
         li.classList.toggle('shown', s.active && (s.snapped === k));
       }
     }
@@ -494,10 +498,11 @@
       $('.ph-more', p).addEventListener('click', () => { H.feel.click(0.4); n.extend(H.now()); });
       $('.ph-done', p).addEventListener('click', () => { H.feel.click(0.4); n.done(); });
       const sc = this.nscene.el;
-      const choose = (ev) => { const [x] = this.local(ev, sc); n.choose(H.clamp((x - 36) / (W - 72))); this.dragged = true; };
+      try { this.knowsSun = localStorage.getItem('halo.knowsSun') === '1'; } catch (e) {}
+      const choose = (ev) => { const [x] = this.local(ev, sc); n.choose(H.clamp((x - 28) / (W - 56))); this.dragged = true; };
       sc.addEventListener('pointerdown', (ev) => { if (n.session || n.finished) return; sc.setPointerCapture(ev.pointerId); this.ndrag = true; choose(ev); });
       sc.addEventListener('pointermove', (ev) => { if (this.ndrag) choose(ev); });
-      for (const k of ['pointerup', 'pointercancel']) sc.addEventListener(k, () => { this.ndrag = false; });
+      for (const k of ['pointerup', 'pointercancel']) sc.addEventListener(k, () => { if (this.ndrag) { this.knowsSun = true; try { localStorage.setItem('halo.knowsSun', '1'); } catch (e) {} } this.ndrag = false; });
       this.niyyahUI();
     }
     niyyahChanged() { this.niyyahUI(); }
@@ -513,12 +518,12 @@
       setText($('.ph-title', p), run ? run.text || 'Niyyah' : 'Set an intention');
       const f = $('.ph-field', p); if (document.activeElement !== f && f.value !== n.text) f.value = n.text;
     }
-    arcPoint(f) { const hz = 158 * 0.64; return [36 + (W - 72) * f, hz - (hz - 14) * Math.sin(Math.PI * H.clamp(f))]; }
+    arcPoint(f) { const hz = 158 * 0.64; return [28 + (W - 56) * f, NTOP + hz - (hz - 14) * Math.sin(Math.PI * H.clamp(f))]; }
     drawNiyyah(dt, now, d, time) {
       const p = this.pages.niyyah, n = this.niyyah, run = n.session || n.finished, warmth = n.warmth;
       // HaloSky with the candle's warmth rising from below.
       const bg = p._bg.fit(W, HT);
-      H.drawSky(bg, W, HT, this.steady, 0, time);
+      H.drawStarSky(bg, W, HT, this.steady, time, 0);
       if (warmth > 0.001) {
         const nb = H.niyyahPalette(1).skyBottom, g = bg.createLinearGradient(0, 0, 0, HT);
         g.addColorStop(0, C(nb, 0)); g.addColorStop(0.3, C(nb, 0.1 * warmth)); g.addColorStop(0.7, C(nb, 0.5 * warmth)); g.addColorStop(1, C(nb, 0.12 * warmth));
@@ -533,48 +538,48 @@
         const cc = this.candleC.fit(W - 40, 9); H.candleBar(cc, 1, 4.5, W - 42, 3, n.finished ? 1 : n.progressAt(now) || 0, { pulse: n.pulse.get() });
       }
       // The scene: the city sleeps, the candle wakes it.
-      const SH = 158, ctx = this.nscene.fit(W, SH), hz = SH * 0.64;
+      const SH = 158, ctx = this.nscene.fit(W, SH + NTOP), hz = NTOP + SH * 0.64;
       this.nsun.set(n.sun(now), this.ndrag ? 0.2 : 0.6);
       const f = this.nsun.get(), [ox, oy] = this.arcPoint(f);
-      const pal = H.paletteMix(this.steady, H.niyyahPalette(warmth), 1);
-      this.drawGround(ctx, 0, 0, W, hz, pal, { time, orbX: ox, orbAbove: true, seed: d.day, wake: warmth, wakeAlpha: 1 });
       const heat = n.heat();
       if (heat > 0.003) {
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = heat; ctx.translate(W / 2, hz); ctx.scale(1, 220 / 460 * 1.6);
-        const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 230);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = heat; ctx.translate(W / 2, hz); ctx.scale(1.15, 0.5 + 0.25 * heat);
+        const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 220);
         rg.addColorStop(0, '#FFC068'); rg.addColorStop(0.33, 'rgba(255,122,34,.55)'); rg.addColorStop(0.66, 'rgba(208,74,20,.22)'); rg.addColorStop(1, 'rgba(208,74,20,0)');
         ctx.fillStyle = rg; ctx.fillRect(-240, -240, 480, 480); ctx.restore();
       }
+      this.drawGround(ctx, 0, 0, W, hz, this.steady, { time, orbX: ox, orbAbove: true, seed: d.day, wake: warmth, wakeAlpha: 1 });
       const arc = (to) => { const q = new Path2D(), k = Math.max(1, Math.round(90 * to)); for (let i = 0; i <= k; i++) { const [x, y] = this.arcPoint((to * i) / k); i ? q.lineTo(x, y) : q.moveTo(x, y); } return q; };
       ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1; ctx.stroke(arc(1));
       if (f > 0.001) {
-        ctx.save(); ctx.shadowColor = 'rgba(255,128,36,.8)'; ctx.shadowBlur = 8; ctx.strokeStyle = H.LAVA_RIM; ctx.lineWidth = 2.6; ctx.stroke(arc(f));
-        ctx.shadowBlur = 0; ctx.strokeStyle = H.LAVA_CORE; ctx.lineWidth = 1.2; ctx.stroke(arc(f)); ctx.restore();
+        ctx.save(); ctx.shadowColor = 'rgba(255,128,36,.8)'; ctx.shadowBlur = 8; ctx.strokeStyle = H.LAVA_RIM; ctx.lineWidth = 2.4; ctx.stroke(arc(f));
+        ctx.shadowBlur = 0; ctx.strokeStyle = H.LAVA_CORE; ctx.lineWidth = 1.1; ctx.stroke(arc(f)); ctx.restore();
       }
       // The prayers inside the intention's time: "Asr in 2h 5m".
       const start = run ? new Date(run.start) : now, length = run ? run.length : n.minutes * 60000, reach = run ? 1 : n.reach;
       if (reach > 0) {
         for (const s of H.prayersBetween(start, new Date(start.getTime() + length))) {
           const [x, y] = this.arcPoint((reach * (s.time - start)) / length);
-          ctx.fillStyle = 'rgba(255,255,255,.95)'; capsule(ctx, x - 0.75, y - 5, 1.5, 10); ctx.fill();
-          const away = s.time - now, label = `${H.TITLE[s.kind]} ${away > 0 ? 'in ' + H.span(away) : H.span(-away) + ' ago'}`;
-          ctx.font = `500 13px ${ROUNDED()}`; const lw = ctx.measureText(label).width;
-          const lx = H.clamp(x + (x < W / 2 ? 14 : -14), lw / 2 + 16, W - lw / 2 - 16);
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 3;
+          ctx.fillStyle = 'rgba(255,255,255,.9)'; capsule(ctx, x - 0.75, y - 4.5, 1.5, 9); ctx.fill();
+          const into = Math.round((s.time - start) / 60000), label = `${H.TITLE[s.kind]} in ${into >= 60 ? Math.floor(into / 60) + 'h' + (into % 60 ? ' ' + (into % 60) + 'm' : '') : into + 'm'}`;
+          ctx.font = `400 13px ${ROUNDED()}`;
+          const lx = 12 + (x - 12) + H.clamp((W / 2 - x) * 0.6, -62, 62);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 3;
           ctx.fillText(label, lx, y + 24); ctx.shadowBlur = 0;
         }
       }
-      if (!run && !this.dragged) {
-        ctx.font = `500 13px ${ROUNDED()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.6)';
-        ctx.fillText('Drag the sun to set how long', Math.max(20, ox - 10), oy - 16);
+      if (!run && !this.ndrag && !this.knowsSun) {
+        ctx.font = `400 13px ${ROUNDED()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.7)';
+        ctx.fillText('Drag the sun to set how long', W / 2, NTOP - 12);
       }
       H.drawOrb(ctx, ox, oy, 1, H.niyyahPalette(warmth), 0, !!this.ndrag, false, 14);
       // The hold: molten light fills the card; ending drains it.
       const hold = $('.ph-hold', p), hw = hold.clientWidth || W - 40, hh = hold.clientHeight || 64, hc = this.holdC.fit(hw, hh);
       if (!n.session && n.level > 0) H.drawMolten(hc, hw, hh, n.level, time);
       else if (n.session && !n.blessing && n.holding) {
-        const held = n.held, g = hc.createLinearGradient(0, 0, hw, 0);
-        g.addColorStop(0, '#F56A18'); g.addColorStop(1, '#FFB347'); hc.fillStyle = g; hc.globalAlpha = 0.9; hc.fillRect(0, 0, hw * held, hh);
+        const l = n.held, g = hc.createLinearGradient(0, 0, hw, 0), e = (a) => `rgba(245,106,24,${a})`;
+        g.addColorStop(0, e(0.6 * Math.min(1, l * 1.6))); g.addColorStop(Math.max(0.01, l * 0.7), e(0.42 * l)); g.addColorStop(Math.min(1, Math.max(0.02, l * 1.25)), e(0));
+        hc.fillStyle = g; hc.fillRect(0, 0, hw, hh);
       } else if (n.blessing) H.drawMolten(hc, hw, hh, 1, time);
     }
 
@@ -583,7 +588,7 @@
       const p = this.pages.tasbih, cv = $('.ph-art', p);
       const t = (this.tas = { page: p, cv, sky: $('.ph-sky', p), style: 'water', w: W, h: HT });
       t.sx = t.sky.getContext('2d');
-      t.lens = new H.Lens(cv, H.SHADERS.TASBIH, ['close', 'light', 'heights', 'drops', 'dropCount']);
+      t.lens = null; // made when first shown, so hidden phones hold no WebGL context
       t.moon = null; // the moon has its own lens, made when first shown
       t.count = new Count(() => this.tasbihText());
       t.wave = new Float64Array(N); t.vel = new Float64Array(N); t.H = new Float32Array(81); t.B = new Float32Array(48);
@@ -639,6 +644,7 @@
       if (a.cv.width === 0 || a.cv.width === 300) this.sizeArt(a);
       H.drawStarSky(a.sx, W, HT, this.steady, t, 0);
       const full = c.growth(t), light = H.qiblaColour(full);
+      if (!a.lens) a.lens = new H.Lens(a.cv, H.SHADERS.TASBIH, ['close', 'light', 'heights', 'drops', 'dropCount']);
       if (a.style === 'moon') {
         if (!a.moonLens) {
           a.moonCv = document.createElement('canvas');
@@ -691,7 +697,7 @@
       const p = this.pages.qibla, cv = $('.ph-art', p);
       const q = (this.qib = { page: p, cv, sky: $('.ph-sky', p), heading: 0, angle: 0, vel: 0, close: 0, locked: false, lockedAt: -9, lastClick: 0, clickAt: null });
       q.sx = q.sky.getContext('2d');
-      q.lens = new H.Lens(cv, H.SHADERS.QIBLA, ['centre', 'R', 'angle', 'grow', 'sway', 't', 'close', 'light']);
+      q.lens = null;
       this.qibla = q;
       let from = null, x0 = 0;
       cv.addEventListener('pointerdown', (ev) => { cv.setPointerCapture(ev.pointerId); from = q.heading; x0 = this.local(ev, cv)[0]; H.feel.on = true; });
@@ -736,6 +742,7 @@
       const R = Math.min(W, ah) * (0.235 - 0.05 * grow);
       const cx = W / 2 - Math.sin(q.angle) * R * grow / 2, cy = top + ah / 2 + Math.cos(q.angle) * R * grow / 2;
       H.drawStarSky(q.sx, W, HT, this.steady, time, q.heading);
+      if (!q.lens) q.lens = new H.Lens(q.cv, H.SHADERS.QIBLA, ['centre', 'R', 'angle', 'grow', 'sway', 't', 'close', 'light']);
       const light = H.qiblaColour(q.close);
       q.lens.draw(q.sky, W, HT, (gl, U) => {
         gl.uniform2f(U.centre, cx, cy); gl.uniform1f(U.R, R); gl.uniform1f(U.angle, q.angle); gl.uniform1f(U.grow, grow);
@@ -772,14 +779,16 @@
         });
       }
       // The week, each day a ring of the counted prayers.
-      const counted = SUNNAH.filter((s) => !s.extra && !s.ramadan).map((s) => s.id);
-      const days = [], noon = new Date(now); const wd = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: S.place.tz }).format(now);
-      const back = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(wd);
-      for (let i = 0; i < 7; i++) { const t = new Date(noon.getTime() + (i - back) * 86400000); const k = this.dayKey(t); days.push({ k, letter: 'SMTWTFS'[i], today: i === back, future: i > back, v: (all[k] || []).filter((x) => counted.includes(x)).length / counted.length }); }
-      const week = $('.ph-week', p), ws = days.map((x) => x.v.toFixed(3)).join() + back;
+      const counted = SUNNAH.filter((s) => !s.extra).map((s) => s.id), days = [];
+      const letter = new Intl.DateTimeFormat('en-US', { weekday: 'narrow', timeZone: S.place.tz });
+      for (let i = 6; i >= 0; i--) {
+        const t = new Date(now.getTime() - i * 86400000), k = this.dayKey(t), cs = counted.filter((x) => x !== 'taraweeh' || this.ramadan(t));
+        days.push({ letter: letter.format(t), today: i === 0, v: (all[k] || []).filter((x) => cs.includes(x)).length / cs.length });
+      }
+      const week = $('.ph-week', p), ws = days.map((x) => x.letter + x.v.toFixed(3)).join();
       if (week._sig !== ws) {
         week._sig = ws;
-        week.innerHTML = days.map((x) => `<span class="${x.today ? 'today' : ''}"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" class="tr"/><circle cx="16" cy="16" r="14" class="fl" pathLength="100" stroke-dasharray="${(x.v * 100).toFixed(2)} 100" ${x.v ? '' : 'opacity="0"'}/></svg><small>${x.letter}</small></span>`).join('');
+        week.innerHTML = days.map((x) => `<span class="${x.today ? 'today' : ''}"><small>${x.letter}</small><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" class="tr"/><circle cx="16" cy="16" r="14" class="fl" pathLength="100" stroke-dasharray="${(x.v * 100).toFixed(2)} 100" ${x.v ? '' : 'opacity="0"'}/></svg></span>`).join('');
       }
     }
     toggleSunnah(id) {
@@ -798,10 +807,8 @@
       if (focus) { const a = s.querySelector(`[data-id="${focus}"]`); if (a) setTimeout(() => a.scrollIntoView({ block: 'start', behavior: H.reduced ? 'auto' : 'smooth' }), 360); }
     }
     drawSunnah(now, d, time) {
-      const p = this.pages.sunnah, bg = p._bg.fit(W, HT * 0.6);
-      H.drawSky(bg, W, HT * 0.6, this.steady, 0, time);
-      const k = bg.createLinearGradient(0, 0, 0, HT * 0.6); k.addColorStop(0, 'rgba(0,0,0,0)'); k.addColorStop(0.4, 'rgba(0,0,0,.3)'); k.addColorStop(1, '#000');
-      bg.fillStyle = k; bg.fillRect(0, 0, W, HT * 0.6);
+      const p = this.pages.sunnah;
+      if (time - (this._snnSky || 0) > 0.05) { this._snnSky = time; H.drawStarSky(p._bg.fit(W, HT), W, HT, this.steady, time, 0); }
       p.style.setProperty('--accent', C(this.steady.accent));
     }
   }
