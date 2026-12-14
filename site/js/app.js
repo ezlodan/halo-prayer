@@ -149,7 +149,14 @@
     if (q.has('solid')) n.glass = false;
     if (q.has('water')) n.waterfront = true;
     if (q.get('city') && H.city(q.get('city'))) H.setPlace(fromCity(H.city(q.get('city')), false));
-    if (q.get('at')) { const [hh, mm] = q.get('at').split(':').map(Number); const d = H.today(); const base = new Date(d.times.dhuhr); const now = H.now(); const target = new Date(now); target.setTime(now.getTime()); const f = new Intl.DateTimeFormat('en-US', { timeZone: S.place.tz, hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(now); const ch = +f.find((x) => x.type === 'hour').value % 24, cm = +f.find((x) => x.type === 'minute').value; S.offset = ((hh - ch) * 60 + (mm - cm)) * 60000; H.recompute(); n.lastNow = H.now(); void base; void target; }
+    // ?at=HH:MM shows the page at that time of day in the place, for screenshots.
+    const at = /^(\d{1,2}):(\d{2})$/.exec(q.get('at') || '');
+    if (at) {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone: S.place.tz, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date());
+      const part = (t) => +parts.find((x) => x.type === t).value;
+      S.offset = ((+at[1] - part('hour')) * 60 + (+at[2] - part('minute'))) * 60000;
+      H.recompute(); n.lastNow = H.now(); if (H.phone) H.phone.lastNow = H.now();
+    }
   }
   start();
 })();
