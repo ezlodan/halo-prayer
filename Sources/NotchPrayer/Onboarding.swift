@@ -340,7 +340,7 @@ struct OnboardingView: View {
                 .foregroundStyle(.white.opacity(0.65))
                 .opacity(sub)
         }
-        .shadow(color: .black.opacity(0.3), radius: 12)
+        .shadow(color: .black.opacity(0.25), radius: 9)
         .scaleEffect(1 - 0.14 * drift)
         .opacity(appear)
         .offset(y: 5 * (1 - appear))

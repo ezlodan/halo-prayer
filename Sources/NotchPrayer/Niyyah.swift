@@ -108,7 +108,7 @@ final class NiyyahModel: ObservableObject {
         // The light stays up, full, until its pulse has faded; then the notch opens.
         isFinishing = true
         // The card empties with the pulse.
-        isHolding = false
+        letGo()
         holdBegins = true
         flow()
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.slowTime + Motion.fadeTime) { [weak self] in
@@ -167,9 +167,9 @@ final class NiyyahModel: ObservableObject {
 
     private var timer: Timer?
     private var lastStep: TimeInterval = 0
-    private var nextTap = 0.0
 
-    private var holdTime: Double { holdBegins ? 3 : 1.5 }
+    nonisolated static let beginTime = 3.0
+    private var holdTime: Double { holdBegins ? Self.beginTime : 1.5 }
     /// The hold lights a new one (rather than ending the one that's running).
     @Published private(set) var holdBegins = true
 
@@ -178,11 +178,17 @@ final class NiyyahModel: ObservableObject {
         isEditing = false
         isHolding = true
         holdBegins = session == nil
-        nextTap = held
+        // Pressed again before the light has settled, it carries on from there.
+        Haptics.startHold(holdBegins ? Haptics.kindling : Haptics.embers, from: held * holdTime)
         flow()
     }
 
-    func release() { isHolding = false }
+    func release() { letGo() }
+
+    private func letGo() {
+        isHolding = false
+        Haptics.stopHold()
+    }
 
     /// How far along the hold is: towards full when it begins one, towards empty when it ends one.
     private var held: Double { holdBegins ? level : 1 - level }
@@ -199,18 +205,13 @@ final class NiyyahModel: ObservableObject {
     }
 
     private func advance() {
-        let now = ProcessInfo.processInfo.systemUptime, dt = min(0.05, now - lastStep)
+        let now = ProcessInfo.processInfo.systemUptime, passed = now - lastStep, dt = min(0.05, passed)
         lastStep = now
         if isHolding {
             speed = (holdBegins ? 1 : -1) / holdTime
-            level = min(1, max(0, level + speed * dt))
-            // The taps gather and grow with the hold.
-            let h = held
-            if h >= nextTap {
-                Haptics.gather(Float(h))
-                nextTap = h + (0.2 - 0.14 * h) / holdTime
-            }
-            if h >= 1 { complete() }
+            // By the clock even if a frame was late, so it fills on the taps' beat.
+            level = min(1, max(0, level + speed * passed))
+            if held >= 1 { complete() }
         } else {
             // Let go, it settles where it belongs in a little under a second: full while a
             // niyyah runs, empty otherwise. Critically damped, so it eases out of the hold.
@@ -229,14 +230,14 @@ final class NiyyahModel: ObservableObject {
     private func stopTimer() { timer?.invalidate(); timer = nil; isFlowing = false }
 
     private func complete() {
-        isHolding = false
+        letGo()
         speed = 0
-        Haptics.complete()
         guard holdBegins else {
             // The card is empty and the city asleep again.
             withAnimation(Motion.slow) { session = nil; reset() }
             return
         }
+        Haptics.ignite()
         burstAt = Date()
         isBlessing = true
         withAnimation(Motion.slow) { begin() }
@@ -521,8 +522,7 @@ private struct HoldCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             }
             label(isRunning, .white)
-                .shadow(color: Color(hex: 0x6A2204).opacity(0.85), radius: 2)
-                .shadow(color: .black.opacity(0.35), radius: 5)
+                .shadow(color: Color(hex: 0x6A2204).opacity(0.35), radius: 2.5)
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("canvas")) } action: { niyyah.cardFrame = $0 }
         .contentShape(Rectangle())
@@ -536,11 +536,11 @@ private struct HoldCard: View {
         VStack(spacing: 2) {
             Text(niyyah.isBlessing ? "Bismillah" : isRunning ? "Hold to end" : "Set your intention")
                 .font(.system(size: isRunning ? 13 : 15, weight: .semibold, design: .rounded))
-                .foregroundStyle(color.opacity(isRunning ? 0.85 : 1))
+                .foregroundStyle(color)
             if !isRunning && !niyyah.isBlessing {
                 Text("Hold to begin")
                     .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(color.opacity(0.7))
+                    .foregroundStyle(color.opacity(0.85))
             }
         }
         .contentTransition(.opacity)
@@ -650,7 +650,7 @@ struct PrayerStops: View {
                         .foregroundStyle(.white.opacity(0.75))
                 }
                 .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.5), radius: 2)
+                .shadow(color: .black.opacity(0.3), radius: 1.5)
                 .fixedSize()
                 .position(x: centres[i], y: row + 12)
             }
