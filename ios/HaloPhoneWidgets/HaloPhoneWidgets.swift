@@ -80,7 +80,7 @@ struct SunnahEntryView: View {
 
     private func title(_ data: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(SunnahWords.progress(data.done, of: data.total))
+            Text("SUNNAH")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.7))
             Text("Today").font(.system(size: 22, weight: .bold, design: .rounded))

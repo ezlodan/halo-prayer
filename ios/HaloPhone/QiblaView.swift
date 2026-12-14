@@ -162,17 +162,16 @@ struct QiblaScreen: View {
                 .allowsHitTesting(false)
 
                 VStack(spacing: 0) {
-                    header
-                        .padding(.horizontal, 20)
-                        .padding(.top, 14)
+                    ScreenHeader(tab: .qibla, title: "Face Makkah")
+                        .padding(.horizontal, HaloLayout.margin)
                     // The drop's place, centred in the space between the title and the readout.
                     Color.clear
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     // Where the drop sits on screen, for the lens drawn in the sky behind.
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dropArea = $0 }
                     readout
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 24)
+                        .padding(.horizontal, HaloLayout.margin)
+                        .padding(.bottom, HaloLayout.bottom)
                 }
             }
             .frame(width: g.size.width, height: g.size.height)
@@ -195,22 +194,6 @@ struct QiblaScreen: View {
         .onChange(of: delta) { _, d in if visible, let d { fluid.turn(to: d) } }
     }
 
-    /// As Find My: a small label and the place as the title.
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("QIBLA")
-                    .font(.fit(12, .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-                Text("Makkah")
-                    .font(.fit(30, .bold))
-                    .foregroundStyle(.white)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer()
-        }
-    }
-
     /// As Find My's distance and direction: the turn large, which way dimmer, then how far.
     private var readout: some View {
         VStack(alignment: .center, spacing: 4) {
@@ -220,29 +203,29 @@ struct QiblaScreen: View {
                 // Two lines either way, so the drop above never shifts as the words change.
                 VStack(spacing: 0) {
                     Text(facing ? "Ahead" : "\(a)°")
-                        .font(.system(size: 76, weight: .regular, design: .rounded))
+                        .font(HaloType.number)
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .contentTransition(.numericText(value: facing ? 0 : Double(a)))
                     Text(facing ? "facing the Qibla" : delta > 0 ? "to your right" : "to your left")
-                        .font(.fit(22, .regular))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .font(HaloType.unit)
+                        .foregroundStyle(.quiet)
                         .contentTransition(.opacity)
                 }
                 Text("\(distance()) to the Kaaba")
-                    .font(.fit(15, .medium))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .font(HaloType.detail)
+                    .foregroundStyle(.quiet)
                     .padding(.top, 6)
                 if compass.heading == nil {
-                    Text("No compass here. Drag to turn.")
-                        .font(.fit(12, .medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                    Text("No compass. Drag to turn.")
+                        .font(HaloType.detail)
+                        .foregroundStyle(.quiet)
                         .padding(.top, 2)
                 }
             } else {
-                Text("Set your city to find the Qibla.")
-                    .font(.fit(17, .medium))
-                    .foregroundStyle(.white.opacity(0.7))
+                Text("Choose a city in Settings to find the Qibla.")
+                    .font(HaloType.body)
+                    .foregroundStyle(.quiet)
             }
         }
         .multilineTextAlignment(.center)
