@@ -1,0 +1,52 @@
+# Halo for iPhone: the app with its home screen and lock screen widgets.
+# `cd ios && xcodegen` makes HaloPhone.xcodeproj. It shares the Mac app's prayer maths, palettes,
+# sky, landscape and skylines (../Sources/Shared) and its Sunnah widget's data and tick
+# (../Sources/HaloWidget).
+name: HaloPhone
+options:
+  bundleIdPrefix: com.weeklybuild
+  deploymentTarget: { iOS: "17.0" }
+packages:
+  adhan-swift: { url: https://github.com/batoulapps/adhan-swift.git, from: 1.4.0 }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    TARGETED_DEVICE_FAMILY: "1"
+    HALO_APP_GROUP: group.com.weeklybuild.halo.phone
+targets:
+  HaloPhone:
+    type: application
+    platform: iOS
+    sources:
+      - HaloPhone
+      - PhoneShared
+      - ../Sources/Shared
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.weeklybuild.halo.phone
+      PRODUCT_NAME: Halo
+      INFOPLIST_FILE: Support/Info.plist
+      CODE_SIGN_ENTITLEMENTS: Support/HaloPhone.entitlements
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - { package: adhan-swift, product: Adhan }
+      - target: HaloPhoneWidgets
+  HaloPhoneWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - HaloPhoneWidgets
+      - PhoneShared
+      - ../Sources/Shared
+      - { path: ../Sources/HaloWidget, excludes: [HaloWidgetBundle.swift] }
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.weeklybuild.halo.phone.widgets
+      INFOPLIST_FILE: Support/Widgets-Info.plist
+      CODE_SIGN_ENTITLEMENTS: Support/HaloPhoneWidgets.entitlements
+      APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - { package: adhan-swift, product: Adhan }
+schemes:
+  HaloPhone: { build: { targets: { HaloPhone: all } }, run: { config: Debug } }

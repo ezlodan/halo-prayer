@@ -38,7 +38,9 @@ enum PrayerKind: String, CaseIterable, Identifiable {
 }
 
 struct DaySchedule: Equatable {
+    /// Midnight that starts the day, in the place's time zone.
     let day: Date
+    let zone: TimeZone
     let times: [PrayerKind: Date]
     /// Start of the last third of the night that follows this day.
     let lastThird: Date?
@@ -51,11 +53,13 @@ struct DaySchedule: Equatable {
 
     subscript(kind: PrayerKind) -> Date { times[kind]! }
 
-    init?(day: Date, coordinates: Coordinates, params: CalculationParameters) {
-        let cal = Calendar(identifier: .gregorian)
+    init?(day: Date, coordinates: Coordinates, params: CalculationParameters, zone: TimeZone = .current) {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
         let comps = cal.dateComponents([.year, .month, .day], from: day)
         guard let p = PrayerTimes(coordinates: coordinates, date: comps, calculationParameters: params) else { return nil }
         self.day = day
+        self.zone = zone
         self.times = [
             .fajr: p.fajr, .sunrise: p.sunrise, .dhuhr: p.dhuhr,
             .asr: p.asr, .maghrib: p.maghrib, .isha: p.isha,

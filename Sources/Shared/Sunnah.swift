@@ -48,10 +48,16 @@ struct SunnahDay {
     /// The schedule of the calendar day `now` falls in.
     let schedule: DaySchedule
 
-    /// The calendar day of the most recent Fajr.
+    /// The calendar day of the most recent Fajr where the prayers are, written as that date on this
+    /// device, so the log, the weekdays and the Hijri month all read it the same way.
     var day: Date {
-        let start = Calendar.current.startOfDay(for: now)
-        return now < schedule[.fajr] ? Calendar.current.date(byAdding: .day, value: -1, to: start)! : start
+        var there = Calendar(identifier: .gregorian)
+        there.timeZone = schedule.zone
+        var here = Calendar(identifier: .gregorian)
+        here.timeZone = .current
+        let date = there.dateComponents([.year, .month, .day], from: schedule.day)
+        let start = here.date(from: date).map(here.startOfDay) ?? schedule.day
+        return now < schedule[.fajr] ? here.date(byAdding: .day, value: -1, to: start)! : start
     }
 
     static func isRamadan(_ day: Date) -> Bool { Ramadan.contains(day) }
