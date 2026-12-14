@@ -8,40 +8,58 @@ struct RootTabs: View {
     @AppStorage("tab") private var tab: HaloTab = .today
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    enum HaloTab: String { case today, niyyah, tasbih, qibla, sunnah }
+    enum HaloTab: String {
+        case today, niyyah, tasbih, qibla, sunnah
+        var name: String { self == .today ? "Prayer Times" : rawValue.capitalized }
+    }
+
+    private func go(_ t: HaloTab) {
+        guard t != tab else { return }
+        TabFade.begin()
+        tab = t
+    }
 
     var body: some View {
         GeometryReader { outer in
             let top = outer.safeAreaInsets.top
             ZStack(alignment: .top) {
-                TabView(selection: Binding(get: { tab }, set: { t in if t != tab { Haptics.flip() }; tab = t })) {
+                TabView(selection: Binding(get: { tab }, set: { t in if t != tab { Haptics.flip() }; go(t) })) {
                     TodayScreen()
-                        .tabItem { TabLabel("Today", "sun.horizon.fill") }
+                        .tabItem { TabLabel(HaloTab.today.name, "sun.horizon.fill") }
                         .tag(HaloTab.today)
                     NiyyahScreen()
-                        .tabItem { TabLabel("Niyyah", "flame.fill") }
+                        .tabItem { TabLabel(HaloTab.niyyah.name, "flame.fill") }
                         .tag(HaloTab.niyyah)
                     TasbihScreen()
-                        .tabItem { TabLabel("Tasbih", "circle.hexagonpath.fill") }
+                        .tabItem { TabLabel(HaloTab.tasbih.name, "circle.hexagonpath.fill") }
                         .tag(HaloTab.tasbih)
                     QiblaScreen()
-                        .tabItem { TabLabel("Qibla", "location.north.fill") }
+                        .tabItem { TabLabel(HaloTab.qibla.name, "location.north.fill") }
                         .tag(HaloTab.qibla)
                     SunnahScreen()
-                        .tabItem { TabLabel("Sunnah", "checkmark.circle.fill") }
+                        .tabItem { TabLabel(HaloTab.sunnah.name, "checkmark.circle.fill") }
                         .tag(HaloTab.sunnah)
                 }
                 .tint(store.steadyPalette.accentColor)
                 .id(typeSize)      // redrawn when the reader changes their text size
 
-                IslandHalo(top: top) { withAnimation(Motion.standard) { tab = .today } }
+                IslandHalo(top: top) { go(.today) }
             }
         }
         .environment(\.colorScheme, .dark)
-        .onChange(of: niyyah.finishedAt) { _, f in if f != nil { tab = .niyyah } }
+        .onChange(of: niyyah.finishedAt) { _, f in if f != nil { go(.niyyah) } }
         .onAppear {
             // `-HaloTab tasbih|qibla|niyyah|sunnah|today` opens on that tab.
             if let t = UserDefaults.standard.string(forKey: "HaloTab").flatMap(HaloTab.init) { tab = t }
+            // `-HaloTabTour YES` walks through them all, for recording the change between tabs.
+            if UserDefaults.standard.bool(forKey: "HaloTabTour") {
+                Task { @MainActor in
+                    for t in [HaloTab.niyyah, .tasbih, .qibla, .sunnah, .today, .sunnah, .niyyah, .today] {
+                        try? await Task.sleep(nanoseconds: 1_200_000_000)
+                        go(t)
+                    }
+                }
+            }
         }
     }
 }
@@ -80,7 +98,7 @@ struct IslandHalo: View {
                     .frame(width: island.width + 30, height: island.maxY + 6)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: tap)
-                    .accessibilityLabel("Today")
+                    .accessibilityLabel("Prayer Times")
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .top)
         }
@@ -107,17 +125,16 @@ struct TodayScreen: View {
         GeometryReader { g in
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    topBar
-                        .padding(.horizontal, 20)
-                        .padding(.top, 8)
+                    header(t)
+                        .padding(.horizontal, HaloLayout.margin)
                     if let today = store.today {
                         hero(t: t, palette: palette)
-                            .padding(.horizontal, 20)
-                            .padding(.top, 22)
+                            .padding(.horizontal, HaloLayout.margin)
+                            .padding(.top, HaloLayout.section)
                         stage(today, palette: palette, width: g.size.width)
                             .padding(.top, 14)
                         times(today, accent: palette.accentColor)
-                            .padding(.horizontal, 20)
+                            .padding(.horizontal, HaloLayout.margin)
                             .padding(.top, 6)
                         Footer()
                             .frame(maxWidth: .infinity)
@@ -151,73 +168,49 @@ struct TodayScreen: View {
         .sheet(isPresented: $showPlace) { PlaceSheet().presentationDetents([.medium, .large]) }
     }
 
-    private var topBar: some View {
-        HStack {
-            Button {
-                Haptics.flip(); showPlace = true
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "location.fill").font(.fit(11, .semibold))
-                    Text(store.placeName).font(.fit(15, .semibold)).lineLimit(1)
-                }
-                .foregroundStyle(.white.opacity(0.85))
-                .padding(.horizontal, 14)
-                .frame(height: 44)
-                .background(GlassCapsule(interactive: true))
-            }
-            .buttonStyle(PressDim())
-            .accessibilityLabel("Place: \(store.placeName)")
-            Spacer()
-            SettingsButton(tab: .today)
-        }
-    }
-
-    /// The prayer as the title, the time left large beneath it, as Weather sets its temperature.
-    /// Between midnight and Fajr no prayer is open, so it reads "Fajr in 2h 42m".
-    private func hero(t: Date, palette: Palette) -> some View {
-        let held = scrub.isActive || scrub.time != nil
-        let window = store.window(at: t)
+    /// The prayer you're in, or while you hold the sun, the one at that time.
+    private func header(_ t: Date) -> some View {
         let title: String = {
             switch scrub.snapped {
             case .lastThird: return "Last third"
             case .midnight: return "Midnight"
-            default: return window.map { $0.isWaiting && !held ? "\($0.title) in" : $0.title } ?? ""
+            default: return store.window(at: t)?.title ?? ""
             }
         }()
-        let (big, small) = remaining(t, window: window)
-        let waiting = window?.isWaiting == true
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(store.arrival.map { "\($0.title) has begun".uppercased() } ?? (waiting ? "NEXT" : "NOW"))
-                .font(.fit(12, .semibold))
-                .foregroundStyle(.white.opacity(0.65))
-            Text(title)
-                .font(.fit(40, .bold))
+        return ScreenHeader(tab: .today, title: title, note: store.arrival.map { "\($0.title) has begun" }) {
+            Button {
+                Haptics.flip(); showPlace = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "location.fill").font(HaloType.detail)
+                    Text(store.placeName).font(HaloType.body).lineLimit(1)
+                }
                 .foregroundStyle(.white)
-                .contentTransition(.opacity)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(big)
-                    .font(.system(size: 64, weight: .light, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText())
-                Text(small)
-                    .font(.fit(22, .regular))
-                    .foregroundStyle(.white.opacity(0.6))
+                .padding(.horizontal, HaloLayout.card)
+                .frame(height: HaloLayout.button)
+                .background(GlassCapsule(interactive: true))
             }
-            .padding(.top, 2)
+            .buttonStyle(PressDim())
+            .frame(maxWidth: 170, alignment: .trailing)
+            .accessibilityLabel("Location: \(store.placeName)")
+        }
+    }
+
+    /// The time left, as large as Weather sets its temperature, its line, and when it ends.
+    private func hero(t: Date, palette: Palette) -> some View {
+        let window = store.window(at: t)
+        let (big, small) = remaining(t, window: window)
+        return VStack(alignment: .leading, spacing: 10) {
+            KeyNumber(number: big, unit: small)
             GlowBar(progress: window?.progress(at: t) ?? 0, color: palette.light(for: window), height: 3,
                     animated: !scrub.isActive && scrub.time == nil, pulse: store.pulse)
-                .padding(.top, 10)
             if let window {
                 Text(window.isWaiting ? "Begins at \(store.timeString(window.end))" : "Ends at \(store.timeString(window.end))")
-                    .font(.fit(13, .medium))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .padding(.top, 8)
+                    .font(HaloType.detail)
+                    .foregroundStyle(.quiet)
             }
         }
         .shadow(color: .black.opacity(0.25), radius: 8)
-        .animation(Motion.standard, value: title)
-        .accessibilityElement(children: .combine)
     }
 
     private func remaining(_ t: Date, window: PrayerWindow?) -> (String, String) {
@@ -225,7 +218,7 @@ struct TodayScreen: View {
         guard let window else { return ("", "") }
         let s = max(0, Int(window.end.timeIntervalSince(store.now)))
         let big = s < 60 ? "1m" : store.countdown(to: window.end)
-        return (big, window.isWaiting ? "" : "left")
+        return (big, window.isWaiting ? "away" : "left")
     }
 
     /// The sun's path over today's city, full width. Touch and drag to hold the sun.
@@ -262,11 +255,11 @@ struct TodayScreen: View {
                 let past = !waiting && day[kind] < store.now && !on
                 HStack(spacing: 14) {
                     Image(systemName: kind.symbol)
-                        .font(.fit(15, .semibold))
-                        .foregroundStyle(on ? accent : .white.opacity(0.55))
+                        .font(HaloType.body)
+                        .foregroundStyle(on ? accent : .quiet)
                         .frame(width: 24)
                     Text(kind.title)
-                        .font(.fit(17, on ? .semibold : .regular))
+                        .font(on ? HaloType.label : HaloType.body)
                         .foregroundStyle(.white.opacity(past ? 0.6 : 1))
                     Spacer()
                     if on {
@@ -274,7 +267,7 @@ struct TodayScreen: View {
                             .shadow(color: accent, radius: 4)
                     }
                     Text(store.timeString(day[kind]))
-                        .font(.fit(17, on ? .semibold : .regular))
+                        .font(on ? HaloType.label : HaloType.body)
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(past ? 0.6 : 1))
                 }
@@ -302,21 +295,16 @@ struct TodayScreen: View {
     }
 }
 
-/// The gear, the same on Today and Niyyah: the island's style first, then everything else.
+/// The gear: the same corner of every tab, the same sheet, the island's style first.
 struct SettingsButton: View {
     let tab: RootTabs.HaloTab
-    var size: CGFloat = 44
     @State private var shown = false
 
     var body: some View {
         Button {
             Haptics.flip(); shown = true
         } label: {
-            Image(systemName: "gearshape.fill")
-                .font(.fit(16, .medium))
-                .foregroundStyle(.white)
-                .frame(width: size, height: size)
-                .background(GlassSurface(shape: Circle(), interactive: true))
+            HeaderGlyph(symbol: "gearshape.fill")
         }
         .buttonStyle(PressDim())
         .accessibilityLabel("Settings")
@@ -328,7 +316,7 @@ struct SettingsButton: View {
     }
 }
 
-/// Halo's settings: the island's style and the quiet things, in a sheet from Today and Niyyah.
+/// Halo's settings: the island's style and the quiet things, in a sheet from any tab.
 struct SettingsSheet: View {
     @EnvironmentObject var store: PhoneStore
     @Environment(\.dismiss) private var dismiss
@@ -336,11 +324,12 @@ struct SettingsSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: HaloLayout.section) {
                     IslandSection()
                     SettingsSection()
                 }
-                .padding(16)
+                .padding(.horizontal, HaloLayout.margin)
+                .padding(.vertical, HaloLayout.top)
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -368,60 +357,28 @@ struct SunnahScreen: View {
         let accent = store.steadyPalette.accentColor
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                header
-                    .padding(.top, 14)
+                ScreenHeader(tab: .sunnah, title: "Extra prayers") {
+                    Button {
+                        Haptics.flip(); showReasons = true
+                    } label: {
+                        HeaderGlyph(symbol: "info")
+                    }
+                    .buttonStyle(PressDim())
+                    .accessibilityLabel("Why they matter")
+                }
                 if let moment = store.sunnahDay {
                     SunnahSection(moment: moment, accent: accent)
-                        .padding(.top, 18)
-                    Text("Touch and hold a prayer for why it matters.")
-                        .font(.fit(13, .regular))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 14)
-                        .padding(.bottom, 24)
+                        .padding(.top, HaloLayout.section)
+                        .padding(.bottom, HaloLayout.bottom)
                 } else {
                     EmptyLocationView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, HaloLayout.margin)
         }
         .background(HaloSky())
         .sheet(isPresented: $showReasons) {
             SunnahReferenceSheet(items: store.sunnahDay.map { SunnahDay.items(on: $0.day) } ?? [])
         }
-    }
-
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(progress)
-                    .font(.fit(12, .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .contentTransition(.numericText())
-                Text("Today")
-                    .font(.fit(30, .bold))
-                    .foregroundStyle(.white)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer()
-            Button {
-                Haptics.flip(); showReasons = true
-            } label: {
-                Image(systemName: "info")
-                    .font(.fit(17, .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .background(GlassSurface(shape: Circle(), interactive: true))
-            }
-            .buttonStyle(PressDim())
-            .accessibilityLabel("Why the sunnah")
-        }
-    }
-
-    private var progress: String {
-        guard let day = store.sunnahDay?.day else { return "SUNNAH" }
-        let counted = SunnahDay.items(on: day).filter(\.counts)
-        let n = counted.filter(sunnah.log.done(on: day).contains).count
-        return SunnahWords.progress(n, of: counted.count)
     }
 }

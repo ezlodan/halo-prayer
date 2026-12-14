@@ -1,7 +1,7 @@
 import Adhan
 import SwiftUI
 
-/// Place and method on their own, from the place's name on Today.
+/// Place and method on their own, from the location on Prayer Times.
 struct PlaceSheet: View {
     @EnvironmentObject var store: PhoneStore
     @Environment(\.dismiss) private var dismiss
@@ -33,7 +33,7 @@ struct PlaceForm: View {
 
     var body: some View {
         Form {
-            Section("Place") {
+            Section("Location") {
                 HStack {
                     Text(store.placeName)
                     Spacer()
@@ -48,7 +48,7 @@ struct PlaceForm: View {
                     store.useCurrentLocation()
                     done()
                 } label: { Label("Use current location", systemImage: "location.fill") }
-                if failed { Text("Couldn’t find that place.").foregroundStyle(.secondary) }
+                if failed { Text("No city by that name.").foregroundStyle(.secondary) }
             }
             .listRowBackground(Color.white.opacity(0.08))
 
@@ -75,7 +75,7 @@ struct PlaceForm: View {
         .fontDesign(.rounded)
         .scrollContentBackground(.hidden)
         .background(HaloSky())
-        .navigationTitle("Place and method")
+        .navigationTitle("Location and method")
         .navigationBarTitleDisplayMode(.inline)
     }
 

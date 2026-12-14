@@ -13,12 +13,17 @@ extension SunnahItem {
         case .ishaAfter, .witr, .taraweeh, .qiyam: PrayerKind.isha.symbol
         }
     }
-}
 
-enum SunnahWords {
-    /// "Sunnah · 3 of 8", above the title.
-    static func progress(_ done: Int, of total: Int) -> String {
-        done >= total ? "SUNNAH · ALL DONE" : "SUNNAH · \(done) OF \(total)"
+    /// Its name alone, where there's room to say how many beneath.
+    var name: String {
+        switch self {
+        case .fajrBefore: "Before Fajr"
+        case .dhuhrBefore: "Before Dhuhr"
+        case .dhuhrAfter: "After Dhuhr"
+        case .maghribAfter: "After Maghrib"
+        case .ishaAfter: "After Isha"
+        default: title
+        }
     }
 }
 
