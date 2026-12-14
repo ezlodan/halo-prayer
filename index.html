@@ -1170,7 +1170,6 @@ function qibla(host){
     const td=R*(.3+1.15*grow),tr=R*(.22+.42*grow),tx=cx0+ux*td,ty=cy0+uy*td,col=qcol(c);
     const c1=$('.c1',svg),c2=$('.c2',svg);c1.setAttribute('cx',cx0);c1.setAttribute('cy',cy0);c1.setAttribute('r',R);
     c2.setAttribute('cx',tx);c2.setAttribute('cy',ty);c2.setAttribute('r',tr);c2.setAttribute('fill',col);c1.style.fill=`color-mix(in oklab,#dfe8ff,${col} ${Math.round(c*55)}%)`;
-    const sp=$('.spec',svg);sp.setAttribute('cx',(cx0-R*.38-st.lean[0]*10).toFixed(1));sp.setAttribute('cy',(cy0-R*.55-st.lean[1]*8).toFixed(1));sp.setAttribute('transform',`rotate(-28 ${cx0-R*.38} ${cy0-R*.55})`);
     dial.setAttribute('transform',`rotate(${(-st.heading).toFixed(2)} 200 200)`);$('.kb',dial).setAttribute('transform',`rotate(${q().toFixed(2)} 200 200)`);
     const a=Math.round(Math.abs(rel));
     $('.qa',host).textContent=on?'Facing the Qibla':`${a}° ${rel>0?'right':'left'}`;
