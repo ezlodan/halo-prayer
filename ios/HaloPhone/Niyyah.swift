@@ -266,8 +266,7 @@ struct NiyyahScreen: View {
                     Group {
                         if let s = niyyah.session ?? niyyah.finished { running(s) } else { setup }
                     }
-                    .overlay(alignment: .topTrailing) { SettingsButton(tab: .niyyah, size: 48) }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, HaloLayout.margin)
                     .transition(.opacity)
                     if let today = store.today {
                         scene(today, width: g.size.width)
@@ -277,10 +276,9 @@ struct NiyyahScreen: View {
                         Spacer(minLength: 0)
                     }
                     controls
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 20)
+                        .padding(.horizontal, HaloLayout.margin)
+                        .padding(.bottom, HaloLayout.bottom)
                 }
-                .padding(.top, 14)
                 .frame(minHeight: g.size.height)
                 .overlay(Embers())
                 .coordinateSpace(name: "panel")
@@ -307,68 +305,31 @@ struct NiyyahScreen: View {
         .ignoresSafeArea()
     }
 
-    private func title(_ small: String, _ large: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(small)
-                .font(.fit(12, .semibold))
-                .foregroundStyle(.white.opacity(0.6))
-            Text(large)
-                .font(.fit(30, .bold))
-                .foregroundStyle(.white)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.trailing, 60)      // clear of the gear
-        .accessibilityElement(children: .combine)
-    }
-
-    /// The length, as large as Today sets its countdown.
-    private func length(_ big: String, _ small: String, steady: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(big)
-                .font(.system(size: 64, weight: .light, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .contentTransition(.numericText())
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(small)
-                .font(.fit(20, .regular))
-                .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.6))
-                .contentTransition(.numericText())
-                .lineLimit(1)
-                // Set from the right, so it stays put as the length beside it grows.
-                .frame(maxWidth: .infinity, alignment: steady ? .trailing : .leading)
-        }
-        .animation(Motion.quick, value: big + small)
-        .accessibilityElement(children: .combine)
-    }
-
     private var setup: some View {
         VStack(alignment: .leading, spacing: 0) {
-            title("NIYYAH", "Set an intention")
+            ScreenHeader(tab: .niyyah, title: "Set an intention")
             IntentionField()
-                .padding(.top, 18)
-            length(NiyyahModel.label(niyyah.minutes),
-                   "until \(store.localTimeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))", steady: true)
-                .padding(.top, 18)
+                .padding(.top, HaloLayout.section)
+            KeyNumber(number: NiyyahModel.label(niyyah.minutes),
+                      unit: "until \(store.localTimeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))", apart: true)
+                .padding(.top, HaloLayout.section)
         }
     }
 
     private func running(_ s: NiyyahSession) -> some View {
         let ended = niyyah.finished != nil
         return VStack(alignment: .leading, spacing: 0) {
-            title(ended ? "COMPLETE" : "NIYYAH", s.title)
-            length(ended ? NiyyahModel.label(Int((s.length / 60).rounded())) : store.countdown(to: s.end), ended ? "kept" : "left")
-                .padding(.top, 14)
-            CandleBar(progress: ended ? 1 : niyyah.progress(at: store.now) ?? 0, height: 3, pulse: niyyah.pulse)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("panel")) } action: { niyyah.barFrame = $0 }
-                .padding(.top, 10)
-            Text("\(ended ? "Ended" : "Ends") at \(store.localTimeString(s.end))")
-                .font(.fit(13, .medium))
-                .foregroundStyle(.white.opacity(0.6))
-                .padding(.top, 10)
+            ScreenHeader(tab: .niyyah, title: s.title)
+            VStack(alignment: .leading, spacing: 10) {
+                KeyNumber(number: ended ? NiyyahModel.label(Int((s.length / 60).rounded())) : store.countdown(to: s.end),
+                          unit: ended ? "complete" : "left")
+                CandleBar(progress: ended ? 1 : niyyah.progress(at: store.now) ?? 0, height: 3, pulse: niyyah.pulse)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("panel")) } action: { niyyah.barFrame = $0 }
+                Text("\(ended ? "Ended" : "Ends") at \(store.localTimeString(s.end))")
+                    .font(HaloType.detail)
+                    .foregroundStyle(.quiet)
+            }
+            .padding(.top, HaloLayout.section)
         }
     }
 
@@ -387,8 +348,8 @@ struct NiyyahScreen: View {
             VStack(spacing: 14) {
                 HoldToBegin()
                 Text("“Actions are only by intentions.”  Bukhari 1")
-                    .font(.fit(13, .medium))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .font(HaloType.detail)
+                    .foregroundStyle(.quiet)
                     .opacity(niyyah.isBlessing ? 0 : 1)
             }
             .transition(.opacity)
@@ -438,7 +399,7 @@ private struct EndButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.fit(17, .semibold))
+                .font(HaloType.label)
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 60)
                 .background(GlassSurface(shape: RoundedRectangle(cornerRadius: HaloCorner.large, style: .continuous),
@@ -458,7 +419,7 @@ private struct IntentionField: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HaloCorner.large, style: .continuous)
         TextField("", text: $niyyah.text, prompt: Text("What is this time for?").foregroundColor(.white.opacity(0.5)), axis: .vertical)
-            .font(.fit(20, .medium))
+            .font(HaloType.unit)
             .foregroundStyle(.white)
             .tint(Palette.niyyah.accentColor)
             .lineLimit(3, reservesSpace: true)
@@ -511,7 +472,7 @@ private struct HoldToBegin: View {
                 .clipShape(shape)
             }
             Text(niyyah.isBlessing ? "Bismillah" : "Hold to begin")
-                .font(.fit(17, .semibold))
+                .font(HaloType.label)
                 .foregroundStyle(.white)
                 .contentTransition(.opacity)
                 .animation(Motion.standard, value: niyyah.isBlessing)
@@ -532,7 +493,7 @@ private struct HoldToEnd: View {
     var body: some View {
         let ending = niyyah.isFlowing && !niyyah.holdBegins
         Text("Hold to end")
-            .font(.fit(15, .semibold))
+            .font(HaloType.label)
             .foregroundStyle(.white.opacity(0.8))
             .padding(.horizontal, 26)
             .frame(minHeight: 48)
@@ -588,7 +549,7 @@ struct NiyyahScene: View {
                     let at = NiyyahArc.point(reach * into / length, geo.size)
                     Capsule().fill(.white.opacity(0.9)).frame(width: 1.5, height: 9).position(at)
                     Text("\(p.kind.title) in \(NiyyahModel.label(Int((into / 60).rounded())))")
-                        .font(.fit(12, .semibold))
+                        .font(HaloType.detail)
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.3), radius: 1.5)
                         .fixedSize()
@@ -597,7 +558,7 @@ struct NiyyahScene: View {
                 }
                 if running == nil && !dragging && !knowsSun {
                     Text("Drag the sun to set how long")
-                        .font(.fit(13, .medium))
+                        .font(HaloType.detail)
                         .foregroundStyle(.white.opacity(0.7))
                         .fixedSize()
                         .position(x: geo.size.width / 2, y: -12)      // in the open sky over the arc

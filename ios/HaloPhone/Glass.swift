@@ -71,10 +71,3 @@ extension Font {
         return .system(size: UIFontMetrics(forTextStyle: .body).scaledValue(for: size, compatibleWith: traits), weight: weight, design: design)
     }
 }
-
-enum HaloType {
-    static var title: Font { .fit(16, .semibold) }
-    static var body: Font { .fit(13, .medium) }
-    static let wing = Font.system(size: 11.5, weight: .semibold, design: .rounded)
-    static var eyebrow: Font { .fit(12, .semibold) }
-}
