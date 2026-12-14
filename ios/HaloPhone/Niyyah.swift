@@ -562,7 +562,7 @@ struct NiyyahScene: View {
     @EnvironmentObject var niyyah: NiyyahModel
     @State private var dragging = false
     /// Said until the sun has been dragged once, ever.
-    @AppStorage("niyyah.knowsSun") private var knowsSun = false
+    @AppStorage("niyyah.hasDraggedSun") private var knowsSun = false
 
     var body: some View {
         let running = niyyah.session ?? niyyah.finished
@@ -596,11 +596,11 @@ struct NiyyahScene: View {
                         .position(x: at.x + max(-62, min(62, (geo.size.width / 2 - at.x) * 0.6)), y: at.y + 24)
                 }
                 if running == nil && !dragging && !knowsSun {
-                    Text("Drag the sun to set the length")
+                    Text("Drag the sun to set how long")
                         .font(.fit(13, .medium))
                         .foregroundStyle(.white.opacity(0.7))
                         .fixedSize()
-                        .position(x: geo.size.width / 2, y: geo.size.height * SunPath.horizonRatio * 0.55)
+                        .position(x: geo.size.width / 2, y: -12)      // in the open sky over the arc
                         .transition(.opacity)
                 }
                 CelestialOrb(rise: 1, palette: .niyyah(warmth: niyyah.warmth), moonPhase: 0, grabbed: dragging,
