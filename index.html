@@ -709,6 +709,170 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 .tiles.sq .th h3,.tiles.sq .th .sub,.feats span,.arr .ctl p,.isc .ctl p{text-wrap:pretty;overflow-wrap:anywhere}
 .arr .ctl .go{white-space:nowrap}
 .hint .tp{display:none}@media (hover:none){.hint .hv{display:none}.hint .tp{display:inline}}
+/* ===== Halo for iPhone, set to ios/HaloPhone/Layout.swift: margin 20, top 14, section 18, card 16, bottom 24, button 48 ===== */
+#heroPhone{--qt:#ffffff99;--ar:"SF Arabic","Geeza Pro","Noto Naskh Arabic",-apple-system,system-ui,sans-serif}
+#heroPhone .pv{position:absolute;inset:0;overflow:hidden}
+#heroPhone .pv>canvas.sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#heroPhone .sheet canvas.sky{z-index:0}
+#heroPhone .pscroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain;padding:59px 0 87px}
+#heroPhone .pscroll::-webkit-scrollbar{display:none}
+#heroPhone .pcol{display:flex;flex-direction:column;min-height:100%}
+#heroPhone .mx{padding-left:20px;padding-right:20px}
+/* ScreenHeader */
+#heroPhone .ph{display:flex;align-items:flex-start;gap:8px;padding-top:14px}
+#heroPhone .ph .pt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#heroPhone .ph .ey{font:600 12px/14px var(--sf);color:var(--qt);text-transform:uppercase;letter-spacing:0}
+#heroPhone .ph .ti{font:700 30px/36px var(--sf);color:#fff;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#heroPhone .gl{position:relative;background:#ffffff1f;-webkit-backdrop-filter:blur(12px) saturate(1.6);backdrop-filter:blur(12px) saturate(1.6);
+  box-shadow:inset 0 1px 0 #ffffff47,inset 0 0 0 .75px #ffffff1c,inset 0 -1px 0 #ffffff0d}
+#heroPhone .hb{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;transition:opacity .15s,transform .15s}
+#heroPhone .hb svg{width:20px;height:20px}
+#heroPhone .hb:active,#heroPhone .cap2:active,#heroPhone .prs:active{opacity:.6;transform:scale(.97)}
+#heroPhone .cap2{flex:none;max-width:170px;height:48px;border-radius:24px;padding:0 16px;display:flex;align-items:center;gap:6px;color:#fff;font:400 17px/1 var(--sf);white-space:nowrap;transition:opacity .15s,transform .15s}
+#heroPhone .cap2 svg{width:13px;height:13px;flex:none}
+#heroPhone .cap2 span{overflow:hidden;text-overflow:ellipsis}
+/* KeyNumber */
+#heroPhone .kn{display:flex;align-items:baseline;gap:8px}
+#heroPhone .kn b{font:300 72px/86px var(--sf);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:0}
+#heroPhone .kn span{flex:1;font:400 20px/24px var(--sf);color:var(--qt);font-variant-numeric:tabular-nums;white-space:nowrap}
+#heroPhone .kn.apart span{text-align:right}
+#heroPhone .dt{font:400 13px/16px var(--sf);color:var(--qt)}
+#heroPhone .gbar2{position:relative;height:3px;border-radius:2px;background:#ffffff26}
+#heroPhone .gbar2 i{position:absolute;inset:0 auto 0 0;width:var(--p,0%);border-radius:2px;background:var(--l,var(--accent));box-shadow:0 0 3px var(--l,var(--accent)),0 0 9px color-mix(in oklab,var(--l,var(--accent)) 70%,transparent)}
+#heroPhone .gbar2.amber{--l:#FF8024}
+#heroPhone .gbar2.amber i{background:linear-gradient(#FFB347,#FFB347) padding-box;box-shadow:0 0 2.5px #FF8024e6,0 0 8px #FF8024b3}
+/* Today */
+#heroPhone .p-today .tsky2{position:absolute;left:0;right:0;top:0;height:75%;transition:background .8s var(--ease);
+  background:linear-gradient(180deg,#0000 0,#0000 35%,#0000008c 67%,#000 97%),linear-gradient(180deg,var(--skyTop),var(--skyBot))}
+#heroPhone .p-today .hero2{padding-top:18px;display:flex;flex-direction:column;gap:10px;text-shadow:0 0 8px #00000040}
+#heroPhone .p-today .stagep{position:relative;height:158px;margin:14px 12px 0;touch-action:none;cursor:ew-resize;outline:none}
+#heroPhone .p-today .stagep svg{position:absolute;left:-12px;top:0;width:calc(100% + 24px);height:100%;overflow:visible}
+#heroPhone .p-today .stagep .lab{position:absolute;translate:-50% 0;font:500 12px/1 var(--sf);font-variant-numeric:tabular-nums;color:#ffffffd9;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+#heroPhone .p-today .stagep.held .lab{opacity:1}
+#heroPhone .tl{margin:6px 20px 0;border-radius:22px;overflow:hidden}
+#heroPhone .tl .r{display:flex;align-items:center;gap:14px;min-height:45px;padding:0 16px;position:relative;font:400 17px/22px var(--sf)}
+#heroPhone .tl .r+.r::before{content:"";position:absolute;left:54px;right:0;top:0;height:.5px;background:#ffffff14}
+#heroPhone .tl .r .ic{width:24px;display:grid;place-items:center;color:var(--qt)}
+#heroPhone .tl .r .ic svg{width:19px;height:19px}
+#heroPhone .tl .r .nm{flex:1}
+#heroPhone .tl .r .tm{font-variant-numeric:tabular-nums}
+#heroPhone .tl .r.past .nm,#heroPhone .tl .r.past .tm{opacity:.6}
+#heroPhone .tl .r.on{font-weight:600;background:linear-gradient(90deg,color-mix(in oklab,var(--accent) 22%,transparent),color-mix(in oklab,var(--accent) 4%,transparent))}
+#heroPhone .tl .r.on .ic{color:var(--accent)}
+#heroPhone .tl .r .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 4px var(--accent)}
+#heroPhone .foot2{text-align:center;padding:28px 0 30px}
+/* Niyyah */
+#heroPhone .p-niy .warm2{position:absolute;inset:0;pointer-events:none;opacity:var(--warm,0);
+  background:linear-gradient(180deg,#98431A00 0,#98431A1a 30%,#98431A80 70%,#98431A1f 100%)}
+#heroPhone .nfield{margin-top:18px;display:block;width:100%;border-radius:22px;padding:18px;font:400 20px/24px var(--sf);color:#fff;border:0;outline:0;resize:none;height:calc(72px + 36px);caret-color:#FF8024;overflow:hidden}
+#heroPhone .nfield::placeholder{color:#ffffff80}
+#heroPhone .p-niy .kn{margin-top:18px}
+#heroPhone .p-niy .run2{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+#heroPhone .p-niy .scene2{flex:1;min-height:170px;margin-top:8px;position:relative}
+#heroPhone .p-niy .scene2 .sv{position:absolute;left:12px;right:12px;bottom:0;height:158px;touch-action:none}
+#heroPhone .p-niy .scene2 svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#heroPhone .p-niy .ctl2{padding:0 20px 24px}
+#heroPhone .hold2{position:relative;display:grid;place-items:center;width:100%;height:64px;border-radius:22px;overflow:hidden;font:600 17px/1 var(--sf);color:#fff;touch-action:none}
+#heroPhone .hold2 canvas{position:absolute;inset:0;width:100%;height:100%}
+#heroPhone .hold2 b{position:relative;font-weight:600;text-shadow:0 0 2.5px #6A220459}
+#heroPhone .nq{margin-top:14px;text-align:center;white-space:pre}
+#heroPhone .hend{display:block;margin:0 auto;min-height:48px;padding:0 26px;border-radius:24px;font:600 17px/48px var(--sf);color:#ffffffcc;overflow:hidden;touch-action:none}
+#heroPhone .ends2{display:flex;gap:10px}
+#heroPhone .ends2 button{flex:1;min-height:60px;border-radius:22px;font:600 17px/1 var(--sf);color:#fff}
+#heroPhone .ends2 button.tint{background:color-mix(in oklab,#FF8024 35%,#ffffff1f)}
+#heroPhone .p-niy canvas.emb{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+/* Tasbih */
+#heroPhone .p-tas canvas.gl3{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#heroPhone .p-tas .shade{position:absolute;left:0;right:0;bottom:0;height:300px;background:linear-gradient(#0000,#0000006b);pointer-events:none;transition:opacity .4s}
+#heroPhone .p-tas .ph{position:absolute;left:20px;right:20px;top:59px}
+#heroPhone .p-tas .cnt{position:absolute;left:20px;right:20px;bottom:111px;display:flex;flex-direction:column;align-items:center;text-align:center;pointer-events:none;filter:drop-shadow(0 0 6px #0000004d)}
+#heroPhone .p-tas .cnt .ar{font:500 34px/1.25 var(--ar);padding:6px 0;direction:rtl}
+#heroPhone .p-tas .cnt .tr{font:400 17px/22px var(--sf);color:var(--qt)}
+#heroPhone .p-tas .cnt .n{font:300 72px/86px var(--sf);font-variant-numeric:tabular-nums}
+#heroPhone .p-tas .cnt .of{font:400 20px/24px var(--sf);color:var(--qt);margin-top:-4px}
+#heroPhone .p-tas .cnt .nt{padding-top:20px;display:flex;flex-direction:column;gap:3px;font:400 13px/16px var(--sf);color:var(--qt);max-width:353px;text-wrap:balance}
+#heroPhone .p-tas.free .cnt .ar,#heroPhone .p-tas.free .cnt .tr,#heroPhone .p-tas.free .cnt .of{display:none}
+#heroPhone .menu{position:absolute;z-index:9;right:20px;top:128px;width:max-content;min-width:250px;border-radius:22px;padding:6px 0;background:#2c2c2ef2;-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);box-shadow:0 18px 50px #0009,inset 0 0 0 .5px #ffffff1f;
+  transform-origin:85% 0;opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .2s,transform .25s var(--ease)}
+#heroPhone .menu.on{opacity:1;transform:none;pointer-events:auto}
+#heroPhone .menu button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 16px;font:400 17px/22px -apple-system,system-ui,sans-serif;color:#fff;text-align:left}
+#heroPhone .menu button .mk{width:16px;flex:none;font-size:15px;font-weight:600}
+#heroPhone .menu button .ri{margin-left:auto;width:18px;height:18px;opacity:.9}
+#heroPhone .menu hr{border:0;height:8px;background:#0000002e;margin:6px 0}
+/* Qibla */
+#heroPhone .p-qib canvas.gl3{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#heroPhone .p-qib .ph{position:absolute;left:20px;right:20px;top:59px}
+#heroPhone .p-qib .rd{position:absolute;left:20px;right:20px;bottom:111px;display:flex;flex-direction:column;align-items:center;text-align:center;pointer-events:none}
+#heroPhone .p-qib .rd b{font:300 72px/86px var(--sf);font-variant-numeric:tabular-nums}
+#heroPhone .p-qib .rd span{font:400 20px/24px var(--sf);color:var(--qt)}
+/* Sunnah */
+#heroPhone .wk{display:flex;margin-top:18px}
+#heroPhone .wk div{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;font:600 12px/14px var(--sf);color:var(--qt)}
+#heroPhone .wk div.td{color:#fff}
+#heroPhone .wk svg{width:32px;height:32px}
+#heroPhone .wk .tr2{fill:none;stroke:#ffffff24;stroke-width:4}
+#heroPhone .wk .fl2{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-dasharray:var(--f) 100;transition:stroke-dasharray .4s var(--ease)}
+#heroPhone .sl{margin:18px 0 24px;border-radius:22px;overflow:hidden}
+#heroPhone .sl button{display:flex;align-items:center;gap:14px;width:100%;min-height:61px;padding:8px 16px;text-align:left;position:relative;transition:background .3s,opacity .15s}
+#heroPhone .sl button+button::before{content:"";position:absolute;left:56px;right:0;top:0;height:.5px;background:#ffffff14}
+#heroPhone .sl button.on{background:color-mix(in oklab,var(--accent) 12%,transparent)}
+#heroPhone .sl .ic{width:26px;display:grid;place-items:center;color:var(--qt);flex:none}
+#heroPhone .sl .ic svg{width:19px;height:19px}
+#heroPhone .sl button.on .ic{color:var(--accent)}
+#heroPhone .sl .tx{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+#heroPhone .sl .tx b{font:400 17px/22px var(--sf)}
+#heroPhone .sl .tick2{width:26px;height:26px;flex:none;color:#ffffff66}
+#heroPhone .sl button.on .tick2{color:var(--accent)}
+/* Sheets: Settings and the sunnah's reasons */
+#heroPhone .sheet{position:absolute;z-index:8;left:0;right:0;top:0;bottom:0;pointer-events:none}
+#heroPhone .sheet .dim{position:absolute;inset:0;background:#0007;opacity:0;transition:opacity .35s}
+#heroPhone .sheet .pane{position:absolute;left:0;right:0;top:69px;bottom:0;border-radius:38px 38px 0 0;overflow:hidden;background:#000;transform:translateY(105%);transition:transform .45s cubic-bezier(.32,.72,0,1);box-shadow:0 -1px 0 #ffffff1f}
+#heroPhone .sheet.on{pointer-events:auto}
+#heroPhone .sheet.on .dim{opacity:1}
+#heroPhone .sheet.on .pane{transform:none}
+#heroPhone .sheet .nav{position:relative;display:flex;align-items:center;justify-content:center;height:68px;padding:0 16px;font:600 17px/1 -apple-system,system-ui,sans-serif}
+#heroPhone .sheet .nav .done{position:absolute;right:16px;top:12px;height:44px;padding:0 16px;border-radius:22px;font:600 17px/44px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22)}
+#heroPhone .sheet .nav .x{position:absolute;right:16px;top:12px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+#heroPhone .sheet .body{position:absolute;inset:68px 0 0;overflow-y:auto;scrollbar-width:none;padding:14px 20px 40px;display:flex;flex-direction:column;gap:18px}
+#heroPhone .sheet .body::-webkit-scrollbar{display:none}
+#heroPhone .card2{border-radius:22px;background:#00000038}
+#heroPhone .isec{padding:16px;display:flex;flex-direction:column;gap:14px}
+#heroPhone .isec .hd{display:flex;flex-direction:column;gap:3px}
+#heroPhone .isec .hd b{font:600 17px/22px var(--sf)}
+#heroPhone .isec .opts{display:flex;gap:6px}
+#heroPhone .isec .opts button{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;border-radius:11px;font:400 13px/16px var(--sf);color:var(--qt);background:#00000038;box-shadow:inset 0 1px 0 #ffffff2e,inset 0 0 0 .75px #ffffff14}
+#heroPhone .isec .opts button.on{color:#fff;background:color-mix(in oklab,var(--accent) 30%,#00000038);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 60%,transparent)}
+#heroPhone .isec .opts svg{width:80px;height:30px;overflow:visible}
+#heroPhone .ssec{padding:4px 16px}
+#heroPhone .ssec .row{display:flex;align-items:center;gap:12px;padding:12px 0;text-align:left;width:100%}
+#heroPhone .ssec .row+.row{border-top:.5px solid #ffffff14}
+#heroPhone .ssec .row .tx{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+#heroPhone .ssec .row .tx b{font:400 17px/22px var(--sf)}
+#heroPhone .ssec .row .tx .dt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#heroPhone .sw{flex:none;width:63px;height:28px;border-radius:14px;background:#78788052;position:relative;transition:background .25s}
+#heroPhone .sw::after{content:"";position:absolute;left:2px;top:2px;width:37px;height:24px;border-radius:12px;background:#fff;box-shadow:0 2px 6px #0004;transition:transform .25s var(--ease)}
+#heroPhone .sw.on{background:var(--accent)}
+#heroPhone .sw.on::after{transform:translateX(22px)}
+#heroPhone .chev{width:9px;height:15px;color:var(--qt);flex:none}
+#heroPhone .why2{padding:16px;display:flex;flex-direction:column;gap:6px}
+#heroPhone .why2 b{font:600 17px/22px var(--sf)}
+#heroPhone .why2 p{font:400 15px/20px var(--sf);color:#ffffffd9}
+#heroPhone .why2 small{font:400 13px/16px var(--sf);color:var(--qt)}
+
+#heroPhone .pmin,#heroPhone .pring,#heroPhone .psb{position:absolute;z-index:6;pointer-events:none;opacity:0;transition:opacity .5s var(--ease)}
+#heroPhone .pmin{left:132px;top:9.5px;width:129px;height:40.33px;overflow:visible}
+#heroPhone .pmin path{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linecap:round;stroke-dasharray:var(--ip,.5) 1;filter:drop-shadow(0 0 2.5px color-mix(in oklab,var(--accent) 75%,transparent)) drop-shadow(0 0 7px color-mix(in oklab,var(--accent) 60%,transparent))}
+#heroPhone .pring{left:102.5px;top:17.2px;width:25px;height:25px;overflow:visible}
+#heroPhone .pring circle{fill:none;stroke:var(--accent);stroke-width:3.5}
+#heroPhone .pring .tr{stroke-opacity:.22}
+#heroPhone .pring .fg{stroke-linecap:round;stroke-dasharray:var(--ip,.5) 1;filter:drop-shadow(0 0 2.5px color-mix(in oklab,var(--accent) 55%,transparent))}
+#heroPhone .psb{top:21px;font:600 17px/1 -apple-system,system-ui,sans-serif;color:#fff}
+#heroPhone .psb.l{left:50px}#heroPhone .psb.r{right:34px;display:flex;gap:6px;align-items:center}#heroPhone .psb.r svg{height:12px;fill:#fff}
+#heroPhone[data-isl=minimal] :is(.pmin,.psb),#heroPhone[data-isl=rings] :is(.pring,.psb){opacity:1}
+#heroPhone:not([data-isl=detailed]) :is(.wingsS,.isl .iw,.isl .ibar){opacity:0!important}
+#heroPhone .lwrap{position:absolute;left:-60px;right:-60px;top:0;height:158px;pointer-events:none;-webkit-mask-image:linear-gradient(#fff 72%,#0000);mask-image:linear-gradient(#fff 72%,#0000)}
+#heroPhone .lwrap canvas{position:absolute;left:40px;top:39.12px;width:409px;height:208.88px}
+#heroPhone .sv2{position:absolute;inset:0}
 </style>
 </head>
 <body>
@@ -800,25 +964,13 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 <section class="sec iphone" id="iphone" aria-label="Halo for iPhone">
   <div class="view" id="ios">
     <div class="phoneWrap">
-      <div class="phone app" id="heroPhone" data-tab="today">
+      <div class="phone app" id="heroPhone" data-tab="today" data-isl="detailed">
         <div class="screens">
-          <section class="scrn s-today on" data-t="today" aria-label="Today">
-            <div class="tsky"></div><canvas class="tstars" aria-hidden="true"></canvas>
-            <div class="scroll">
-              <div class="topbar"><button class="cap glass-s" type="button" aria-label="Place"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 3 3 7.5z"/></svg><span class="pl-name">New York</span></button><button class="gear glass-s" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.6.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg></button></div>
-              <div class="hero"><small class="ey">NOW</small><h2 class="ttl">Dhuhr</h2><div class="cd"><b class="big">2h 41m</b><span class="sm">left</span></div><div class="gbar"><i></i></div><p class="ends">Ends at 2:48</p></div>
-              <div class="stagep" aria-label="Sun path: drag to see the day" role="slider" tabindex="0"></div>
-              <div class="times glass-s"></div>
-              <p class="foot"></p>
-            </div>
-          </section>
-          <section class="scrn s-niyyah" data-t="niyyah" aria-label="Niyyah"><canvas class="hstars" aria-hidden="true"></canvas><div class="warm"></div><div class="host" id="pNiy"></div></section>
-          <section class="scrn s-tasbih" data-t="tasbih" aria-label="Tasbih"><canvas class="hstars" aria-hidden="true"></canvas><canvas class="tcv" aria-hidden="true"></canvas><div class="tshade"></div>
-            <div class="thead"><div><small class="tey">TASBIH · 1 OF 3</small><b class="tttl">SubhanAllah</b></div><button class="tstyle glass-s" type="button" aria-label="Tasbih style: water"></button></div>
-            <div class="tcount"><div class="ar" lang="ar" dir="rtl"></div><div class="tr"></div><b class="n">0</b><span class="of">of 33</span><p class="note"></p><small class="src"></small></div>
-          </section>
-          <section class="scrn s-qibla" data-t="qibla" aria-label="Qibla"><div class="host" id="pQib"></div></section>
-          <section class="scrn s-sunnah" data-t="sunnah" aria-label="Sunnah"><canvas class="hstars" aria-hidden="true"></canvas><div class="host" id="pSnn"></div></section>
+          <section class="scrn pv p-today s-today on" data-t="today" aria-label="Prayer Times"></section>
+          <section class="scrn pv p-niy s-niyyah" data-t="niyyah" aria-label="Niyyah"></section>
+          <section class="scrn pv p-tas s-tasbih" data-t="tasbih" aria-label="Tasbih"></section>
+          <section class="scrn pv p-qib s-qibla" data-t="qibla" aria-label="Qibla"></section>
+          <section class="scrn pv p-snn s-sunnah" data-t="sunnah" aria-label="Sunnah"></section>
         </div>
         <nav class="ptabs" role="tablist" aria-label="Halo tabs">
           <i class="lens"></i>
@@ -829,6 +981,9 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
           <button role="tab" aria-selected="false" data-t="sunnah"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7.4 12.3l3.1 3.1 6.1-6.6" fill="none" stroke="#000" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>Sunnah</button>
         </nav>
         <i class="home" aria-hidden="true"></i>
+        <svg class="pmin" viewBox="0 0 129 40.33" aria-hidden="true"><path pathLength="1" d="M20.17 0A20.17 20.17 0 0 0 20.17 40.33L108.83 40.33A20.17 20.17 0 0 0 108.83 0"/></svg>
+        <svg class="pring" viewBox="0 0 25 25" aria-hidden="true"><circle class="tr" cx="12.5" cy="12.5" r="10.75"/><circle class="fg" cx="12.5" cy="12.5" r="10.75" pathLength="1" transform="rotate(-90 12.5 12.5)"/></svg>
+        <span class="psb l"></span><span class="psb r"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 27 12"><rect x=".5" y=".5" width="23" height="11" rx="3.5" fill="none" stroke="#fff" stroke-opacity=".4"/><rect x="2" y="2" width="17" height="8" rx="2"/><rect x="24.5" y="4" width="1.6" height="4" rx=".8" opacity=".4"/></svg></span>
         <svg class="wingsS" viewBox="0 0 256 53.33" aria-hidden="true"><path d=""/></svg>
         <div class="isl" id="heroIsland" tabindex="0" role="button" aria-label="Dynamic Island: tap for Today, tap again to open" aria-expanded="false"></div>
       </div>
@@ -1106,6 +1261,8 @@ function traceFor(n){
   const svg=$('.trace',n);svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
   $$('.trace path',n).forEach(p=>p.setAttribute('d',`M${-f} 0Q0 0 0 ${f}L0 ${h-r}Q0 ${h} ${r} ${h}L${w-r} ${h}Q${w} ${h} ${w} ${h-r}L${w} ${f}Q${w} 0 ${w+f} 0`));
 }
+/* the trace follows the notch's own size each frame while it changes, so it never jumps */
+function followTrace(n,ms=520){const t0=performance.now();const f=()=>{traceFor(n);if(performance.now()-t0<ms)requestAnimationFrame(f)};f()}
 function drawTrace(){traceFor(notch);return;
   const w=notch.offsetWidth,h=notch.offsetHeight,r=parseFloat(getComputedStyle(notch).getPropertyValue('--rad'))||12,f=r*.74;
   const svg=$('#trace');svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
@@ -1355,10 +1512,10 @@ function arrival(host){
   host.innerHTML=`<div class="arr">
     <div class="mac-only mscreen" style="flex:1;min-height:0;position:relative"><canvas class="stars"></canvas>
       <div class="menubar"><div class="l"><b>Halo</b><span>File</span><span>Edit</span></div><div class="rr"><span class="tab aclock"></span></div></div>
-      <div class="notch" style="--wingsOn:1" data-style="detailed"><div class="body"></div><svg class="trace" preserveAspectRatio="none"><path class="tline" pathLength="1"/></svg><i class="tiny" aria-hidden="true"><b></b></i><div class="wings"><span class="a"><span class="dot"></span><span class="an">Asr</span></span><span class="tab at">1h 41m</span></div><div class="wbar"><i></i></div><div class="card ac"></div></div>
+      <div class="notch" style="--wingsOn:1" data-style="minimal"><div class="body"></div><svg class="trace" preserveAspectRatio="none"><path class="tline" pathLength="1"/></svg><i class="tiny" aria-hidden="true"><b></b></i><div class="wings"><span class="a"><span class="dot"></span><span class="an">Asr</span></span><span class="tab at">1h 41m</span></div><div class="wbar"><i></i></div><div class="card ac"></div></div>
     </div>
     <div class="ios-only pstage" style="flex:1;min-height:0"><div class="pscale"><div class="phone"><div class="scr"></div><canvas class="stars"></canvas><div class="isl ai"></div></div></div></div>
-    <div class="ctl"><nav class="seg" aria-label="Closed style"><span class="thumb"></span><button type="button" aria-pressed="false" data-v="minimal">Minimal</button><button type="button" aria-pressed="true" data-v="detailed">Detailed</button><button type="button" aria-pressed="false" data-v="tiny">Tiny</button></nav><p class="msg"></p><button class="btn solid go" type="button">Let it arrive</button></div></div>`;
+    <div class="ctl"><nav class="seg" aria-label="Closed style"><span class="thumb"></span><button type="button" aria-pressed="true" data-v="minimal">Minimal</button><button type="button" aria-pressed="false" data-v="detailed">Detailed</button><button type="button" aria-pressed="false" data-v="tiny">Tiny</button></nav><p class="msg"></p><button class="btn solid go" type="button">Let it arrive</button></div></div>`;
   const root=$('.arr',host),ms=$('.mscreen',root),n=$('.notch',root),isl=makeIsland($('.ai',root),'ai'),go=$('.go',root),msg=$('.msg',root);
   $$('canvas.stars',root).forEach(c=>starfield(c,1500,1.4));
   const st={phase:'idle',t0:0,next:null,loop:false,idleAt:0};
@@ -1366,8 +1523,8 @@ function arrival(host){
   const aseg=$('.seg',root);
   const athumb=()=>{const b=$('[aria-pressed=true]',aseg);$('.thumb',aseg).style.width=b.offsetWidth+'px';$('.thumb',aseg).style.transform=`translateX(${b.offsetLeft-3}px)`};
   const ACAP={minimal:'<b>Minimal</b>: a line of light around the notch, filling as the time passes.',detailed:'<b>Detailed</b>: the prayer and the time left, either side.',tiny:'<b>Tiny</b>: one capsule of light beside the notch.'};
-  $$('button',aseg).forEach(b=>b.onclick=e=>{e.stopPropagation();if(st.phase!=='idle')idle();$$('button',aseg).forEach(x=>x.setAttribute('aria-pressed',x===b));athumb();n.dataset.style=b.dataset.v;msg.innerHTML=ACAP[b.dataset.v];setTimeout(()=>traceFor(n),380)});
-  new ResizeObserver(()=>{athumb();traceFor(n)}).observe(aseg);
+  $$('button',aseg).forEach(b=>b.onclick=e=>{e.stopPropagation();if(st.phase!=='idle')idle();$$('button',aseg).forEach(x=>x.setAttribute('aria-pressed',x===b));athumb();n.dataset.style=b.dataset.v;msg.innerHTML=ACAP[b.dataset.v];followTrace(n)});
+  new ResizeObserver(()=>{athumb();traceFor(n)}).observe(aseg);new ResizeObserver(()=>traceFor(n)).observe(n);
   function nextP(){const now=new Date();return EV.slice(1).find(e=>e.t>now&&e.k!=='sunrise')||{...EV[1],t:T.nFajr}}
   function fit(){const r=ms.getBoundingClientRect();if(r.width){const s=Math.min((r.width-24)/432,(r.height-6)/272,1.3);ms.style.setProperty('--s',Math.max(.5,s).toFixed(3))}
     traceFor(n);const ps=$('.pstage',root),pr=ps.getBoundingClientRect();if(pr.width){const k=Math.min(pr.width/300,(pr.height-14)/330,1.25);$('.pscale',root).style.transform=`translateX(-50%) scale(${k.toFixed(3)})`}}
@@ -1557,7 +1714,7 @@ function qiblaCard(host){
     const a=Math.round(Math.abs(delta));
     $('.qa-r b',root).textContent=st.locked?'Ahead':`${a}°`;
     $('.qa-r span',root).textContent=st.locked?'facing the Qibla':delta>0?'to your right':'to your left';
-    $('.qa-r p',root).textContent=`${Math.round(kmToMakkah()).toLocaleString('en-US')} km to the Kaaba`;
+    $('.qa-r p',root).textContent=`${Math.round(kmToMakkah()*0.621371).toLocaleString('en-US')} mi to the Kaaba`;
   });
   size();
 }
@@ -1661,8 +1818,8 @@ function qibla(host){
     const a=Math.round(Math.abs(rel));
     $('.qa',host).textContent=on?'Facing the Qibla':`${a}° ${rel>0?'right':'left'}`;
     $('.qb',host).textContent=on?'Hold it there':`Turn ${rel>0?'right':'left'}`;
-    $('.qc',host).innerHTML=`${Math.round(kmToMakkah()).toLocaleString('en-US')} km to Makkah<br>${Math.round(q())}° from north`;
-    const ar=$('.aq-r',host);if(ar){$('b',ar).textContent=on?'Ahead':`${a}°`;$('span',ar).textContent=on?'facing the Qibla':rel>0?'to your right':'to your left';$('p',ar).textContent=`${Math.round(kmToMakkah()).toLocaleString('en-US')} km to the Kaaba`}
+    $('.qc',host).innerHTML=`${Math.round(kmToMakkah()*0.621371).toLocaleString('en-US')} mi to Makkah<br>${Math.round(q())}° from north`;
+    const ar=$('.aq-r',host);if(ar){$('b',ar).textContent=on?'Ahead':`${a}°`;$('span',ar).textContent=on?'facing the Qibla':rel>0?'to your right':'to your left';$('p',ar).textContent=`${Math.round(kmToMakkah()*0.621371).toLocaleString('en-US')} mi to the Kaaba`}
   });
 }
 
@@ -1755,9 +1912,10 @@ const STYLE_CAP={minimal:'A thin line of light traced around the notch, filling 
 function setStyle(v){
   $$('button',seg).forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===v));placeThumb();
   notch.dataset.style=v;$('.style-cap').textContent=STYLE_CAP[v];setOpen(false);
-  try{localStorage.setItem('halo.web.style',v)}catch(e){}
-  setTimeout(drawTrace,380);
+  try{localStorage.setItem('halo.web.style2',v)}catch(e){}
+  followTrace(notch);
 }
+new ResizeObserver(()=>traceFor(notch)).observe(notch);
 $$('button',seg).forEach(b=>b.onclick=e=>{e.stopPropagation();setStyle(b.dataset.v)});
 function scale(){const v=Math.min(innerWidth/1000,innerHeight/640);$('.mac').style.setProperty('--s',Math.max(.78,Math.min(1.6,v*1.22)).toFixed(3))}
 
@@ -1791,6 +1949,601 @@ renderHero();town();
    The iPhone app (ios/HaloPhone): five tabs under one night sky
    ========================================================= */
 const PH=$('#heroPhone');
+/* =========================================================
+   Halo for iPhone, ported from ios/HaloPhone: every screen set to Layout.swift,
+   the stars from StarSky.swift, the water and the moon from Glass.metal.
+   ========================================================= */
+const PV=(()=>{
+const W=393,HT=852,TOP=59,BOT=87;
+const SFI={
+  gear:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.6.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg>',
+  loc:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.2 2.8 2.6 10.6c-.8.3-.7 1.4.1 1.6l7.6 1.5 1.5 7.6c.2.8 1.3.9 1.6.1z"/></svg>',
+  drop:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2c.4 0 .7.2 1 .6C16 7 19 10.9 19 14.8 19 18.9 15.9 22 12 22s-7-3.1-7-7.2C5 10.9 8 7 11 2.8c.3-.4.6-.6 1-.6z"/></svg>',
+  moon:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.6 2.4c.5.1.7.6.5 1.1a8.4 8.4 0 0 0 10.4 10.4c.5-.2 1 0 1.1.5.1.3 0 .5-.1.8A10 10 0 1 1 8.8 2.5c.3-.1.5-.2.8-.1z"/></svg>',
+  info:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5.6" r="2"/><path d="M9.2 9.6h4.2v8.6h1.8v2.2H8.6v-2.2h2V11.8H9.2z"/></svg>',
+  reset:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 3.5v5h5"/></svg>',
+  chev:'<svg class="chev" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 7.5 7.5 1.5 13.5"/></svg>',
+  circle:'<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="13" cy="13" r="11.2"/></svg>',
+  ticked:'<svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="currentColor"/><path d="M8 13.4l3.4 3.4 6.6-7.4" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  // the prayer's own symbols (PrayerKind.symbol): sun.haze, sunrise, sun.max, sun.min, sunset, moon.stars
+  fajr:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="11" cy="11" r="4.6"/><path d="M11 2.4v2.1M3.6 5.6l1.5 1.5M18.4 5.6l-1.5 1.5M2.2 11h2.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><rect x="9" y="17" width="13" height="1.9" rx=".95"/><rect x="4" y="20.4" width="15" height="1.9" rx=".95"/><rect x="15.5" y="13.6" width="7" height="1.9" rx=".95"/></svg>',
+  sunrise:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 17.2a5.4 5.4 0 0 1 10.8 0z"/><rect x="2" y="18.6" width="20" height="2" rx="1"/><path d="M12 2.4 14.8 5.6h-1.9v3.2h-1.8V5.6H9.2z"/><path d="M3.8 13.4l1.6 1M20.2 13.4l-1.6 1M6.6 8.8l1 1.4M17.4 8.8l-1 1.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  dhuhr:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/><path d="M12 1.6v2.6M12 19.8v2.6M1.6 12h2.6M19.8 12h2.6M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  asr:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4.4"/><circle cx="12" cy="4.4" r="1.1"/><circle cx="12" cy="19.6" r="1.1"/><circle cx="4.4" cy="12" r="1.1"/><circle cx="19.6" cy="12" r="1.1"/><circle cx="6.6" cy="6.6" r="1.1"/><circle cx="17.4" cy="17.4" r="1.1"/><circle cx="6.6" cy="17.4" r="1.1"/><circle cx="17.4" cy="6.6" r="1.1"/></svg>',
+  maghrib:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 17.2a5.4 5.4 0 0 1 10.8 0z"/><rect x="2" y="18.6" width="20" height="2" rx="1"/><path d="M12 8.8 14.8 5.6h-1.9V2.4h-1.8v3.2H9.2z"/><path d="M3.8 13.4l1.6 1M20.2 13.4l-1.6 1M6.6 8.8l1 1.4M17.4 8.8l-1 1.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  isha:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4.2c.4.1.6.5.4.9a7 7 0 0 0 8.9 8.9c.4-.2.8 0 .9.4.1.2 0 .4-.1.6A8.6 8.6 0 1 1 8.4 4.3c.2-.1.4-.2.6-.1z"/><path d="M17 2.6l.6 1.6 1.6.6-1.6.6L17 7l-.6-1.6-1.6-.6 1.6-.6zM21 7.6l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z"/></svg>',
+};
+const PK={last:'isha',fajr:'fajr',sunrise:'sunrise',dhuhr:'dhuhr',asr:'asr',maghrib:'maghrib',isha:'isha'};
+// DateFormatter "jmm" in en-US: 5:50 AM
+const tfmt=d=>d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:PLACE.tz});
+const lfmt=d=>d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const span=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);if(s<60)return s+'s';return h===0?m+'m':m===0?h+'h':`${h}h ${m}m`}; // TimeSpan.text
+const pal=()=>PAL[S?S.cur.sky:'isha'];
+const hexRGB=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+
+/* SeededRandom (splitmix64, then an LCG), so the stars stand where the app's stand */
+function SR(seed){const M=(1n<<64n)-1n;let z=(BigInt(seed)+0x9E3779B97F4A7C15n)&M;z=((z^(z>>30n))*0xBF58476D1CE4E5B9n)&M;z=((z^(z>>27n))*0x94D049BB133111EBn)&M;let s=z^(z>>31n);
+  return()=>{s=(s*6364136223846793005n+1442695040888963407n)&M;return Number(s>>11n)/9007199254740992}}
+const STARS=(()=>{const r=SR(41);return Array.from({length:520},()=>{const big=r();return{a:r()*2*Math.PI,far:Math.sqrt(r()),size:.8+1.5*Math.pow(big,5),light:.2+.75*big*big,speed:.5+1.4*r(),ph:r()*6.3}})})();
+/* StarSky: black overhead, the prayer's own colour very dim low down, 520 stars that turn with the heading */
+function starSky(c,w,h,d,t,heading=0){const k=pal(),low=mixC(k.top,k.bottom,.5),g=c.createLinearGradient(0,0,0,h*d);
+  g.addColorStop(0,'#000');g.addColorStop(.5,mixC('#000000',low,.16));g.addColorStop(1,mixC('#000000',low,.42));c.fillStyle=g;c.fillRect(0,0,w*d,h*d);
+  const cx=w/2*d,cy=h*.42*d,spin=-heading*Math.PI/180,sp=Math.hypot(w,h)*.62*d;c.fillStyle='#fff';
+  for(const s of STARS){const a=s.a+spin,r=s.far*sp,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;if(x<-3*d||x>(w+3)*d||y<-3*d||y>(h+3)*d)continue;
+    c.globalAlpha=s.light*(.72+.28*Math.sin(t*s.speed+s.ph));c.beginPath();c.arc(x,y,s.size*d/2,0,6.2832);c.fill()}
+  c.globalAlpha=1}
+/* HaloSky behind a screen: twinkling at 20 fps while it's showing */
+function haloSky(cv){const c=cv.getContext('2d');let last=0;
+  TICKS.push(t=>{if(!cv.isConnected||!phoneOn||!cv.closest('.scrn.on, .sheet.on'))return;if(t-last<.05)return;last=t;
+    const d=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(!w)return;if(cv.width!==Math.round(w*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}starSky(c,w,h,d,t)})}
+
+/* ScreenHeader: the tab's name in capitals, one title, a control, and the gear */
+const head=(tab,title,ctl='')=>`<div class="ph"><div class="pt"><span class="ey">${tab}</span><b class="ti">${title}</b></div>${ctl}<button class="hb gl gearb" type="button" aria-label="Settings">${SFI.gear}</button></div>`;
+
+/* GL: one full-screen triangle over the sky, drawn into a texture */
+function glScreen(cv,fs,names){const gl=cv.getContext('webgl2',{alpha:false,antialias:false,premultipliedAlpha:false});if(!gl)return null;
+  const pr=gl.createProgram();for(const[k,src]of[[gl.VERTEX_SHADER,QVS],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(k);gl.shaderSource(sh,src);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(sh));gl.attachShader(pr,sh)}
+  gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){console.error(gl.getProgramInfoLog(pr));return null}
+  gl.useProgram(pr);gl.bindVertexArray(gl.createVertexArray());
+  const tex=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t};
+  const U={};for(const k of names)U[k]=gl.getUniformLocation(pr,k);return{gl,U,tex}}
+const GLSL_COMMON=`#version 300 es
+precision highp float;
+uniform sampler2D sky;uniform vec2 size;uniform float dpr;
+out vec4 frag;
+vec3 look(vec2 p){return texture(sky,p/size).rgb;}
+float grain(vec2 p){return(fract(sin(dot(mod(floor(p*3.),4096.),vec2(12.9898,78.233)))*43758.5453)-.5)/255.;}
+vec3 throughGlass(vec2 seen,vec2 o,float depth,float bevel,float bend,float glint){
+  float x=clamp(1.-depth/bevel,0.,1.),k=1.-sqrt(max(0.,1.-x*x));
+  vec2 push=-o*bend*k,fringe=-o*bend*.08*k*x;
+  vec3 col=vec3(look(seen+push-fringe).r,look(seen+push).g,look(seen+push+fringe).b);
+  float facing=dot(o,normalize(vec2(.5,-.86)));
+  float lit=(.16+.84*pow(max(facing,0.),3.)+.42*pow(max(-facing,0.),4.))*glint;
+  col*=1.-.22*x*x*(1.-.6*lit);
+  col+=.16*lit*x*x*x;
+  float line=1.-smoothstep(.5+.9*lit,1.3+1.5*lit,depth);
+  vec3 edge=vec3(1.)-vec3(.10,.04,0.)*(1.-facing);
+  return col+edge*line*(.12+.88*lit);
+}
+vec2 here(){return vec2(gl_FragCoord.x/dpr,size.y-gl_FragCoord.y/dpr);}
+`;
+/* Glass.metal › tasbihGlass: the Qibla drop's glass filling the screen from below; beads join it through a smooth neck */
+const TFS=GLSL_COMMON+`
+uniform float H[81];uniform vec3 D[16];uniform int nd;uniform float close;uniform vec3 light;
+float field(vec2 p){
+  float f=clamp(p.x/size.x,0.,1.)*80.;int i=min(int(f),79);float u=f-float(i);
+  float a=H[max(i-1,0)],b=H[i],c=H[i+1],e=H[min(i+2,80)];
+  float y=b+.5*u*(c-a+u*(2.*a-5.*b+4.*c-e+u*(3.*(b-c)+e-a)));
+  float v=p.y-y;
+  for(int k=0;k<16;k++){if(k>=nd)break;vec3 d=D[k];if(d.z<=0.)continue;
+    float q=d.z-length(p-d.xy);float w=clamp(.5+.5*(v-q)/14.,0.,1.);v=mix(q,v,w)+14.*w*(1.-w);}
+  return v;
+}
+void main(){
+  vec2 pos=here();
+  float depth=field(pos),warm=close*close*close;
+  vec3 behind=look(pos)+grain(pos);
+  behind+=light*warm*.22*exp(min(depth,0.)/34.);
+  if(depth<-1.){frag=vec4(behind,1.);return;}
+  vec2 g=vec2(field(pos+vec2(1,0))-field(pos-vec2(1,0)),field(pos+vec2(0,1))-field(pos-vec2(0,1)))/2.;
+  float steep=max(length(g),.05);vec2 o=-g/steep;depth/=max(steep,.6);
+  float bevel=46.,bend=64.;
+  for(int k=0;k<16;k++){if(k>=nd)break;float r=D[k].z;if(r>0.&&length(pos-D[k].xy)<r+1.){bevel=r;bend=r*1.7;}}
+  vec2 mid=vec2(size.x*.5,pos.y+18.);
+  float at=(pos.x/size.x-.66)/.34,glint=.22+.78*exp(-at*at);
+  vec3 col=throughGlass(mix(pos,mid,.1),o,max(depth,0.),bevel,bend,bevel<40.?1.:glint);
+  float wide=(pos.x/size.x-.6)/.42,from=depth/84.;
+  float pool=(.3+.7*exp(-wide*wide))*exp(-from*from);
+  col+=light*((.24+.28*warm)*pool+.035)+grain(pos);
+  frag=vec4(mix(behind,min(col,vec3(1.)),smoothstep(-.6,.6,depth)),1.);
+}`;
+/* Glass.metal › moon: NASA's map of the near side on a sphere, lit by a sun that comes round as it waxes */
+const MFS=GLSL_COMMON+`
+uniform sampler2D map;uniform vec2 centre;uniform float R,lit;
+void main(){
+  vec2 pos=here();vec3 behind=look(pos);
+  vec2 d=(pos-centre)/R;float r=length(d),px=1./(3.*R);
+  float c=2.*lit-1.,s=sqrt(max(0.,1.-c*c));vec2 lean=vec2(cos(.22),-sin(.22));vec3 sun=vec3(lean*s,c);
+  float side=r>.001?dot(d,lean)/max(r,1.):0.;
+  float near=mix(pow(clamp(.5+.5*side,0.,1.),1.6),1.,pow(clamp(c,0.,1.),8.));
+  float o=max(r-1.,0.);
+  vec3 rgb=vec3(.80,.86,1.)*lit*near*(.15*exp(-o*7.)+.09*exp(-o*2.6));
+  float a=max(rgb.r,max(rgb.g,rgb.b));
+  if(r<1.+2.*px){
+    vec2 q=r>.999?d/r*.999:d;vec3 n=vec3(q,sqrt(max(0.,1.-dot(q,q))));
+    vec2 uv=vec2(atan(n.x,n.z),asin(n.y))/3.14159265+.5;
+    float ground=texture(map,uv).r;ground=mix(.30,1.,smoothstep(.30,.92,ground));
+    float up=dot(n,sun);
+    float shade=clamp(2.*up/max(up+n.z,.001),0.,1.)*.55+clamp(up,0.,1.)*.45;
+    shade*=smoothstep(-.01,.16,up);
+    float cover=(1.-smoothstep(1.-2.*px,1.+px,r))*smoothstep(0.,.22,shade);
+    rgb=mix(rgb,ground*vec3(1.,.985,.96)*shade,cover);a=mix(a,1.,cover);
+  }
+  rgb+=grain(pos)*a;
+  frag=vec4(behind*(1.-clamp(a,0.,1.))+clamp(rgb,0.,1.),1.);
+}`;
+const QL_FS=GLSL_COMMON+QFS.slice(QFS.indexOf('uniform vec2 centre')).replace('out vec4 frag;','').replace(/vec3 look[\s\S]*?\n}\n(?=float living)/,'');
+
+/* ---------- Settings: the island's style first, then the quiet things ---------- */
+const ISL_PREV={
+  detailed:k=>`<svg viewBox="0 0 80 30"><rect x="20" y="0" width="40" height="18" rx="7" fill="#000"/><path d="M0 0H80V0Q76 0 76 4V9Q76 18 67 18H13Q4 18 4 9V4Q4 0 0 0Z" fill="#000" stroke="#ffffff1f" stroke-width=".5"/><text x="12.5" y="11" font-size="6" font-weight="600" fill="#ffffffe6" font-family="ui-rounded,system-ui" text-anchor="middle">Asr</text><text x="67.5" y="11" font-size="6" font-weight="600" fill="#ffffffe6" font-family="ui-rounded,system-ui" text-anchor="middle">56m</text><rect x="9" y="18.5" width="29.5" height="1" fill="#ffffff1f"/><rect x="9" y="18.5" width="19.5" height="1" fill="${k.accent}"/><rect x="41.5" y="18.5" width="29.5" height="1" fill="#ffffff1f"/><rect x="41.5" y="18.5" width="11.8" height="1" fill="#FF8024"/></svg>`,
+  minimal:k=>`<svg viewBox="0 0 80 30"><rect x="20" y="9" width="40" height="12" rx="6" fill="#000"/><rect x="18.5" y="7.5" width="43" height="15" rx="7.5" fill="none" stroke="${k.accent}" stroke-width="1" pathLength="1" stroke-dasharray=".66 1" style="filter:drop-shadow(0 0 1.5px ${k.accent})"/><rect x="16.25" y="5.25" width="47.5" height="19.5" rx="9.75" fill="none" stroke="#FF8024" stroke-width="1" pathLength="1" stroke-dasharray=".4 1"/></svg>`,
+  rings:k=>`<svg viewBox="0 0 80 30"><rect x="20" y="9" width="40" height="12" rx="6" fill="#000"/><circle cx="9" cy="15" r="6.5" fill="none" stroke="#ffffff24" stroke-width="1.6"/><circle cx="9" cy="15" r="6.5" fill="none" stroke="${k.accent}" stroke-width="1.6" pathLength="1" stroke-dasharray=".66 1" transform="rotate(-90 9 15)" stroke-linecap="round"/><circle cx="9" cy="15" r="3.8" fill="none" stroke="#FF8024" stroke-width="1.4" pathLength="1" stroke-dasharray=".4 1" transform="rotate(-90 9 15)" stroke-linecap="round"/></svg>`};
+let islStyle='detailed';
+const SET={ends:true,begins:true,live:true};
+function settingsSheet(){const k=pal();
+  return `<div class="nav">Settings<button class="done" type="button">Done</button></div><div class="body">
+    <div class="card2 gl isec"><div class="hd"><b>Island style</b><span class="dt">Your intention shows in amber.</span></div>
+      <div class="opts">${['detailed','minimal','rings'].map(v=>`<button type="button" data-v="${v}" class="${v===islStyle?'on':''}" aria-pressed="${v===islStyle}">${ISL_PREV[v](k)}${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div></div>
+    <div class="card2 gl ssec">
+      ${[['ends','Before a prayer ends','Reminders at 10 and 5 minutes.'],['begins','When a prayer begins','A notification at each prayer time.'],['live','Live Activity','Dynamic Island and Lock Screen.']].map(([id,t,d])=>`<button class="row" type="button" data-s="${id}"><span class="tx"><b>${t}</b><span class="dt">${d}</span></span><i class="sw ${SET[id]?'on':''}"></i></button>`).join('')}
+      <button class="row" type="button"><span class="tx"><b>Location and method</b><span class="dt">${PLACE.name} · ${(METHOD_LABEL[PLACE.method]||'').replace(/ \(.*\)/,'')} · Standard Asr</span></span>${SFI.chev}</button>
+    </div></div>`}
+function reasonsSheet(){const it=snnItems();
+  return `<div class="nav">Why they matter<button class="done" type="button">Done</button></div><div class="body">
+    <div style="display:flex;flex-direction:column;gap:10px"><b style="font:600 17px/22px var(--sf)">“My servant keeps drawing near to Me with voluntary deeds until I love him.”</b><span class="dt">Hadith qudsi · Sahih al-Bukhari 6502</span>
+    <p style="font:400 17px/22px var(--sf);margin-top:6px">Whoever keeps twelve rakʿahs in a day and night, a house is built for him in Paradise: four before Dhuhr and two after, two after Maghrib, two after ʿIsha, and two before Fajr.</p><span class="dt">Sahih Muslim 728 · Jamiʿ at-Tirmidhi 415</span></div>
+    ${it.map(x=>{const w=WHY[x.why];return `<div class="card2 gl why2"><div style="display:flex;align-items:center;gap:7px"><span style="color:var(--accent);width:13px;height:13px;display:inline-grid">${SFI[x.sym]}</span><b>${x.name}</b></div><small>${w[0]}</small><p>${w[1]}</p><small>${w[2]}</small></div>`}).join('')}
+  </div>`}
+const sheet=document.createElement('div');sheet.className='sheet';sheet.innerHTML='<div class="dim"></div><div class="pane"><canvas class="sky" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div class="in" style="position:absolute;inset:0"></div></div>';
+function openSheet(kind){$('.in',sheet).innerHTML=kind==='settings'?settingsSheet():reasonsSheet();sheet.classList.add('on');sheet.dataset.k=kind}
+function closeSheet(){sheet.classList.remove('on')}
+sheet.addEventListener('click',e=>{e.stopPropagation();
+  if(e.target.closest('.done')||e.target.classList.contains('dim')){closeSheet();return}
+  const o=e.target.closest('.opts button');if(o){setIsland(o.dataset.v);$$('.opts button',sheet).forEach(b=>{b.classList.toggle('on',b===o);b.setAttribute('aria-pressed',b===o)});return}
+  const r=e.target.closest('[data-s]');if(r){SET[r.dataset.s]=!SET[r.dataset.s];$('.sw',r).classList.toggle('on',SET[r.dataset.s])}});
+function setIsland(v){islStyle=v;PH.dataset.isl=v;islTick()}
+function islTick(){if(!S)return;PH.style.setProperty('--ip',Math.max(.001,S.p).toFixed(4));const c=$('.psb.l',PH);c&&(c.textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:PLACE.tz}).replace(/\s?[AP]M/i,''))}
+setInterval(islTick,15000);
+
+/* ---------- Today ---------- */
+function today(sec){
+  sec.innerHTML=`<div class="tsky2"></div><canvas class="sky tst2" style="height:60%"></canvas><div class="pscroll"><div class="pcol">
+    <div class="mx">${head('Prayer Times','',`<button class="cap2 gl" type="button" aria-label="Location">${SFI.loc}<span class="pl-name">${PLACE.name}</span></button>`)}</div>
+    <div class="mx hero2"><div class="kn"><b class="big"></b><span class="sm"></span></div><div class="gbar2"><i></i></div><span class="dt ends"></span></div>
+    <div class="stagep" aria-label="Sun path: drag to see the day" role="slider" tabindex="0"><div class="lwrap"><canvas></canvas></div><div class="sv2"></div></div>
+    <div class="tl gl"></div><p class="dt foot2"></p></div></div>`;
+  landscape($('.lwrap canvas',sec),()=>({pal:APP.scrub!=null?PAL[nowState(APP.scrub).cur.sky]:pal(),orbX:APP.orb?APP.orb[0]+20:null,orbAbove:APP.orb?APP.orb[1]:true}));
+}
+/* SceneGround: Landscape, waterfront, 409 wide, the waterline 62 down */
+function landscape(cv,get){const c=cv.getContext('2d');let last=0;
+  TICKS.push(t=>{if(!phoneOn||!cv.closest('.scrn.on'))return;if(t-last<1/24)return;last=t;const d=Math.min(2,devicePixelRatio||1),W2=409,H2=208.88;
+    if(cv.width!==Math.round(W2*d)){cv.width=Math.round(W2*d);cv.height=Math.round(H2*d)}c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,W2,H2);
+    const o=get();CITY.draw(c,{w:W2,h:H2,horizon:62,seed:CITY.daySeed(),time:t,...o})})}
+/* ---------- Sunnah ---------- */
+function snnItems(){const r=isRamadan(new Date());const L=[
+  {k:'fajrBefore',name:'Before Fajr',dt:'2 rakʿahs',sym:'fajr',why:'fajrBefore'},
+  {k:'duha',name:'Duha',dt:'2 or more, between sunrise and Dhuhr',sym:'sunrise',why:'duha'},
+  {k:'dhuhrBefore',name:'Before Dhuhr',dt:'4 rakʿahs',sym:'dhuhr',why:'dhuhrBefore'},
+  {k:'dhuhrAfter',name:'After Dhuhr',dt:'2 rakʿahs',sym:'dhuhr',why:'after'},
+  {k:'maghribAfter',name:'After Maghrib',dt:'2 rakʿahs',sym:'isha',why:'after'},
+  {k:'ishaAfter',name:'After Isha',dt:'2 rakʿahs',sym:'isha',why:'after'},
+  {k:'witr',name:'Witr',dt:'An odd number, last of the night',sym:'isha',why:'witr'}];
+  L[4].sym='isha';L[4].sym='maghrib';
+  if(r)L.push({k:'taraweeh',name:'Taraweeh',dt:'Ramadan nights, after Isha',sym:'isha',why:'taraweeh'});
+  L.push({k:'qiyam',name:'Qiyam',dt:'Best in the last third of the night',sym:'isha',why:'qiyam',extra:true});return L}
+const skey=d=>{const p=parts(d);return `halo.sunnah.${p.y}-${p.mo}-${p.d}`};
+const sload=d=>{try{return JSON.parse(localStorage.getItem(skey(d))||'[]')}catch(e){return[]}};
+const ssave=(d,v)=>{try{localStorage.setItem(skey(d),JSON.stringify(v))}catch(e){}};
+function sunnahScreen(sec){
+  sec.innerHTML=`<canvas class="sky"></canvas><div class="pscroll"><div class="mx">${head('Sunnah','Extra prayers',`<button class="hb gl infob" type="button" aria-label="Why they matter">${SFI.info}</button>`)}<div class="wk"></div><div class="sl gl"></div></div></div>`;
+  haloSky($('canvas.sky',sec));
+  const day=()=>{const n=new Date();return S&&n<T.fajr?new Date(+n-864e5):n};
+  function render(){const it=snnItems(),counted=it.filter(x=>!x.extra),d0=day(),done=sload(d0);
+    const part=d=>{const dn=sload(d);return counted.filter(x=>dn.includes(x.k)).length/counted.length};
+    $('.wk',sec).innerHTML=Array.from({length:7},(_,i)=>{const d=new Date(+d0-(6-i)*864e5),f=part(d);
+      return `<div class="${i===6?'td':''}">${new Intl.DateTimeFormat('en-US',{weekday:'narrow'}).format(d)}<svg viewBox="0 0 32 32"><circle class="tr2" cx="16" cy="16" r="14"/><circle class="fl2" cx="16" cy="16" r="14" pathLength="100" transform="rotate(-90 16 16)" style="--f:${(f*100).toFixed(1)}${f>0?'':''}"/></svg></div>`}).join('');
+    $$('.fl2',sec).forEach(c=>{const v=parseFloat(c.style.getPropertyValue('--f'));c.style.strokeOpacity=v>0?1:0});
+    const sl=$('.sl',sec);
+    if(sl.children.length!==it.length){sl.innerHTML=it.map(x=>`<button type="button" class="prs" data-k="${x.k}" aria-pressed="false"><span class="ic">${SFI[x.sym]}</span><span class="tx"><b>${x.name}</b><span class="dt">${x.dt}</span></span><span class="tick2"></span></button>`).join('');
+      $$('button',sl).forEach(b=>b.onclick=()=>{const d=sload(day()),i=d.indexOf(b.dataset.k);i<0?d.push(b.dataset.k):d.splice(i,1);ssave(day(),d);render();SNN&&SNN.render()})}
+    $$('button',sl).forEach(b=>{const on=done.includes(b.dataset.k);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);$('.tick2',b).innerHTML=on?SFI.ticked:SFI.circle})}
+  $('.infob',sec).onclick=e=>{e.stopPropagation();openSheet('why')};
+  render();return{render};
+}
+
+/* ---------- Tasbih: TasbihModel, WaveSim and Fluid, as in the app ---------- */
+const DH=[{ar:'سُبْحَانَ ٱللَّٰهِ',tr:'Subḥāna-llāh',n:33},{ar:'ٱلْحَمْدُ لِلَّٰهِ',tr:'Al-ḥamdu li-llāh',n:33},{ar:'ٱللَّٰهُ أَكْبَرُ',tr:'Allāhu akbar',n:34}];
+const NOTE={water:['Sins forgiven, though they be like the foam of the sea.','Muslim 597'],moon:['And the moon, We have determined for it phases.','Quran 36:39']};
+const G=2600,ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+const TM={count:0,round:0,finished:false,mode:'after',drops:[],settled:{},filledAt:{},nextID:0,resting:false,drained:null,shrinks:null,
+  target(){return DH[Math.min(this.round,2)].n},
+  tap(x,y0,surface,now){if(this.finished){this.reset(now);return}
+    if(this.resting){this.advance();if(this.finished)return}
+    const fall=Math.sqrt(2*Math.max(20,surface-y0)/G);this.drops.push({id:this.nextID++,x,y0,tapped:now,lands:now+fall,round:this.round});this.count++;
+    const free=this.mode==='free',r=this.round,fills=!free&&this.count>=this.target();
+    if(fills){setTimeout(()=>{this.filledAt[r]=performance.now()/1000},fall*1000);this.resting=true;setTimeout(()=>{if(this.resting&&this.round===r)this.advance()},(fall+1.1)*1000)}
+    for(const d of this.drops)if(now-d.lands>3)this.settled[d.round]=(this.settled[d.round]||0)+1;this.drops=this.drops.filter(d=>now-d.lands<=3)},
+  advance(){this.resting=false;if(this.round===2)this.finished=true;else{this.round++;this.count=0}TAS&&TAS.words()},
+  reset(now){this.shrinks={from:this.growth(now),at:now};const from=this.level(now).shown;this.count=0;this.round=0;this.finished=false;this.resting=false;this.drops=[];this.settled={};this.filledAt={};this.drained=from>.001?{from,at:now}:null},
+  level(t){const fill=r=>{const n=this.drops.filter(d=>d.round===r).reduce((a,d)=>a+ease((t-d.lands)/.45),this.settled[r]||0);
+      return this.mode==='free'?1-Math.exp(-n/90):Math.min(1,n/DH[Math.min(r,2)].n)};
+    const cur=fill(this.round);let shown=cur;
+    if(this.round>0){const fa=this.filledAt[this.round-1],drain=fa!=null?ease((t-fa-.7)/1.8):0;shown=Math.max(shown,fill(this.round-1)*(1-drain))}
+    if(this.drained)shown=Math.max(shown,this.drained.from*(1-ease((t-this.drained.at)/1.4)));return{level:cur,shown}},
+  growth(t){const lv=this.level(t).level,before=DH.slice(0,this.round).reduce((a,d)=>a+d.n,0);
+    let g=this.mode==='free'?lv:Math.min(1,(before+lv*this.target())/100);if(this.shrinks)g=Math.max(g,this.shrinks.from*(1-ease((t-this.shrinks.at)/1.4)));return g}};
+const WS={n:80,h:new Float64Array(80),v:new Float64Array(80),last:null,felt:new Set(),
+  step(t,drops,width){if(this.last==null){this.last=t;return}const dt=Math.min(.05,Math.max(0,t-this.last));this.last=t;
+    for(const d of drops)if(d.lands<=t&&!this.felt.has(d.id)){this.felt.add(d.id);if(t-d.lands<.2)this.impulse(d.x/Math.max(1,width),1)}
+    const n=this.n,sub=4,s=dt/sub,h=this.h,v=this.v;
+    for(let k=0;k<sub;k++){for(let i=0;i<n;i++){const l=h[Math.max(0,i-1)],r=h[Math.min(n-1,i+1)];v[i]+=(1100*(l+r-2*h[i])-10*h[i]-2.4*v[i])*s}for(let i=0;i<n;i++)h[i]+=v[i]*s}},
+  impulse(x,str){const n=this.n,c=x*(n-1);for(let i=0;i<n;i++){const d=i-c;this.v[i]+=95*str*Math.exp(-d*d/18)}},
+  at(x,w){const f=clamp(x/Math.max(1,w))*(this.n-1),i=Math.floor(f),j=Math.min(this.n-1,i+1),u=f-i;return this.h[i]*(1-u)+this.h[j]*u}};
+const surfaceY=(level,h)=>h-40-level*h*.62;
+let TAS=null;
+function tasbihScreen(sec){
+  sec.innerHTML=`<canvas class="gl3" aria-label="Tasbih: tap anywhere to count" role="button" tabindex="0"></canvas><div class="shade"></div>
+    ${head('Tasbih','After prayer',`<button class="hb gl styb" type="button" aria-label="Style and count" aria-haspopup="menu"></button>`)}
+    <div class="cnt"><div class="ar" lang="ar"></div><div class="tr"></div><b class="n">0</b><span class="of"></span><div class="nt"><span class="q"></span><span class="s"></span></div></div>
+    <div class="menu" role="menu"></div>`;
+  const cv=$('canvas.gl3',sec),sky=document.createElement('canvas'),sx=sky.getContext('2d'),menu=$('.menu',sec);
+  const T1=glScreen(cv,TFS,['sky','size','dpr','H','D','nd','close','light']);
+  let T2=null,moonTex=null,moonImg=new Image();moonImg.src='ios/HaloPhone/Assets.xcassets/MoonMap.imageset/moon.jpg';
+  let style='water',w=0,h=0,d=1;
+  const st={style:'water'};
+  function words(){const dd=DH[Math.min(TM.round,2)];sec.classList.toggle('free',TM.mode==='free');
+    $('.ti',sec).textContent=TM.mode==='free'?'Free count':'After prayer';
+    $('.ar',sec).textContent=dd.ar;$('.tr',sec).textContent=dd.tr;$('.n',sec).textContent=TM.finished?'100':TM.count;$('.of',sec).textContent=TM.finished?'complete':`of ${dd.n}`;
+    $('.q',sec).textContent=NOTE[style][0];$('.s',sec).textContent=NOTE[style][1];$('.styb',sec).innerHTML=style==='water'?SFI.drop:SFI.moon;$('.shade',sec).style.opacity=style==='water'?1:0}
+  function menuHTML(){const ck=b=>`<span class="mk">${b?'✓':''}</span>`;
+    return `<button type="button" data-a="water">${ck(style==='water')}Water<span class="ri">${SFI.drop}</span></button><button type="button" data-a="moon">${ck(style==='moon')}Moon<span class="ri">${SFI.moon}</span></button><hr>
+      <button type="button" data-a="after">${ck(TM.mode==='after')}After prayer (33, 33, 34)</button><button type="button" data-a="free">${ck(TM.mode==='free')}Free count</button><hr>
+      <button type="button" data-a="reset"><span class="mk"></span>Start again<span class="ri">${SFI.reset}</span></button>`}
+  $('.styb',sec).onclick=e=>{e.stopPropagation();menu.innerHTML=menuHTML();menu.classList.toggle('on')};
+  menu.onclick=e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,now=performance.now()/1000;
+    if(a==='water'||a==='moon')style=a;else if(a==='after'||a==='free'){if(TM.mode!==a){TM.mode=a;TM.reset(now)}}else if(a==='reset')TM.reset(now);
+    menu.classList.remove('on');words()};
+  sec.addEventListener('pointerdown',e=>{if(e.target.closest('.hb,.menu'))return;if(menu.classList.contains('on')){menu.classList.remove('on');return}
+    const r=cv.getBoundingClientRect(),k=r.width/w,x=(e.clientX-r.left)/k,y=(e.clientY-r.top)/k,now=performance.now()/1000;
+    const surface=surfaceY(TM.level(now).shown,h);TM.tap(clamp(x,24,w-24),Math.min(surface-60,y),surface,now);words()});
+  cv.addEventListener('keydown',e=>{if(e.key!==' '&&e.key!=='Enter')return;e.preventDefault();const now=performance.now()/1000;TM.tap(w/2,h*.3,surfaceY(TM.level(now).shown,h),now);words()});
+  function size(){d=Math.min(2,devicePixelRatio||1);w=cv.clientWidth;h=cv.clientHeight;if(!w)return;cv.width=Math.round(w*d);cv.height=Math.round(h*d);sky.width=cv.width;sky.height=cv.height}
+  new ResizeObserver(size).observe(cv);
+  let poured=false;
+  // -HaloDemoTaps: the round two-thirds poured, so the water is seen as it stands mid-count
+  function pour(n){const now=performance.now()/1000;for(let i=0;i<n;i++)TM.tap(w*(.2+.6*((i*37)%10)/10),h*.3,h*.8,now-.6+i*.05-3.2);TM.drops.forEach(dr=>{dr.lands-=0});words()}
+  TICKS.push(t0=>{if(!phoneOn||!sec.classList.contains('on')||!w)return;
+    if(!poured){poured=true;pour(30)}
+    const t=performance.now()/1000;sky.width=sky.width;starSky(sx,w,h,d,t);
+    if(style==='water'&&T1){const{gl,U}=T1;WS.step(t,TM.drops,w);
+      const lvl=TM.level(t).shown,base=surfaceY(lvl,h),slope=0,full=TM.growth(t);
+      const H=new Float32Array(81);for(let i=0;i<=80;i++){const u=i/80,x=u*w;H[i]=base+slope*(x-w/2)+WS.at(x,w)+.8*Math.sin(x*.012+t*.7)+2.4*Math.sin(u*4.2-t*.8)+1.3*Math.sin(u*7.4+t*1.1)}
+      const D=new Float32Array(48);let nd=0;for(const dr of TM.drops.slice(-16)){if(t>=dr.tapped&&t<dr.lands+.1){const a=t-dr.tapped;D.set([dr.x,dr.y0+.5*G*a*a,11*Math.min(1,a/.12)],nd*3);nd++}}
+      gl.viewport(0,0,cv.width,cv.height);gl.activeTexture(gl.TEXTURE0);if(!T1.t)T1.t=T1.tex();gl.bindTexture(gl.TEXTURE_2D,T1.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sky);
+      gl.uniform1i(U.sky,0);gl.uniform2f(U.size,w,h);gl.uniform1f(U.dpr,d);gl.uniform1fv(U.H,H);gl.uniform3fv(U.D,D);gl.uniform1i(U.nd,nd);gl.uniform1f(U.close,full);gl.uniform3f(U.light,...qiblaColour(full));
+      gl.drawArrays(gl.TRIANGLES,0,3);
+    }else if(style==='moon'){
+      if(!T2){T2=glScreen(document.createElement('canvas'),MFS,['sky','size','dpr','map','centre','R','lit'])}
+      drawMoon(t)}
+  });
+  // the moon draws on its own canvas, swapped in when the style is the moon
+  let mc=null;
+  function drawMoon(t){if(!mc){mc=document.createElement('canvas');mc.className='gl3';mc.style.pointerEvents='none';cv.after(mc);T2=glScreen(mc,MFS,['sky','size','dpr','map','centre','R','lit'])}
+    mc.style.display=style==='moon'?'':'none';if(!T2)return;const{gl,U}=T2;if(mc.width!==cv.width){mc.width=cv.width;mc.height=cv.height}
+    if(!T2.sk){T2.sk=T2.tex();T2.mp=T2.tex()}
+    if(!T2.loaded&&moonImg.complete&&moonImg.naturalWidth){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,T2.mp);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,moonImg);T2.loaded=true}
+    gl.viewport(0,0,mc.width,mc.height);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,T2.sk);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sky);
+    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,T2.mp);
+    const R=Math.min(w*.39,h*.2),lit=.03+.97*TM.growth(t);
+    gl.uniform1i(U.sky,0);gl.uniform1i(U.map,1);gl.uniform2f(U.size,w,h);gl.uniform1f(U.dpr,d);gl.uniform2f(U.centre,w/2,h*.385);gl.uniform1f(U.R,R);gl.uniform1f(U.lit,T2.loaded?lit:0);gl.drawArrays(gl.TRIANGLES,0,3)}
+  const api={words,setStyle:v=>{style=v;words()}};TAS=api;
+  const _w=words;api.words=()=>{_w();if(mc)mc.style.display=style==='moon'?'':'none'};
+  words();return api;
+}
+
+/* ---------- Qibla: QiblaScreen, its dial and its drop ---------- */
+function qiblaScreen(sec){
+  sec.innerHTML=`<canvas class="gl3" aria-label="Qibla: drag left or right to turn"></canvas>${head('Qibla','Face Makkah')}
+    <div class="rd" aria-live="polite"><b>70°</b><span>to your right</span><p class="dt" style="padding-top:6px"></p><p class="dt" style="padding-top:2px">No compass. Drag to turn.</p></div>`;
+  const cv=$('canvas.gl3',sec),sky=document.createElement('canvas'),sx=sky.getContext('2d');
+  const Q=glScreen(cv,QL_FS,['sky','size','dpr','centre','R','angle','grow','sway','t','close','light']);
+  const q=()=>qiblaBearing(),norm=a=>((a%360)+540)%360-180;
+  const st={heading:q()-70,angle:0,vel:0,close:0,locked:false,lockedAt:-10,drag:null,last:null};
+  let w=0,h=0,d=1;
+  function size(){d=Math.min(2,devicePixelRatio||1);w=cv.clientWidth;h=cv.clientHeight;if(!w)return;cv.width=Math.round(w*d);cv.height=Math.round(h*d);sky.width=cv.width;sky.height=cv.height}
+  new ResizeObserver(size).observe(cv);
+  sec.addEventListener('pointerdown',e=>{if(e.target.closest('.hb'))return;st.drag={x:e.clientX,from:st.heading};sec.setPointerCapture(e.pointerId)});
+  // DragGesture: heading = from - translation / 3 (a full screen's drag turns about 130°)
+  sec.addEventListener('pointermove',e=>{if(!st.drag)return;const k=sec.getBoundingClientRect().width/w;st.heading=st.drag.from-(e.clientX-st.drag.x)/k/3});
+  const up=()=>{st.drag=null};sec.addEventListener('pointerup',up);sec.addEventListener('pointercancel',up);
+  cv.tabIndex=0;cv.addEventListener('keydown',e=>{const dd=e.key==='ArrowRight'?-3:e.key==='ArrowLeft'?3:0;if(!dd)return;e.preventDefault();st.heading-=dd});
+  TICKS.push(()=>{if(!phoneOn||!sec.classList.contains('on')||!w||!Q)return;
+    const time=performance.now()/1000,dt=Math.min(1/20,Math.max(0,time-(st.last??time)));st.last=time;
+    const delta=norm(q()-st.heading),target=delta*Math.PI/180;let dd=(target-st.angle)%(2*Math.PI);if(dd>Math.PI)dd-=2*Math.PI;if(dd<-Math.PI)dd+=2*Math.PI;
+    st.vel+=(dd*36-st.vel*11.5)*dt;st.angle+=st.vel*dt;st.close+=((1-Math.abs(delta)/180)-st.close)*Math.min(1,dt*6);
+    if(!st.locked&&Math.abs(delta)<=2){st.locked=true;st.lockedAt=time;navigator.vibrate&&navigator.vibrate([8,30,14])}else if(st.locked&&Math.abs(delta)>4)st.locked=false;
+    const se=time-st.lockedAt,settle=se<0||se>1?0:.11*Math.exp(-7*se)*Math.sin(22*se);
+    // the drop's place: centred between the header and the readout
+    const hd=$('.ph',sec),rd=$('.rd',sec),k=sec.getBoundingClientRect().width/w,sr=sec.getBoundingClientRect();
+    const top=(hd.getBoundingClientRect().bottom-sr.top)/k,bot=(rd.getBoundingClientRect().top-sr.top)/k,area={x:0,y:top,w:w,h:bot-top};
+    const x=clamp((st.close-.3)/.7),grow=.58*Math.pow(smooth(x),1.35)+settle,R=Math.min(area.w,area.h)*(.235-.05*grow),back=R*grow/2;
+    const cen=[area.w/2-Math.sin(st.angle)*back,area.y+area.h/2+Math.cos(st.angle)*back];
+    sky.width=sky.width;starSky(sx,w,h,d,time,st.heading);
+    const{gl,U}=Q;if(!Q.t)Q.t=Q.tex();gl.bindTexture(gl.TEXTURE_2D,Q.t);gl.viewport(0,0,cv.width,cv.height);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sky);
+    gl.uniform1i(U.sky,0);gl.uniform2f(U.size,w,h);gl.uniform1f(U.dpr,d);gl.uniform2f(U.centre,cen[0],cen[1]);gl.uniform1f(U.R,R);gl.uniform1f(U.angle,st.angle);gl.uniform1f(U.grow,grow);
+    gl.uniform1f(U.sway,clamp(-st.vel*.09,-.22,.22));gl.uniform1f(U.t,time%3600);gl.uniform1f(U.close,st.close);gl.uniform3f(U.light,...qiblaColour(st.close));gl.drawArrays(gl.TRIANGLES,0,3);
+    const a=Math.round(Math.abs(delta));$('b',rd).textContent=st.locked?'Ahead':`${a}°`;$('span',rd).textContent=st.locked?'facing the Qibla':delta>0?'to your right':'to your left';
+    $('p',rd).textContent=`${Math.round(kmToMakkah()*0.621371).toLocaleString('en-US')} mi to the Kaaba`});
+}
+/* ---------- Niyyah: write what it's for, drag the sun for its length, hold to begin ---------- */
+const NSTEPS=[...Array.from({length:10},(_,i)=>15+i*5),...Array.from({length:8},(_,i)=>75+i*15),...Array.from({length:10},(_,i)=>210+i*30)];
+const nlabel=m=>{const h=Math.floor(m/60),r=m%60;return h===0?r+'m':r===0?h+'h':`${h}h ${r}m`};
+const MOTES=(()=>{const r=SR(11);return Array.from({length:48},()=>({from:r()*.8,size:.9+1.5*r(),sway:r()*2-1,along:r(),phase:r()*2*Math.PI}))})();
+const FIRE=['#A83A10','#EE5F18','#FF8426','#FFBE58','#FFEFC4'];
+const fire=(heat,a)=>{const x=clamp(heat,0,.999)*(FIRE.length-1),i=Math.floor(x),c=mixC(FIRE[i],FIRE[i+1],x-i);return `rgba(${hexRGB(c).map(v=>Math.round(v*255)).join(',')},${a})`};
+const curl=(y,t,p)=>Math.sin(y*.045+t*1.9+p)*.6+Math.sin(y*.1-t*2.7+p*2.3)*.3+Math.sin(y*.021+t*.8+p)*.5;
+function molten(x,w,h,level,time){const u=x/Math.max(1,w),swell=Math.sin(Math.PI*clamp(level)),wave=2.6*Math.sin(u*5.5-time*1.3)+1.1*Math.sin(u*9+time*.9+1);
+  const lean=(.5-u)*30*swell*(1-level),edge=Math.min(x,w-x),cling=4*Math.exp(-edge/7)*Math.min(1,level*6),depth=level*(h+10),roll=wave*(.25+.75*swell)*Math.min(1,level*5);
+  return h+3-(depth+roll+lean+cling)}
+function niyyahScreen(sec){
+  sec.innerHTML=`<canvas class="sky"></canvas><div class="warm2"></div><div class="pscroll" style="padding-bottom:87px"><div class="pcol" style="min-height:calc(852px - 59px - 87px)">
+    <div class="mx top2"></div>
+    <div class="scene2"><div class="sv" role="slider" tabindex="0" aria-label="Length"><div class="glw"></div><div class="lwrap"><canvas></canvas></div><div class="sv2"></div></div></div>
+    <div class="ctl2"></div></div></div><canvas class="emb"></canvas>`;
+  haloSky($('canvas.sky',sec));
+  const top=$('.top2',sec),sv=$('.sv',sec),ctl=$('.ctl2',sec),emb=$('canvas.emb',sec),ec=emb.getContext('2d');
+  const st={text:'',step:0,level:0,speed:0,holding:false,begins:true,session:null,finished:null,blessing:false,burstAt:null,pulse:0,dragging:false,knows:false};
+  const minutes=()=>NSTEPS[st.step],reach=()=>st.step/(NSTEPS.length-1);
+  const warmth=()=>st.finished||(st.session&&st.begins)?1:st.level;
+  const heat=()=>st.session||st.finished?warmth()*(.16+.6*st.pulse):.75*st.level*st.level;
+  const sunF=()=>st.finished?1:st.session?clamp((Date.now()-st.session.start)/st.session.len):reach();
+  let mode='';
+  function layout(){const m=st.finished?'done':st.session&&!st.blessing?'run':st.session?'bless':'setup';
+    const s=st.session||st.finished;
+    if(m!==mode&&!(mode==='bless'&&m==='run'&&false)){
+      top.innerHTML=s?`${head('Niyyah',s.text||'Intention')}<div class="run2"><div class="kn"><b class="big"></b><span class="sm"></span></div><div class="gbar2 amber"><i></i></div><span class="dt ends"></span></div>`
+        :`${head('Niyyah','Set an intention')}<textarea class="nfield gl" rows="3" maxlength="120" placeholder="What is this time for?" aria-label="Your intention"></textarea><div class="kn apart"><b class="big"></b><span class="sm"></span></div>`;
+      ctl.innerHTML=m==='done'?`<div class="ends2"><button class="gl" type="button" data-a="more">+15 min</button><button class="gl tint" type="button" data-a="done">Done</button></div>`
+        :m==='run'?`<button class="hend gl" type="button">Hold to end</button>`
+        :`<button class="hold2 gl" type="button"><canvas></canvas><b>${st.blessing?'Bismillah':'Hold to begin'}</b></button><p class="dt nq">“Actions are only by intentions.”  Bukhari 1</p>`;
+      const f=$('.nfield',top);if(f){f.value=st.text;f.oninput=()=>{st.text=f.value.replace(/\n/g,'');if(f.value.includes('\n')){f.value=st.text;f.blur()}}}
+      const hb=$('.hold2,.hend',ctl);if(hb){hb.addEventListener('pointerdown',e=>{e.preventDefault();hb.setPointerCapture(e.pointerId);press()});
+        for(const ev of['pointerup','pointercancel'])hb.addEventListener(ev,release);
+        hb.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});hb.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')release()})}
+      $$('.ends2 button',ctl).forEach(b=>b.onclick=()=>{if(b.dataset.a==='more'){const f=st.finished;st.finished=null;st.session={start:f.start,len:Date.now()-f.start+15*6e4,text:f.text};st.level=1}else{st.finished=null;st.text='';st.step=0;st.level=0}layout()});
+      mode=m}
+    text()}
+  function text(){const s=st.session||st.finished;$('.nq',ctl)&&($('.nq',ctl).style.opacity=st.blessing?0:1);const lb=$('.hold2 b',ctl);if(lb)lb.textContent=st.blessing?'Bismillah':'Hold to begin';
+    if(!s){$('.big',top).textContent=nlabel(minutes());$('.sm',top).textContent='until '+lfmt(new Date(Date.now()+minutes()*6e4));return}
+    const ended=!!st.finished;$('.big',top).textContent=ended?nlabel(Math.round(s.len/6e4)):span(s.start+s.len-Date.now());$('.sm',top).textContent=ended?'complete':'left';
+    $('.gbar2',top).style.setProperty('--p',(ended?100:sunF()*100).toFixed(2)+'%');$('.ends',top).textContent=`${ended?'Ended':'Ends'} at ${lfmt(new Date(s.start+s.len))}`}
+  function press(){if(st.holding||st.blessing||st.finished)return;const f=$('.nfield',top);f&&f.blur();st.holding=true;st.begins=!st.session}
+  function release(){st.holding=false}
+  function complete(){st.holding=false;st.speed=0;
+    if(!st.begins){st.session=null;st.text='';st.step=0;layout();return}
+    st.burstAt=performance.now()/1000;st.blessing=true;st.session={start:Date.now(),len:minutes()*6e4,text:st.text.trim()};st.pulse=1;layout();
+    setTimeout(()=>{st.blessing=false;st.burstAt=null;layout()},1600)}
+  // the scene: the city asleep under one arc, waking as the intention catches
+  const NI=16;
+  const pt=(f,w,h)=>{const hz=h*.64;return[NI+(w-NI*2)*f,hz-(hz-14)*Math.sin(Math.PI*clamp(f))]};
+  const arcD=(to,w,h)=>{let d='';const n=Math.max(1,Math.round(90*to));for(let i=0;i<=n;i++){const[a,b]=pt(to*i/n,w,h);d+=(i?'L':'M')+a.toFixed(1)+' '+b.toFixed(1)}return d};
+  const SLn=skyline(1400,0,19)+mosque(900,0,.9),SLf=(()=>{const r=rng(5);let d='M0 0',x=0;while(x<1400){const bw=10+r()*24,bh=3+r()*10;d+=`L${x.toFixed(1)} ${(-bh).toFixed(1)}L${(x+bw).toFixed(1)} ${(-bh).toFixed(1)}`;x+=bw}return d+'L1400 0Z'})();
+  function scene(){const w=sv.clientWidth||369,h=158,hz=h*.64,wm=warmth(),sun=sunF(),[sx,sy]=pt(sun,w,h),hx=heat();
+    const s=st.session||st.finished,start=s?s.start:Date.now(),len=s?s.len:minutes()*6e4,rch=s?1:reach();
+    const stops=[...EV.slice(1).map(e=>({n:e.n,t:e.t})),{n:'Fajr',t:T.nFajr}].filter(e=>+e.t>start&&+e.t<start+len&&e.n!=='Sunrise');
+    const city=(a,b)=>mixC(a,b,wm);
+    $('.glw',sv).style.cssText=`position:absolute;left:${w/2-264}px;top:${hz-230*(.5+.25*hx)}px;width:528px;height:${460*(.5+.25*hx)}px;opacity:${hx.toFixed(3)};mix-blend-mode:plus-lighter;pointer-events:none;background:radial-gradient(closest-side,#FFC068,#FF7A228c 35%,#D04A1438 70%,#D04A1400)`;
+    $('.sv2',sv).innerHTML=`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs>
+      <radialGradient id="nw2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFC068"/><stop offset=".35" stop-color="#FF7A22" stop-opacity=".55"/><stop offset=".7" stop-color="#D04A14" stop-opacity=".22"/><stop offset="1" stop-color="#D04A14" stop-opacity="0"/></radialGradient>
+      <linearGradient id="nf2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="nm2"><rect x="-60" y="0" width="${w+120}" height="${h}" fill="url(#nf2)"/></mask><filter id="nb2"><feGaussianBlur stdDeviation="3"/></filter></defs>
+      <path d="${arcD(1,w,h)}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1" stroke-linecap="round"/>
+      ${sun>.001?`<g style="filter:drop-shadow(0 0 4px #FF8024cc)"><path d="${arcD(sun,w,h)}" fill="none" stroke="#FFB347" stroke-width="2.4" stroke-linecap="round"/><path d="${arcD(sun,w,h)}" fill="none" stroke="#FF7216" stroke-width="1.1" stroke-linecap="round"/></g>`:''}
+      ${rch>0?stops.map(p=>{const into=p.t-start,[ax,ay]=pt(rch*into/len,w,h),lx=ax+clamp((w/2-ax)*.6,-62,62);return `<rect x="${ax-.75}" y="${ay-4.5}" width="1.5" height="9" rx=".75" fill="#fff" opacity=".9"/><text x="${lx}" y="${ay+28}" text-anchor="middle" fill="#fff" font-family="ui-rounded,system-ui" font-size="13" style="filter:drop-shadow(0 0 1.5px #0000004d)">${p.n} in ${nlabel(Math.round(into/6e4))}</text>`}).join(''):''}
+      ${!s&&!st.dragging&&!st.knows?`<text x="${w/2}" y="-8" text-anchor="middle" fill="#ffffffb3" font-family="ui-rounded,system-ui" font-size="13">Drag the sun to set how long</text>`:''}
+      <circle cx="${sx}" cy="${sy}" r="${st.dragging?7.8:7}" fill="#FFF8E7" style="filter:drop-shadow(0 0 2.5px #ffffffd9) drop-shadow(0 0 10px ${mixC('#98522E','#FFB05A',wm)}e6) drop-shadow(0 0 22px ${mixC('#98522E','#FFB05A',wm)}73)"/>
+    </svg>`;
+    sv.setAttribute('aria-valuetext',nlabel(minutes()))}
+  function choose(e){const r=sv.getBoundingClientRect(),k=r.width/(sv.clientWidth||1),x=(e.clientX-r.left)/k,w=sv.clientWidth;
+    const i=Math.round(clamp((x-NI)/Math.max(1,w-NI*2))*(NSTEPS.length-1));if(i!==st.step){st.step=i;text()}scene()}
+  sv.addEventListener('pointerdown',e=>{if(st.session||st.finished||st.holding)return;st.dragging=true;sv.setPointerCapture(e.pointerId);const f=$('.nfield',top);f&&f.blur();choose(e)});
+  sv.addEventListener('pointermove',e=>{if(st.dragging)choose(e)});
+  sv.addEventListener('pointerup',()=>{if(!st.dragging)return;st.dragging=false;if(st.step>0)st.knows=true;scene()});
+  sv.addEventListener('keydown',e=>{if(st.session)return;const dd=e.key==='ArrowRight'||e.key==='ArrowUp'?1:e.key==='ArrowLeft'||e.key==='ArrowDown'?-1:0;if(!dd)return;e.preventDefault();st.step=clamp(st.step+dd,0,NSTEPS.length-1);st.knows=true;text();scene()});
+  // the held card's molten light, and the embers over the panel
+  function drawMolten(time){const hb=$('.hold2',ctl);if(!hb)return;const cv=$('canvas',hb),d=Math.min(2,devicePixelRatio||1),w=hb.clientWidth,h=hb.clientHeight;
+    if(cv.width!==Math.round(w*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);const L=st.level;if(L<=.001)return;
+    const line=[];for(let x=0;x<=w+4;x+=4){const xx=Math.min(x,w);line.push([xx,molten(xx,w,h,L,time)])}
+    const body=()=>{c.beginPath();line.forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.lineTo(w,h+4);c.lineTo(0,h+4);c.closePath()};
+    const tp=Math.max(-4,molten(w/2,w,h,L,time));
+    c.save();c.filter='blur(10px)';c.globalAlpha=.7;body();c.fillStyle='#FF8226';c.fill();c.restore();
+    const g=c.createLinearGradient(0,tp-3,0,Math.max(tp+20,h));g.addColorStop(0,'#FFB347');g.addColorStop(.3,'#FF9430');g.addColorStop(.66,'#FF7A1A');g.addColorStop(1,'#F56A18');body();c.fillStyle=g;c.fill();
+    c.save();body();c.clip();c.filter='blur(4px)';c.strokeStyle='rgba(255,201,120,.9)';c.lineWidth=6;c.beginPath();line.forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.stroke();c.restore();
+    c.strokeStyle='rgba(255,227,176,.7)';c.lineWidth=1;c.beginPath();line.forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.stroke()}
+  function spark(trail,s,heat,alpha){if(alpha<=.02)return;const[p]=trail,last=trail[trail.length-1],r=s*4.5;alpha*=.8;
+    let g=ec.createRadialGradient(p[0],p[1],0,p[0],p[1],r);g.addColorStop(0,fire(heat,.45*alpha));g.addColorStop(1,fire(heat,0));ec.fillStyle=g;ec.beginPath();ec.arc(p[0],p[1],r,0,6.2832);ec.fill();
+    g=ec.createLinearGradient(p[0],p[1],last[0],last[1]);g.addColorStop(0,fire(heat,.5*alpha));g.addColorStop(1,fire(heat,0));ec.strokeStyle=g;ec.lineWidth=s*.7;ec.lineCap='round';ec.lineJoin='round';
+    ec.beginPath();trail.forEach(([a,b],i)=>i?ec.lineTo(a,b):ec.moveTo(a,b));ec.stroke();ec.fillStyle=fire(Math.min(1,heat+.22),alpha);ec.beginPath();ec.arc(p[0],p[1],s/2,0,6.2832);ec.fill()}
+  function embers(time){const active=st.level>0&&!st.session&&!st.finished||st.burstAt!=null;const d=Math.min(2,devicePixelRatio||1),W2=sec.clientWidth,H2=sec.clientHeight;
+    if(emb.width!==Math.round(W2*d)){emb.width=Math.round(W2*d);emb.height=Math.round(H2*d)}ec.setTransform(d,0,0,d,0,0);ec.clearRect(0,0,W2,H2);if(!active)return;
+    const hb=$('.hold2',ctl);if(!hb)return;const k=sec.getBoundingClientRect().width/W2,sr=sec.getBoundingClientRect(),br=hb.getBoundingClientRect();
+    const card={x:(br.left-sr.left)/k,y:(br.top-sr.top)/k,w:br.width/k,h:br.height/k},burst=st.burstAt!=null?time-st.burstAt:null,power0=burst!=null?Math.max(0,1-burst/.9):st.level;
+    // flames
+    const pp=clamp((power0-.45)/.5),power=pp*pp*(3-2*pp);
+    if(power>.02){ec.save();ec.filter='blur(8px)';for(let i=0;i<18;i++){const m=MOTES[i],x=(i+.5+.5*m.sway)/18*card.w,beat=Math.sin(time*(1.7+1.2*m.along)+m.phase);
+      const tall=(16+30*power*(.4+.6*m.along))*(1+.22*beat),foot=card.y+Math.max(0,molten(x,card.w,card.h,st.level,time))+4,lean=curl(foot-tall,time,m.phase)*6,cx=card.x+x,half=14;
+      const g=ec.createLinearGradient(0,foot,0,foot-tall);g.addColorStop(0,fire(.55,.5*power));g.addColorStop(1,fire(.3,0));ec.fillStyle=g;
+      ec.beginPath();ec.moveTo(cx-half,foot);ec.quadraticCurveTo(cx-half*.7,foot-tall*.5,cx+lean,foot-tall);ec.quadraticCurveTo(cx+half*.7,foot-tall*.5,cx+half,foot);ec.closePath();ec.fill()}ec.restore()}
+    ec.globalCompositeOperation='lighter';
+    for(const m of MOTES.slice(0,Math.floor(26*Math.min(1,power0*1.3)))){const life=1.1+1.1*m.along,turn=time/life+m.phase,p=turn-Math.floor(turn);
+      const x=((m.from*1.25+Math.floor(turn)*.618)%1)*card.w,base=card.y+Math.max(0,molten(x,card.w,card.h,st.level,time)),climb=(50+90*m.along)*(.5+.5*power0);
+      const at=q=>{const y=base-climb*(1-Math.pow(1-q,1.6));return[card.x+x+curl(y,time,m.phase)*20*q+m.sway*12*q,y]};
+      const flick=.85+.15*Math.sin(time*(6+4*m.along)+m.phase*5);
+      spark(Array.from({length:6},(_,j)=>at(Math.max(0,p-.018*j))),m.size*(1-.5*p),.72-.62*p,Math.min(1,p*12)*Math.pow(1-p,.8)*flick*Math.min(1,power0*2))}
+    if(burst!=null){const bar=$('.gbar2',top);if(bar){const b=bar.getBoundingClientRect(),bb={x:(b.left-sr.left)/k,y:(b.top-sr.top)/k,w:b.width/k,h:b.height/k},o=[card.x+card.w/2,card.y+card.h/2];
+      for(const m of MOTES){const at=bt=>{const q=clamp((bt-m.from*.3)/.85),e=q*q*(3-2*q),tx=bb.x+bb.w*m.along,ty=bb.y+bb.h/2,y=o[1]+(ty-o[1])*e,loose=Math.sin(Math.PI*e);
+          return[o[0]+(tx-o[0])*Math.pow(e,.8)+loose*(46*m.sway+14*curl(y,time,m.phase)),y]};
+        spark(Array.from({length:6},(_,j)=>at(burst-.016*j)),m.size,.62,burst<.95?1:Math.max(0,1-(burst-.95)/.55))}}}
+    ec.globalCompositeOperation='source-over'}
+  let lastT=performance.now()/1000,lastScene=0;
+  TICKS.push(()=>{if(!phoneOn||!sec.classList.contains('on'))return;const time=performance.now()/1000,dt=Math.min(.05,time-lastT);lastT=time;
+    if(st.holding){const ht=st.begins?3:1.5;st.speed=(st.begins?1:-1)/ht;st.level=clamp(st.level+st.speed*dt);if((st.begins?st.level:1-st.level)>=1)complete()}
+    else{const rest=st.session?1:0,wv=6,gap=st.level-rest,push=(st.speed+wv*gap)*dt,decay=Math.exp(-wv*dt);st.speed=(st.speed-wv*push)*decay;st.level=clamp(rest+(gap+push)*decay);
+      if(Math.abs(st.level-rest)<.004&&Math.abs(st.speed)<.05){st.level=rest;st.begins=true}}
+    st.pulse=Math.max(0,st.pulse-dt/1.2);
+    if(st.session&&!st.blessing&&Date.now()>=st.session.start+st.session.len){st.finished=st.session;st.session=null;layout()}
+    sec.style.setProperty('--warm',warmth().toFixed(3));
+    const hend=$('.hend',ctl);if(hend){const l=st.level,ending=st.holding&&!st.begins;hend.style.background=ending?`linear-gradient(90deg,rgba(255,128,36,${.6*Math.min(1,l*1.6)}) 0,rgba(255,128,36,${.42*l}) ${Math.max(1,l*70)}%,rgba(255,128,36,0) ${Math.min(100,Math.max(2,l*125))}%),#ffffff1f`:''}
+    drawMolten(time);embers(time);
+    if(time-lastScene>(st.holding||st.level%1?0:1)){lastScene=time;scene();text()}});
+  const NIY=PAL.niyyah||{top:'#260D08',bottom:'#98431A',glow:'#FFB05A',accent:'#FF8024',hill:['#5E2A17','#451D10','#2F140C','#1D0C08'],haze:'#7F3B1C',stars:.1};
+  const SLEEP={top:'#0B0708',bottom:'#2E1C19',glow:'#98522E',accent:'#FF8024',hill:['#291A17','#1D1210','#150D0B','#0E0807'],haze:'#35211B',stars:.5};
+  const mixP=(a,b,t)=>({top:mixC(a.top,b.top,t),bottom:mixC(a.bottom,b.bottom,t),glow:mixC(a.glow,b.glow,t),accent:mixC(a.accent,b.accent,t),hill:a.hill.map((h,i)=>mixC(h,b.hill[i],t)),haze:mixC(a.haze,b.haze,t),stars:a.stars+(b.stars-a.stars)*t});
+  landscape($('.lwrap canvas',sv),()=>{const wm=warmth();return{pal:mixP(pal(),mixP(SLEEP,NIY,wm),wm),orbX:pt(sunF(),sv.clientWidth||369,158)[0]+20,orbAbove:true,wake:wm,wakeAlpha:1}});
+  layout();scene();
+  return{st};
+}
+/* ---------- The city on its water: Landscape.swift (waterfront), CitySkylines.swift and Landmarks.swift, for New York ---------- */
+const CITY=(()=>{
+function mk(){return{fills:[],strokes:[],bodies:[],water:[],polys:[]}}
+// a drawing: filled shapes (rect, poly, ellipse, curves) and stroked lines, all in one colour
+function SD(){const d=mk();
+  d.rect=(x,y,w,h)=>{d.fills.push(['r',x,y,w,h]);d.polys.push([[x,y],[x+w,y],[x+w,y+h],[x,y+h]])};
+  d.box=(x,g,w,h,win=true)=>{const r=[x-w/2,g-h,w,h+2];d.rect(...r);if(win)d.bodies.push(r)};
+  d.poly=pts=>{d.fills.push(['p',pts]);d.polys.push(pts)};
+  d.spire=(x,y,len,w=.8)=>d.rect(x-w/2,y-len,w,len+.5);
+  return d}
+const NY={
+  empireState(d,x,g){d.box(x,g,16,12);d.box(x,g,11,28);d.box(x,g,7,36);d.box(x,g,4,41,false);d.spire(x,g-41,9,1.6);d.spire(x,g-50,5,.6)},
+  oneWTC(d,x,g){d.poly([[x-6.5,g+1],[x-2.5,g-46],[x+2.5,g-46],[x+6.5,g+1]]);d.bodies.push([x-5,g-40,10,40]);d.spire(x,g-46,14,.7)},
+  chrysler(d,x,g){d.box(x,g,9,30);d.poly([[x-4.5,g-29],[x-3.6,g-34],[x-2.4,g-37.5],[x-1.2,g-40.5],[x,g-44],[x+1.2,g-40.5],[x+2.4,g-37.5],[x+3.6,g-34],[x+4.5,g-29]]);d.spire(x,g-44,8,.6)}};
+// Sketch: a landmark in its own coordinates, heights up from the ground
+function Sketch(d,x,g){const at=([a,b])=>[x+a,g-b];const s={d,x,g,
+  box(dx,w,h,h0=0,lit=false){const r=[x+dx-w/2,g-h,w,h-h0+(h0===0?2:.3)];d.rect(...r);if(lit)d.bodies.push(r)},
+  poly(pts){d.poly(pts.map(at))},
+  taper(dx,w0,w1,h0,h1){const b=h0===0?-1:h0-.3;s.poly([[dx-w0/2,b],[dx-w1/2,h1],[dx+w1/2,h1],[dx+w0/2,b]])},
+  spire(dx,h0,h1,w=.7){s.box(dx,w,h1,h0-.3)},
+  oval(dx,h,w,tall){d.fills.push(['e',x+dx,g-h,w/2,tall/2])},
+  stroke(pts,w=.8){d.strokes.push(['l',pts.map(at),w])},
+  arc(a,c,b,w=.8){d.strokes.push(['q',at(a),at(c),at(b),w])},
+  suspension(half,tower,deck,side,w=2.4){s.box(0,(half+side)*2,deck,deck-1.5);
+    for(const k of[-1,1]){s.box(k*half,w,tower);s.arc([k*half,tower],[k*(half+side*.45),deck+2],[k*(half+side),deck],.7)}
+    s.arc([-half,tower],[0,2*(deck+2)-tower],[half,tower],.7);
+    for(let i=1;i<9;i++){const u=i/9,y=(1-2*u)*(1-2*u);s.spire(half*(2*u-1),deck,deck+2+(tower-deck-2)*y,.3)}}};return s}
+const SIGHTS=[ // WorldCities.swift: newYork
+  {at:.5,half:9,draw:s=>NY.empireState(s.d,s.x,s.g)},
+  {at:.34,half:8,draw:s=>NY.oneWTC(s.d,s.x,s.g)},
+  {at:.61,half:6,draw:s=>NY.chrysler(s.d,s.x,s.g)},
+  {at:.24,half:8,draw:s=>{s.box(0,14,4);s.box(0,8,9);s.taper(0,6,5,9,14);s.taper(0,5.4,3,14,26);s.oval(-.2,27.6,2.8,3.4);
+    for(const a of[-2.6,-1.4,0,1.4,2.4])s.stroke([[-.2,28.4],[-.2+a,31]],.4);s.stroke([[1,24.5],[3.2,33]],1.5);s.oval(3.4,34.4,2.2,3)}},
+  {at:.78,half:20+14,water:20+14*.4,draw:s=>s.suspension(20,26,9,14)}];
+// Skyline.swift: mosques and minarets
+const Sk={
+  dome(d,cx,base,r){d.fills.push(['d',cx,base+.5,r])},
+  onion(d,cx,base,r){d.fills.push(['o',cx,base,r])},
+  minaret(d,R,x,ground,h,w){const top=ground-h;d.rect(x-w/2,top,w,h+2);const by=top+h*R.range(.22,.32);d.rect(x-w*.9,by,w*1.8,1.6);
+    if(R.chance(.55))d.poly([[x-w*.6,top],[x,top-w*2.4],[x+w*.6,top]]);else{Sk.dome(d,x,top,w*.62);d.rect(x-.4,top-w*.62-3,.8,3)}},
+  mosque(d,R,cx,ground,s){const hallW=R.range(34,52)*s,hallH=R.range(9,13)*s;d.rect(cx-hallW/2,ground-hallH,hallW,hallH+2);
+    const drumW=hallW*R.range(.38,.5),drumH=R.range(3,6)*s,drumTop=ground-hallH-drumH;d.rect(cx-drumW/2,drumTop,drumW,drumH+1);
+    const r=drumW*.56,pointed=R.chance(.5);pointed?Sk.onion(d,cx,drumTop,r):Sk.dome(d,cx,drumTop,r);
+    const tip=drumTop-r*(pointed?1.25:.95);d.rect(cx-.5,tip-4*s,1,4*s+1);d.fills.push(['e',cx,tip-6*s+1.3,1.3,1.3]);
+    if(R.chance(.7)){const sr=r*.45;Sk.dome(d,cx-hallW*.32,ground-hallH,sr);Sk.dome(d,cx+hallW*.32,ground-hallH,sr)}
+    const mh=R.range(30,46)*s,mw=R.range(3,4.2)*s,both=R.chance(.65);Sk.minaret(d,R,cx-hallW/2-mw*.2,ground,mh,mw);if(both)Sk.minaret(d,R,cx+hallW/2+mw*.2,ground,mh,mw);
+    const n=Math.floor(R.range(2,5));void n}};
+function rngOf(seed){const r=SR(seed);return{next:r,range:(a,b)=>a+(b-a)*r(),chance:p=>r()<p}}
+function footOf(d,g){let a=Infinity,b=-Infinity;const y=g-5;for(const p of d.polys){const ys=p.map(q=>q[1]);if(Math.min(...ys)<=y+.5&&Math.max(...ys)>=y-.5){for(const q of p){a=Math.min(a,q[0]);b=Math.max(b,q[0])}}}return a<b?[a+.5,Math.max(a+.5,b-.5)]:null}
+function build(R,w,g){const d=SD();const placed=[];
+  for(const s of SIGHTS){const x=s.at*w,fits=!placed.length||(x-s.half>-4&&x+s.half<w+4&&placed.every(p=>Math.abs(p.at*w-x)>=p.half+s.half-3));if(fits)placed.push(s)}
+  const plots=[];
+  for(const s of placed){const x=s.at*w,part=SD(),sk=Sketch(part,x,g);s.draw(sk);
+    let top=g;for(const p of part.polys)for(const q of p)top=Math.min(top,q[1]);for(const f of part.fills)if(f[0]==='e')top=Math.min(top,f[2]-f[4]);
+    d.fills.push(...part.fills);d.strokes.push(...part.strokes);d.bodies.push(...part.bodies);
+    if(s.water!=null){d.water.push([x-s.water,x+s.water]);plots.push({foot:[x-s.water,x+s.water],zone:[x-s.half+2,x+s.half-2],low:4.5,bank:true})}
+    else{const foot=footOf(part,g),tall=g-top;plots.push({foot,zone:[x-s.half,x+s.half],low:Math.min(11,Math.max(5.5,tall*.3)),bank:false})}}
+  // its mosques: one away from the landmarks, a lone minaret on the other side
+  const free=(x,h)=>placed.every(p=>Math.abs(p.at*w-x)>p.half+h);
+  let left=R.chance(.5);if(!free(w*(left?.1:.9),22))left=!left;
+  const mx=w*(left?R.range(.08,.12):R.range(.88,.92)),tx=w*(left?R.range(.9,.95):R.range(.05,.1));
+  if(free(mx,22)){const m=SD();Sk.mosque(m,R,mx,g,R.range(.6,.75));d.fills.push(...m.fills);let a=Infinity,b=-Infinity;for(const p of m.polys)for(const q of p){a=Math.min(a,q[0]);b=Math.max(b,q[0])}
+    plots.push({foot:[a+1,b-1],zone:[a-5,b+5],low:7,bank:false})}
+  if(free(tx,3)){const m=SD();Sk.minaret(m,R,tx,g,R.range(24,32),2.6);d.fills.push(...m.fills);plots.push({foot:null,zone:[tx-7,tx+7],low:8,bank:false})}
+  // the streets, shoulder to shoulder
+  let x=-R.range(1,7);const dense=true;
+  while(x<w+4){const f=plots.find(p=>p.foot&&p.foot[0]<=x&&x<p.foot[1]);if(f){x=f.foot[1];continue}
+    const nx=Math.min(...plots.filter(p=>p.foot&&p.foot[0]>x).map(p=>p.foot[0]),Infinity);
+    let bw=R.range(5,12);if(x+bw>nx-2)bw=nx-x;const mid=x+bw/2,near=1-Math.min(1,Math.abs(mid-w*.5)/(w*.55)),usual=dense?11+12*near:8+7*near;
+    let h=R.range(6,usual);if(R.chance(dense?.32:.24))h=usual+R.range(2,dense?12:8);
+    for(const p of plots){const away=Math.max(0,p.zone[0]-mid,mid-p.zone[1]);if(p.bank&&away>0&&away<22)h=Math.min(26,Math.max(h,13+R.range(0,7)));else h=Math.min(h,p.low+away*(p.bank?9:1.5)+R.range(-1.5,1.5))}
+    h=Math.max(3.5,h);d.box(mid,g,bw+.4,h);
+    if(h>12&&bw>6&&R.chance(.4))d.box(mid,g-h+1,bw*.55,R.range(3,5),false);else if(bw>5&&R.chance(.2))d.box(mid+bw*.2,g-h+1,2,2.6,false);
+    x+=bw}
+  return d}
+function backdrop(R,w,g){const d=SD();let x=-R.range(0,6);
+  while(x<w){const bw=R.range(4,9),near=1-Math.min(1,Math.abs(x-w*.5)/(w*.55));let h=R.range(9,9+0+(14+14*near)-9+0);h=h;
+    if(R.chance(.16))h+=R.range(4,8);
+    if(R.chance(.1)){const wall=R.range(8,11),r=R.range(4,5.5);d.box(x+r,g,r*2+.4,wall,false);Sk.dome(d,x+r,g-wall,r-.6);x+=r*2;continue}
+    if(R.chance(.07))Sk.minaret(d,R,x+2,g,R.range(18,23),2);
+    d.box(x+bw/2,g,bw+.4,h);x+=bw}
+  return d}
+const cache={};
+function layers(seed,w,g){const k=seed+'|'+w+'|'+g;if(cache[k])return cache[k];
+  const R=rngOf(seed),F=rngOf(seed+911),mid=build(R,w,g),far=backdrop(F,w,g-2);return cache[k]={mid,far}}
+// one drawing as a canvas path, with its stroked lines
+function paint(c,d,style,m){c.save();if(m)c.transform(...m);c.fillStyle=style;c.strokeStyle=style;c.beginPath();
+  for(const f of d.fills){if(f[0]==='r')c.rect(f[1],f[2],f[3],f[4]);else if(f[0]==='p'){f[1].forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath()}
+    else if(f[0]==='e'){c.moveTo(f[1]+f[3],f[2]);c.ellipse(f[1],f[2],f[3],f[4],0,0,6.2832)}
+    else if(f[0]==='d'){c.moveTo(f[1]-f[3],f[2]);c.arc(f[1],f[2],f[3],Math.PI,2*Math.PI);c.closePath()}
+    else if(f[0]==='o'){const[cx,b,r]=[f[1],f[2],f[3]];c.moveTo(cx-r*.85,b+.5);c.bezierCurveTo(cx-r*1.35,b-r*.7,cx-r*.2,b-r*.95,cx,b-r*1.3);c.bezierCurveTo(cx+r*.2,b-r*.95,cx+r*1.35,b-r*.7,cx+r*.85,b+.5);c.closePath()}}
+  c.fill('nonzero');c.lineJoin='round';
+  for(const s of d.strokes){c.beginPath();c.lineWidth=s[s.length-1];if(s[0]==='l'){s[1].forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]))}else{c.moveTo(...s[1]);c.quadraticCurveTo(...s[2],...s[3])}c.stroke()}
+  c.restore()}
+const rgba=(h,a)=>`rgba(${hexRGB(h).map(v=>Math.round(v*255)).join(',')},${a})`;
+function windowsOf(bodies,seed,chance,groups){const R=rngOf(seed),out=groups?Array.from({length:groups},()=>[]):[];
+  for(const b of bodies){for(let y=b[1]+2.2;y<b[1]+b[3]-3;y+=3)for(let x=b[0]+1.4;x<b[0]+b[2]-1.6;x+=2.4){if(R.chance(chance)){if(groups)out[Math.min(groups-1,Math.floor(R.next()*groups))].push([x,y]);else out.push([x,y])}}}return out}
+/* Landscape.draw, waterfront: water, the reflection in ripples, glints under the sun, the waterline, the far city and the skyline */
+function draw(c,o){const{w,h,horizon,seed,pal:k,time,orbX,orbAbove,wake=0,wakeAlpha=0}=o;const water=horizon+1;
+  const night=clamp((k.stars-.15)/.6)*(1-wakeAlpha),L=layers(seed,w,water),sky=L.mid,building=mixC(k.hill[1],k.haze,.12);
+  const surface=mixC(k.bottom,k.hill[2],.45),deep=mixC(k.hill[3],k.top,.25);
+  let g=c.createLinearGradient(0,water,0,water+46);g.addColorStop(0,surface);g.addColorStop(1,deep);c.fillStyle=g;c.fillRect(0,water,w,h-water);
+  const lamp='#FFD08A',wins=night>0?windowsOf(sky.bodies,seed+77,.22):[];
+  let waking=[];if(wakeAlpha>.01&&wake>.01){const gs=windowsOf(sky.bodies,seed+99,.42,48);waking=gs.map((p,i)=>[p,clamp((wake-.9*i/48)/.1)*wakeAlpha]).filter(x=>x[1]>0)}
+  // reflection
+  c.save();c.beginPath();let y=water+.6,row=0;while(y<water+60){const dp=(y-water)/60,sh=Math.sin(time*.9+row*.7)*(.6+2.2*dp),hh=Math.max(.5,1.4-dp*.6);c.rect(sh-4,y,w+8,hh);y+=hh+.5+dp*1.4;row++}
+  c.clip();c.globalAlpha=.55;c.filter='blur(.5px)';const flip=[1,0,0,-.72,0,water*1.72];
+  paint(c,sky,mixC(building,surface,.25),flip);
+  const smear=(pts,a)=>{c.fillStyle=rgba(lamp,a);for(const[x,yy]of pts){const fy=water*1.72-.72*yy;c.fillRect(x-.2,fy-2.2,1.4,2.6)}};
+  if(night>0)smear(wins,.7*night);for(const[p,on]of waking)smear(p,.8*on);
+  c.restore();
+  // glints
+  if(orbX!=null){const col=orbAbove?k.glow:'#DDE4FF',str=orbAbove?.6:.35*Math.max(.4,night);c.save();c.filter='blur(.6px)';
+    g=c.createLinearGradient(0,water,0,water+34);g.addColorStop(0,rgba(col,str));g.addColorStop(1,rgba(col,0));c.fillStyle=g;c.beginPath();
+    let gy=water+2,i=0;while(gy<water+34){const dp=(gy-water)/34,half=(2.5+9*dp)*(.55+.45*Math.sin(time*1.6+i*1.3)),dx=Math.sin(time*.8+i)*1.5;c.rect(orbX-half+dx,gy,half*2,.9);gy+=2.2+dp*2;i++}
+    c.fill();c.restore()}
+  c.fillStyle=rgba(k.glow,.22);c.fillRect(0,water-.25,w,.5);
+  g=c.createLinearGradient(0,water-40,0,water);g.addColorStop(0,mixC(k.hill[0],k.haze,.6));g.addColorStop(1,k.haze);paint(c,L.far,g);
+  paint(c,sky,building);
+  if(night>0){c.fillStyle=rgba(lamp,.85*night);for(const[x,yy]of wins)c.fillRect(x,yy,1,1.3)}
+  for(const[p,on]of waking){c.fillStyle=rgba(lamp,.95*on);for(const[x,yy]of p)c.fillRect(x,yy,1,1.3)}}
+const daySeed=()=>{const p=parts(new Date());return Math.floor(Date.UTC(p.y,p.mo-1,p.d)/864e5)};
+return{draw,daySeed};
+})();
+
+return{CITY,niyyahScreen,SFI,head,today,sunnahScreen,tasbihScreen,qiblaScreen,haloSky,openSheet,closeSheet,sheet,tfmt,lfmt,span,setIsland,starSky};
+})();
+
+PV.today($('.p-today',PH));
 function setTab(t){APP.tab=t;PH.dataset.tab=t;
   $$('.scrn',PH).forEach(s=>s.classList.toggle('on',s.dataset.t===t));
   $$('.ptabs button',PH).forEach((b,i)=>{const on=b.dataset.t===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;if(on)$('.ptabs',PH).style.setProperty('--ti',i)});
@@ -1800,7 +2553,7 @@ function setTab(t){APP.tab=t;PH.dataset.tab=t;
 $$('.ptabs button',PH).forEach((b,i,all)=>{b.onclick=e=>{e.stopPropagation();setTab(b.dataset.t)};
   b.onkeydown=e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();const n=all[(i+d+all.length)%all.length];setTab(n.dataset.t);n.focus()}});
 $('.wingsS path',PH).setAttribute('d','M0 0Q7 0 7 7L7 29.66Q7 53.33 30.67 53.33L225.33 53.33Q249 53.33 249 29.66L249 7Q249 0 256 0Z');
-const GEAR=$('.gear',PH).innerHTML;
+
 
 /* Today: the prayer as the title, the time left large, the sun's path over the city, the day's times */
 function sunPath(w,h){const day=864e5,noon=+T.dhuhr,hz=h*.64,v0=Math.cos(2*Math.PI*(T.sunrise-noon)/day),
@@ -1814,33 +2567,18 @@ function renderToday(){
   const sc=$('.s-today',PH),held=APP.scrub!=null,now=new Date(),t=held?APP.scrub:now,s=held?nowState(t):S,k=PAL[s.cur.sky];
   paint(PH,s.cur.sky);PH.style.setProperty('--tst',Math.max(.15,k.stars).toFixed(2));
   const waiting=!held&&s.cur.k==='last';
-  $('.ey',sc).textContent='PRAYER TIMES';
-  $('.ttl',sc).textContent=held?(s.cur.k==='last'?'Last third':s.cur.n):waiting?'Fajr in':s.cur.n;
-  $('.big',sc).textContent=held?fmt(t):dur(s.end-now,true);
+    $('.ti',sc).textContent=held?(s.cur.k==='last'?'Last third':s.cur.n):waiting?'Fajr in':s.cur.n;
+  $('.big',sc).textContent=held?PV.tfmt(t):PV.span(s.end-now);
   $('.sm',sc).textContent=held||waiting?'':'left';
-  $('.gbar',sc).style.setProperty('--p',(s.p*100).toFixed(1)+'%');$('.gbar',sc).style.setProperty('--light',k.glow);
-  $('.ends',sc).textContent=`${waiting?'Begins':'Ends'} at ${fmt(s.end)}`;
+  $('.gbar2',sc).style.setProperty('--p',(s.p*100).toFixed(1)+'%');
+  $('.ends',sc).textContent=`${waiting?'Begins':'Ends'} at ${PV.tfmt(s.end)}`;
   // the stage
   const st=$('.stagep',sc),w=st.clientWidth||369,h=158,Wf=w+24,P=sunPath(w,h),[sx,sy]=P.at(t),hz=P.hz,above=sy<hz,rise=clamp((hz-sy+5)/10);
   const lt=[P.frac(T.last),P.frac(T.fajr)],mid=P.at(new Date((+T.maghrib-864e5+ +T.fajr)/2)),sr=P.at(T.sunrise);
   const spans=lt[0]<lt[1]?[[lt[0],lt[1]]]:[[lt[0],1],[0,lt[1]]];
-  st.innerHTML=`<svg viewBox="0 0 ${Wf} ${h}" aria-hidden="true"><defs>
-    <linearGradient id="pfoot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <mask id="pmask"><rect x="0" y="0" width="${Wf}" height="${h}" fill="url(#pfoot)"/></mask>
-    <linearGradient id="phz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${k.haze}" stop-opacity="0"/><stop offset="1" stop-color="${k.haze}" stop-opacity=".6"/></linearGradient>
-    <linearGradient id="pref" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <mask id="prm"><rect x="0" y="${hz}" width="${Wf}" height="${h-hz}" fill="url(#pref)"/></mask>
-    <radialGradient id="psg"><stop offset="0" stop-color="${k.glow}" stop-opacity=".6"/><stop offset="1" stop-color="${k.glow}" stop-opacity="0"/></radialGradient>
+  $('.sv2',st).innerHTML=`<svg viewBox="0 0 ${Wf} ${h}" aria-hidden="true"><defs>
+    <linearGradient id="pref" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient>
     <clipPath id="pab"><rect width="${Wf}" height="${hz}"/></clipPath><clipPath id="pbe"><rect y="${hz}" width="${Wf}" height="${h-hz}"/></clipPath></defs>
-    <rect y="${hz-40}" width="${Wf}" height="40" fill="url(#phz)"/>
-    <g clip-path="url(#pab)" opacity="${rise}"><circle cx="${sx+12}" cy="${sy}" r="46" fill="url(#psg)"/></g>
-    <g mask="url(#pmask)">
-      <path d="${PSL.far}" transform="translate(${-120} ${hz})" fill="${k.hill[1]}"/>
-      <path d="${PSL.near}" transform="translate(${-200} ${hz})" fill="${k.hill[0]}" opacity=".92"/>
-      <rect y="${hz}" width="${Wf}" height="${h-hz}" fill="${k.hill[3]}" opacity=".75"/>
-      <g mask="url(#prm)"><path d="${PSL.near}" transform="translate(${-200} ${hz}) scale(1 -.55)" fill="${k.hill[0]}" opacity=".5"/></g>
-      <g opacity="${(rise*.45).toFixed(2)}">${[0,1,2,3].map(i=>`<rect x="${sx+12-7+i*1.5}" y="${hz+5+i*5}" width="${14-i*3}" height="1.3" rx=".65" fill="${k.glow}"/>`).join('')}</g>
-    </g>
     <g transform="translate(12 0)">
       <line x1="-12" x2="${w+12}" y1="${hz}" y2="${hz}" stroke="#fff" stroke-opacity=".34" stroke-width=".75"/>
       <path d="${P.curve()}" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1" stroke-linecap="round" clip-path="url(#pab)"/>
@@ -1849,20 +2587,20 @@ function renderToday(){
       <line x1="${mid[0]}" x2="${mid[0]}" y1="${mid[1]-3}" y2="${mid[1]+3}" stroke="#fff" stroke-opacity=".4" stroke-linecap="round"/>
       <line x1="${sr[0]}" x2="${sr[0]}" y1="${hz-3.5}" y2="${hz+3.5}" stroke="#fff" stroke-opacity=".7" stroke-width="1.4" stroke-linecap="round"/>
       ${above?'':`<rect x="${sx-.5}" y="${hz}" width="1" height="${Math.max(0,sy-hz)}" fill="url(#pref)" opacity="${1-rise}"/>`}
-      ${above?`<circle cx="${sx}" cy="${sy}" r="${held?9:7}" fill="${k.glow}" style="filter:drop-shadow(0 0 6px ${k.glow})"/><circle cx="${sx}" cy="${sy}" r="${held?9:7}" fill="#fff" opacity=".35"/>`
-             :`<circle cx="${sx}" cy="${sy}" r="${held?8:6.5}" fill="#E9ECF5" style="filter:drop-shadow(0 0 5px #ffffff80)"/><circle cx="${sx+2.2}" cy="${sy-1.6}" r="${held?6.6:5.4}" fill="${k.hill[3]}" opacity=".85"/>`}
-    </g></svg><span class="lab glass-s" style="left:${clamp(sx,40,w-40)}px;top:${Math.max(0,sy-38)}px">${held&&s.cur.t&&Math.abs(t-s.cur.t)<6e4?`${s.cur.k==='last'?'Last third':s.cur.n} · `:''}${fmt(t)}</span>`;
+      <g transform="translate(${sx} ${sy}) scale(${held?1.12:1})">${rise<1?`<g opacity="${Math.min(1,(1-rise)*2)}" style="filter:drop-shadow(0 0 7px #DDE4FF8c)"><circle r="7.5" fill="#2A2E44"/><circle r="7.5" fill="#E9ECF5" opacity=".85"/></g>`:''}<circle r="7" fill="#FFF8E7" opacity="${Math.min(1,rise*2)}" style="filter:drop-shadow(0 0 2.5px #ffffffd9) drop-shadow(0 0 10px ${k.glow}e6) drop-shadow(0 0 22px ${k.glow}73)"/></g>
+    </g></svg><span class="lab" style="left:${clamp(sx,40,w-40)}px;top:${Math.max(9,sy-21)-6}px">${held&&s.cur.t&&Math.abs(t-s.cur.t)<6e4?`${s.cur.k==='last'?'Last third':s.cur.n} · `:''}${PV.tfmt(t)}</span>`;
+  APP.orb=[sx,above];
   st.classList.toggle('held',held);st.setAttribute('aria-valuetext',fmt(t));
   // the day's times
-  const tl=$('.times',sc);
-  if(!tl.children.length){tl.innerHTML=EV.slice(1).map((e,i)=>`<div class="tr" data-i="${i+1}"><span class="ic"></span><span></span><i hidden></i><b></b></div>`).join('');
-    $$('.tr',tl).forEach(r=>{const i=+r.dataset.i;let hold=null;
+  const tl=$('.tl',sc);
+  if(!tl.children.length){tl.innerHTML=EV.slice(1).map((e,i)=>`<div class="r" data-i="${i+1}"><span class="ic"></span><span class="nm"></span><i class="dot" hidden></i><span class="tm"></span></div>`).join('');
+    $$('.r',tl).forEach(r=>{const i=+r.dataset.i;let hold=null;
       r.onpointerdown=e=>{hold=setTimeout(()=>{APP.scrub=EV[i].t;renderToday()},120)};
       const up=()=>{clearTimeout(hold);if(APP.scrub!=null){APP.scrub=null;renderToday()}};r.onpointerup=up;r.onpointerleave=up;r.onpointercancel=up})}
-  $$('.tr',tl).forEach(r=>{const e=EV[+r.dataset.i],on=!waiting&&S.cur.k===e.k,past=!waiting&&e.t<now&&!on;
-    r.className='tr'+(on?' on':'')+(past?' past':'');r.children[0].outerHTML=ICON[e.ic];r.children[1].textContent=e.n;r.children[2].hidden=!on;r.children[3].textContent=fmt(e.t)});
+  $$('.r',tl).forEach(r=>{const e=EV[+r.dataset.i],on=!waiting&&S.cur.k===e.k,past=!waiting&&e.t<now&&!on;
+    r.className='r'+(on?' on':'')+(past?' past':'');r.children[0].innerHTML=PV.SFI[e.k];r.children[1].textContent=e.n;r.children[2].hidden=!on;r.children[3].textContent=PV.tfmt(e.t)});
   let hj='';try{hj=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'long',timeZone:PLACE.tz}).format(now).replace(/\s*AH$/,'')}catch(e){}
-  $('.foot',sc).textContent=hj;
+  $('.foot2',sc).textContent=hj;
 }
 (()=>{const st=$('.s-today .stagep',PH);let drag=false;
   const at=e=>{const r=st.getBoundingClientRect();APP.scrub=sunPath(r.width,158).date(clamp((e.clientX-r.left)/r.width,0,.9999));renderToday()};
@@ -1872,71 +2610,10 @@ function renderToday(){
   st.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();APP.scrub=new Date(+(APP.scrub||new Date())+d*30*6e4);renderToday()});
   st.addEventListener('blur',()=>{if(APP.scrub!=null){APP.scrub=null;renderToday()}})})();
 
-/* Niyyah, Qibla and Sunnah: the same instruments as the tiles, laid out as the app lays them out */
-niyyah($('#pNiy'));
-(()=>{const r=$('#pNiy .niy');r.insertAdjacentHTML('afterbegin',`<div class="ap-t"><small>NIYYAH</small><b class="ap-big">Set an intention</b><button class="ap-gear glass-s" type="button" aria-label="Settings">${GEAR}</button></div>`);
-  $('.niy-top',r).insertAdjacentHTML('beforeend','<small class="ap-ends" style="order:4;display:none;font:500 13px/1.2 var(--sf);color:#ffffff99;margin-top:10px"></small>');
-  $('.niy-row',r).insertAdjacentHTML('afterend','<p class="ap-q">“Actions are only by intentions.”  Bukhari 1</p>');
-  new MutationObserver(()=>{$('.ap-ends',r).style.display=r.dataset.phase==='run'||r.dataset.phase==='done'?'block':'none'}).observe(r,{attributes:true,attributeFilter:['data-phase']})})();
-qiblaCard($('#pQib'));
-const SNN2=sunnah($('#pSnn'));
-$('#pSnn .s-head').insertAdjacentHTML('beforeend','<button class="ap-info glass-s" type="button" aria-label="Why the sunnah">i</button>');
-$('#pSnn .rows').insertAdjacentHTML('afterend','<p class="ap-hint">Tap ⓘ on a prayer for why it matters.</p>');
-$('#pSnn .ap-info').onclick=()=>{const rs=$$('#pSnn .row'),open=!rs.every(r=>r.classList.contains('open'));rs.forEach(r=>{r.classList.toggle('open',open);$('.info',r).setAttribute('aria-expanded',open)})};
-
-/* Tasbih: clear water that rises with each count, a drop where you touch, or the moon waxing */
-const TASBIH=(()=>{const sec=$('.s-tasbih',PH),cv=$('.tcv',sec),cx=cv.getContext('2d');
-  const D=[{ar:'سُبْحَانَ ٱللَّٰهِ',la:'SubhanAllah',tr:'Subḥāna-llāh',n:33},{ar:'ٱلْحَمْدُ لِلَّٰهِ',la:'Alhamdulillah',tr:'Al-ḥamdu li-llāh',n:33},{ar:'ٱللَّٰهُ أَكْبَرُ',la:'Allahu Akbar',tr:'Allāhu akbar',n:34}];
-  const NOTE={water:['Sins forgiven, though they be like the foam of the sea.','Muslim 597'],moon:['And the moon, We have determined for it phases.','Quran 36:39']};
-  const ICO={water:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5c3.4 4.6 6.5 8.2 6.5 12a6.5 6.5 0 0 1-13 0c0-3.8 3.1-7.4 6.5-12z"/></svg>',moon:ICON.moon};
-  const N=72,hgt=new Float32Array(N),vel=new Float32Array(N);
-  const st={round:0,count:0,style:'water',drops:[],shown:.67,glow:0,done:false};
-  let w=0,h=0;
-  function size(){const d=Math.min(2,devicePixelRatio||1);w=cv.clientWidth;h=cv.clientHeight;cv.width=w*d;cv.height=h*d;cx.setTransform(d,0,0,d,0,0)}
-  new ResizeObserver(size).observe(cv);
-  const target=()=>D[st.round].n,level=()=>st.done?.86:.67+.19*(st.count/target());
-  function words(){const d=D[st.round];
-    $('.tey',sec).textContent='TASBIH';$('.tttl',sec).textContent='After prayer';
-    $('.ar',sec).textContent=d.ar;$('.tr',sec).textContent=d.tr;$('.n',sec).textContent=st.done?'100':st.count;$('.of',sec).textContent=st.done?'complete':`of ${d.n}`;
-    $('.note',sec).textContent=NOTE[st.style][0];$('.src',sec).textContent=NOTE[st.style][1];
-    const b=$('.tstyle',sec);b.innerHTML=ICO[st.style];b.setAttribute('aria-label',`Tasbih style: ${st.style}. Tap for ${st.style==='water'?'moon':'water'}`)}
-  function count(){if(st.done){st.done=false;st.round=0;st.count=0;words();return}
-    st.count++;st.glow=1;navigator.vibrate&&navigator.vibrate(st.count===target()?[10,40,10]:4);
-    if(st.count>=target()){if(st.round<2){setTimeout(()=>{st.round++;st.count=0;words()},450)}else st.done=true}
-    words()}
-  cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=clamp(e.clientX-r.left,24,w-24),y=e.clientY-r.top;
-    if(st.style==='water'&&!st.done){const surf=h*(1-st.shown);st.drops.push({x,y:Math.min(surf-60,y),v:0})}else count()});
-  $('.tstyle',sec).onclick=e=>{e.stopPropagation();st.style=st.style==='water'?'moon':'water';words()};
-  addEventListener('keydown',e=>{if(APP.tab==='tasbih'&&phoneOn&&(e.key==='Enter'||e.code==='Space')&&e.target===document.body){e.preventDefault();st.drops.push({x:w/2,y:h*.3,v:0})}});
-  function moon(p,t){const R=Math.min(118,w*.3),mx=w/2,my=h*.42;
-    cx.save();const g=cx.createRadialGradient(mx,my,R*.9,mx,my,R*2.1);g.addColorStop(0,`rgba(220,226,255,${.1+.12*p+.15*st.glow})`);g.addColorStop(1,'rgba(220,226,255,0)');cx.fillStyle=g;cx.fillRect(0,0,w,h);
-    cx.beginPath();cx.arc(mx,my,R,0,7);cx.fillStyle='#0d0e14';cx.fill();cx.strokeStyle='#ffffff1f';cx.lineWidth=1;cx.stroke();
-    // the lit part: right half, cut or widened by the terminator
-    const rx=R*Math.abs(1-2*p);cx.beginPath();cx.arc(mx,my,R,-Math.PI/2,Math.PI/2,false);cx.ellipse(mx,my,rx,R,0,Math.PI/2,-Math.PI/2,p<.5);cx.closePath();
-    const lg=cx.createRadialGradient(mx-R*.3,my-R*.3,R*.1,mx,my,R*1.1);lg.addColorStop(0,'#F4F2EA');lg.addColorStop(1,'#B9BAC4');cx.fillStyle=lg;cx.shadowColor='#E8ECFFAA';cx.shadowBlur=24;cx.fill();
-    cx.shadowBlur=0;cx.globalAlpha=.12;cx.fillStyle='#55576a';[[.25,-.2,.18],[-.1,.3,.12],[.42,.25,.1],[.05,-.45,.08],[-.35,-.1,.14]].forEach(([a,b,r])=>{cx.beginPath();cx.arc(mx+a*R,my+b*R,r*R,0,7);cx.fill()});cx.restore()}
-  TICKS.push((time,dt)=>{if(APP.tab!=='tasbih'||!phoneOn||!w)return;
-    st.shown+=(level()-st.shown)*Math.min(1,dt*3);st.glow*=Math.pow(.15,dt);
-    cx.clearRect(0,0,w,h);
-    if(st.style==='moon'){moon(st.done?1:st.count/target(),time);return}
-    // waves: each column pulled by its neighbours and back to rest
-    for(let k=0;k<3;k++){for(let i=0;i<N;i++){const l=hgt[Math.max(0,i-1)],r=hgt[Math.min(N-1,i+1)];vel[i]+=((l+r)/2-hgt[i])*42*dt-hgt[i]*3*dt;vel[i]*=Math.pow(.25,dt/3)}for(let i=0;i<N;i++)hgt[i]+=vel[i]*dt*3}
-    const base=h*(1-st.shown),Y=x=>{const f=x/w*(N-1),i=Math.floor(f),u=f-i;return base+hgt[i]*(1-u)+hgt[Math.min(N-1,i+1)]*u+1.6*Math.sin(x/w*7+time*1.1)};
-    const acc=getComputedStyle(PH).getPropertyValue('--accent').trim()||'#B3A8EC';
-    cx.beginPath();cx.moveTo(0,h);for(let x=0;x<=w;x+=4)cx.lineTo(x,Y(x));cx.lineTo(w,h);cx.closePath();
-    const g=cx.createLinearGradient(0,base,0,h);g.addColorStop(0,'rgba(255,255,255,.13)');g.addColorStop(.25,'rgba(200,212,255,.07)');g.addColorStop(1,'rgba(160,170,230,.14)');cx.fillStyle=g;cx.fill();
-    cx.save();cx.globalAlpha=.16;cx.fillStyle=acc;cx.fill();cx.restore();
-    cx.save();cx.clip();cx.filter='blur(6px)';cx.strokeStyle='rgba(255,255,255,.22)';cx.lineWidth=10;cx.beginPath();for(let x=0;x<=w;x+=4)x?cx.lineTo(x,Y(x)+6):cx.moveTo(x,Y(x)+6);cx.stroke();cx.restore();
-    cx.strokeStyle='rgba(255,255,255,.7)';cx.lineWidth=1.1;cx.shadowColor='rgba(255,255,255,.6)';cx.shadowBlur=6;cx.beginPath();for(let x=0;x<=w;x+=4)x?cx.lineTo(x,Y(x)):cx.moveTo(x,Y(x));cx.stroke();cx.shadowBlur=0;
-    // drops of clear glass, falling where you touched
-    for(const d of st.drops){d.v+=2600*dt;d.y+=d.v*dt;const surf=Y(d.x);
-      if(d.y>=surf){d.hit=true;const i=Math.round(d.x/w*(N-1));for(let j=-3;j<=3;j++){const k=i+j;if(k>=0&&k<N)vel[k]+=26*(1-Math.abs(j)/4)}count();continue}
-      const r=6.5,st2=Math.min(1.5,1+d.v/2600);cx.save();cx.translate(d.x,d.y);cx.scale(1/Math.sqrt(st2),st2);cx.beginPath();cx.arc(0,0,r,0,7);
-      cx.fillStyle='rgba(255,255,255,.16)';cx.fill();cx.strokeStyle='rgba(255,255,255,.75)';cx.lineWidth=.9;cx.stroke();cx.beginPath();cx.arc(-2,-2.4,1.8,0,7);cx.fillStyle='rgba(255,255,255,.85)';cx.fill();cx.restore()}
-    st.drops=st.drops.filter(d=>!d.hit);
-  });
-  words();return st})();
-
+/* the five screens, and the sheets over them */
+PV.niyyahScreen($('.p-niy',PH));PV.tasbihScreen($('.p-tas',PH));PV.qiblaScreen($('.p-qib',PH));const SNN2=PV.sunnahScreen($('.p-snn',PH));
+PH.appendChild(PV.sheet);PV.setIsland('detailed');PV.haloSky($('canvas.sky',PV.sheet));
+PH.addEventListener('click',e=>{const g=e.target.closest('.gearb');if(g){e.stopPropagation();PV.openSheet('settings')}});
 renderToday();
 function fitPhone(){PH.style.zoom=innerWidth>440?Math.min(1,Math.max(.55,(innerHeight-120)/852)).toFixed(3):''}
 fitPhone();addEventListener('resize',fitPhone);
@@ -1945,13 +2622,13 @@ const TRY={today:'Try it: drag the sun along its path.',niyyah:'Try it: type an 
 $$('.feats button').forEach(b=>b.onclick=e=>{e.stopPropagation();setTab(b.dataset.t)});
 $$('.feats button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===APP.tab));$('.phint').textContent=TRY[APP.tab];
 new IntersectionObserver(es=>es.forEach(e=>{phoneOn=e.isIntersecting}),{threshold:.25}).observe(PH);
-$$('#heroPhone .hstars').forEach(c=>starfield(c,1500,1.3));starfield($('#heroPhone .tstars'),1100,1.2);
+starfield($('#heroPhone .tst2'),1100,1.2);
 drawTrace();
 setTimeout(()=>notch.style.setProperty('--wingsOn',1),1450);
 scale();drawTrace();placeThumb();addEventListener('resize',()=>{scale();placeThumb();drawTrace();clearTimeout(glassAll.t);glassAll.t=setTimeout(glassAll,200)});
 starfield($('#stars'));starfield($('#sky1'),2400,1.2);starfield($('#sky2'),2400,1.2);
 DAY=sunCard($('#sunInst'));ISL=islandStyles($('#islInst'));niyyah($('#niyInst'));ARR=arrival($('#arrInst'));qiblaCard($('#qibInst'));SNN=sunnah($('#snnInst'));
-$$('.inst').forEach(i=>io.observe(i));io.observe($('#pQib'));
+$$('.inst').forEach(i=>io.observe(i));
 requestAnimationFrame(loop);
 tick();setInterval(tick,15000);setInterval(()=>{compute();if(preview==null)renderHero();ISL&&ISL.update()},30000);
 setTimeout(glassAll,60);
@@ -1963,7 +2640,7 @@ if(new URLSearchParams(location.search).has('niyyah'))$('#niyInst')._demo();
 const Q=new URLSearchParams(location.search);
 if(Q.has('open')){setTimeout(()=>setOpen(true),1800);notch.addEventListener('mouseleave',e=>{e.stopImmediatePropagation();clearTimeout(hold)},true)}
 if(Q.has('ios'))setTimeout(()=>$('#iphone').scrollIntoView(),300);
-setStyle((()=>{try{return localStorage.getItem('halo.web.style')}catch(e){}})()||Q.get('style')||'detailed');
+setStyle((()=>{try{return localStorage.getItem('halo.web.style2')}catch(e){}})()||Q.get('style')||'minimal');
 if(Q.get('tab'))setTab(Q.get('tab'));
 if(Q.has('tile'))setTimeout(()=>{const t=$(`.tile[data-k="${Q.get('tile')}"]`);t&&t.scrollIntoView({block:'center'})},400);
 </script>
