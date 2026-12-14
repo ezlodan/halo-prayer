@@ -175,9 +175,9 @@ struct TasbihScreen: View {
                 }
                 .ignoresSafeArea()
 
-                header
-                    .padding(.horizontal, 20)
-                    .padding(.top, safeTop + 14)
+                ScreenHeader(tab: .tasbih, title: model.mode == .free ? "Free count" : "After prayer") { controls }
+                    .padding(.horizontal, HaloLayout.margin)
+                    .padding(.top, safeTop)
 
                 // A quiet shade under the count, so it reads over the brightest water.
                 if style == .water {
@@ -187,9 +187,9 @@ struct TasbihScreen: View {
                         .allowsHitTesting(false)
                 }
                 counter
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, HaloLayout.margin)
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, insets.bottom + 26)
+                    .padding(.bottom, insets.bottom + HaloLayout.bottom)
                     .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
@@ -265,25 +265,7 @@ struct TasbihScreen: View {
         }
     }
 
-    /// A small label, the phrase as the title, and the style control in glass.
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.mode == .free ? "TASBIH" : "TASBIH · \(min(3, model.round + 1)) OF 3")
-                    .font(.fit(12, .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .contentTransition(.numericText())
-                Phrase(id: title, alignment: .leading) {
-                    Text(title).font(.fit(30, .bold)).foregroundStyle(.white)
-                }
-            }
-            Spacer()
-            controls
-        }
-    }
-
-    private var title: String { model.mode == .free ? "Free count" : model.finished ? "Complete" : model.dhikr.latin }
-
+    /// How it looks and how it counts.
     private var controls: some View {
         Menu {
             Picker("Style", selection: Binding(get: { style }, set: { s in
@@ -294,21 +276,16 @@ struct TasbihScreen: View {
             Picker("Count", selection: Binding(get: { model.mode }, set: { m in
                 Haptics.flip(); withAnimation(Motion.standard) { model.mode = m }
             })) {
-                Text("After salah · 33 33 34").tag(TasbihModel.Mode.afterSalah)
+                Text("After prayer (33, 33, 34)").tag(TasbihModel.Mode.afterSalah)
                 Text("Free count").tag(TasbihModel.Mode.free)
             }
             Button("Start again", systemImage: "arrow.counterclockwise") {
                 Haptics.flip(); withAnimation(Motion.standard) { model.reset() }
             }
         } label: {
-            Image(systemName: style.symbol)
-                .font(.fit(17, .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 48, height: 48)
-                .background(GlassSurface(shape: Circle(), interactive: true))
-                .contentTransition(.symbolEffect(.replace))
+            HeaderGlyph(symbol: style.symbol)
         }
-        .accessibilityLabel("Tasbih style")
+        .accessibilityLabel("Style and count")
     }
 
     /// The phrase, the count large beneath it, and what it's out of. A free count is only its number.
@@ -320,17 +297,17 @@ struct TasbihScreen: View {
                     // Apple's own Arabic, with the room above and below that its marks need.
                     VStack(spacing: 0) {
                         Text(model.dhikr.arabic)
-                            .font(.fit(34, .medium, design: .default))
+                            .font(HaloType.arabic)
                             .foregroundStyle(.white)
                             .padding(.vertical, 6)
                         Text(model.dhikr.transliteration)
-                            .font(.fit(17, .medium))
-                            .foregroundStyle(.white.opacity(0.7))
+                            .font(HaloType.body)
+                            .foregroundStyle(.quiet)
                     }
                 }
             }
             Text(model.finished ? "100" : "\(model.count)")
-                .font(.system(size: 76, weight: .regular, design: .rounded))
+                .font(HaloType.number)
                 .monospacedDigit()
                 .foregroundStyle(.white)
                 .contentTransition(.numericText(value: Double(model.count)))
@@ -338,8 +315,8 @@ struct TasbihScreen: View {
                 .lineLimit(1)
             if model.mode == .afterSalah {
                 Text(model.finished ? "complete" : "of \(model.target)")
-                    .font(.fit(20, .regular))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .font(HaloType.unit)
+                    .foregroundStyle(.quiet)
                     .contentTransition(.opacity)
                     .padding(.top, -4)
             }
@@ -348,13 +325,13 @@ struct TasbihScreen: View {
                 Phrase(id: style, alignment: .center) {
                     VStack(spacing: 3) {
                         Text(style.note.text)
-                            .font(.fit(13, .medium))
-                            .foregroundStyle(.white.opacity(0.7))
+                            .font(HaloType.detail)
+                            .foregroundStyle(.quiet)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(style.note.source)
-                            .font(.fit(12, .regular))
-                            .foregroundStyle(.white.opacity(0.6))
+                            .font(HaloType.detail)
+                            .foregroundStyle(.quiet)
                     }
                 }
                 .padding(.top, 20)
@@ -363,18 +340,5 @@ struct TasbihScreen: View {
         .frame(maxWidth: .infinity)
         .shadow(color: .black.opacity(0.3), radius: 6)
         .animation(Motion.standard, value: model.mode)
-    }
-}
-
-/// Words that give way to others in place: the old fade as the new come up, and the space between
-/// never moves.
-private struct Phrase<ID: Hashable, Content: View>: View {
-    let id: ID
-    let alignment: Alignment
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        ZStack(alignment: alignment) { content().id(id).transition(.blurReplace) }
-            .animation(Motion.slow, value: id)
     }
 }

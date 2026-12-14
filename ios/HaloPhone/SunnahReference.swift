@@ -53,36 +53,35 @@ struct SunnahReferenceSheet: View {
         let accent = store.steadyPalette.accentColor
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: HaloLayout.section) {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("“My servant keeps drawing near to Me with voluntary deeds until I love him.”")
-                            .font(.fit(19, .semibold))
+                            .font(HaloType.label)
                             .foregroundStyle(.white)
                             .fixedSize(horizontal: false, vertical: true)
                         Text("Hadith qudsi · Sahih al-Bukhari 6502")
-                            .font(HaloType.body)
-                            .foregroundStyle(.white.opacity(0.6))
+                            .font(HaloType.detail)
+                            .foregroundStyle(.quiet)
                         Text("Whoever keeps twelve rakʿahs in a day and night, a house is built for him in Paradise: four before Dhuhr and two after, two after Maghrib, two after ʿIsha, and two before Fajr.")
-                            .font(.fit(14, .regular))
-                            .foregroundStyle(.white.opacity(0.8))
+                            .font(HaloType.body)
+                            .foregroundStyle(.white)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 6)
                         Text("Sahih Muslim 728 · Jamiʿ at-Tirmidhi 415")
-                            .font(HaloType.body)
-                            .foregroundStyle(.white.opacity(0.6))
+                            .font(HaloType.detail)
+                            .foregroundStyle(.quiet)
                     }
-                    .padding(.horizontal, 4)
 
                     ForEach(items) { item in
                         SunnahReasonCard(item: item, accent: accent)
                     }
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, HaloLayout.margin)
                 .padding(.top, 8)
-                .padding(.bottom, 30)
+                .padding(.bottom, HaloLayout.bottom)
             }
             .scrollIndicators(.hidden)
-            .navigationTitle("Why the sunnah")
+            .navigationTitle("Why they matter")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -105,27 +104,27 @@ struct SunnahReasonCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
                 Image(systemName: item.prayerSymbol)
-                    .font(.fit(12, .semibold))
+                    .font(HaloType.detail)
                     .foregroundStyle(accent)
-                Text(item.title)
-                    .font(HaloType.title)
+                Text(item.name)
+                    .font(HaloType.label)
                     .foregroundStyle(.white)
             }
             Text(r.when)
-                .font(HaloType.body)
-                .foregroundStyle(.white.opacity(0.6))
+                .font(HaloType.detail)
+                .foregroundStyle(.quiet)
                 .fixedSize(horizontal: false, vertical: true)
             Text(r.text)
-                .font(.fit(15, .regular))
-                .foregroundStyle(.white.opacity(0.92))
+                .font(HaloType.body)
+                .foregroundStyle(.white)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(r.source)
-                .font(.fit(12, .medium))
-                .foregroundStyle(.white.opacity(0.6))
+                .font(HaloType.detail)
+                .foregroundStyle(.quiet)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
+        .padding(HaloLayout.card)
         .card()
     }
 }
