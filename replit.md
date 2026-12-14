@@ -11,4 +11,4 @@ Start the **Start application** workflow. It serves the self-contained `index.ht
 - `/?tile=niy`, `/?tile=arr`, `/?tile=tas`, `/?tile=qib`, or `/?tile=snn` opens a feature instrument.
 - `/?niyyah` starts the Niyyah demo session.
 
-The prayer-time calculator loads `adhan` from jsDelivr. The Mac download links to the GitHub release. The iPhone button currently links to the iOS source because no public TestFlight invite has been provided; replace it with the Apple invite URL after a build is uploaded to App Store Connect.
+The prayer-time calculator loads `adhan` from jsDelivr. Downloads link to the Mac DMG release, a project-source ZIP, and the iOS Swift source folder. No public TestFlight invite exists yet; add an Apple invite URL after a build is uploaded to App Store Connect.
