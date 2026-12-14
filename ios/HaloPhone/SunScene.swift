@@ -189,20 +189,18 @@ struct SunLabel: View {
 
 struct EmptyLocationView: View {
     @EnvironmentObject var store: PhoneStore
+    @State private var choosing = false
 
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: store.locationDenied ? "location.slash" : "location.circle")
-                .font(.fit(22, .light))
-                .foregroundStyle(.white.opacity(0.7))
-                .symbolEffect(.pulse, isActive: !store.locationDenied)
             Text(store.locationDenied ? "Location is off" : "Finding your location…")
-                .font(.fit(15, .semibold))
+                .font(HaloType.body)
                 .foregroundStyle(.white)
-            Text("Tap the location in the top left to pick a city.")
-                .font(.fit(13, .regular))
-                .foregroundStyle(.white.opacity(0.6))
+            Button("Choose a city") { Haptics.flip(); choosing = true }
+                .font(HaloType.label)
+                .foregroundStyle(store.steadyPalette.accentColor)
+                .frame(minHeight: 44)
         }
-        .padding(.bottom, 20)
+        .sheet(isPresented: $choosing) { PlaceSheet().presentationDetents([.medium, .large]) }
     }
 }

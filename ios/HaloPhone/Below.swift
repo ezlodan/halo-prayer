@@ -40,7 +40,7 @@ struct SunnahSection: View {
         let counted = items.filter(\.counts)
         let doneCount = counted.filter(done.contains).count
         let shape = RoundedRectangle(cornerRadius: HaloCorner.large, style: .continuous)
-        VStack(spacing: 18) {
+        VStack(spacing: HaloLayout.section) {
             week(today: day)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element) { i, item in
@@ -63,16 +63,16 @@ struct SunnahSection: View {
         Button(action: tap) {
             HStack(spacing: 14) {
                 Image(systemName: item.prayerSymbol)
-                    .font(.fit(16, .semibold))
-                    .foregroundStyle(done ? accent : .white.opacity(0.6))
+                    .font(HaloType.body)
+                    .foregroundStyle(done ? accent : .quiet)
                     .frame(width: 26)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title)
-                        .font(.fit(17, .semibold))
+                    Text(item.name)
+                        .font(HaloType.body)
                         .foregroundStyle(.white)
-                    Text(item.moment)
-                        .font(.fit(13, .regular))
-                        .foregroundStyle(.white.opacity(0.6))
+                    Text(item.detail)
+                        .font(HaloType.detail)
+                        .foregroundStyle(.quiet)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -103,19 +103,19 @@ struct SunnahSection: View {
         let days = (0..<7).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: today) }
         let letters = cal.veryShortStandaloneWeekdaySymbols
         return WeekRings(days: days.map { (letters[cal.component(.weekday, from: $0) - 1], sunnah.part($0)) },
-                         accent: accent, font: .fit(12, .semibold))
+                         accent: accent, font: HaloType.eyebrow)
     }
 }
 
 private extension SunnahItem {
-    /// When it's prayed, in a few words.
-    var moment: String {
+    /// When it's prayed or how many, whichever the name doesn't say.
+    var detail: String {
         switch self {
-        case .fajrBefore, .dhuhrBefore: "Between the adhan and the prayer"
-        case .duha: "After sunrise, until just before Dhuhr"
-        case .dhuhrAfter, .maghribAfter, .ishaAfter: "After the obligatory prayer"
-        case .witr: "An odd number, to close the night"
-        case .taraweeh: "The night prayer of Ramadan"
+        case .fajrBefore, .dhuhrAfter, .maghribAfter, .ishaAfter: "2 rakʿahs"
+        case .dhuhrBefore: "4 rakʿahs"
+        case .duha: "2 or more, between sunrise and Dhuhr"
+        case .witr: "An odd number, last of the night"
+        case .taraweeh: "Ramadan nights, after Isha"
         case .qiyam: "Best in the last third of the night"
         }
     }
@@ -131,9 +131,9 @@ struct IslandSection: View {
         let palette = store.steadyPalette
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Island style").font(HaloType.title).foregroundStyle(.white)
-                Text("The prayer in its own light, an intention in amber.")
-                    .font(HaloType.body).foregroundStyle(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
+                Text("Island style").font(HaloType.label).foregroundStyle(.white)
+                Text("Your intention shows in amber.")
+                    .font(HaloType.detail).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 6) {
                 ForEach(IslandStyle.allCases) { style in
@@ -147,8 +147,8 @@ struct IslandSection: View {
                             IslandPreview(style: style, palette: palette)
                                 .frame(height: 30)
                             Text(style.title)
-                                .font(.fit(13, .semibold))
-                                .foregroundStyle(.white.opacity(on ? 1 : 0.65))
+                                .font(HaloType.detail)
+                                .foregroundStyle(on ? Color.white : .quiet)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
@@ -245,13 +245,13 @@ struct SettingsSection: View {
     var body: some View {
         let accent = store.steadyPalette.accentColor
         VStack(spacing: 0) {
-            row("Halo reminders", detail: "A soft signal 10 and 5 minutes before a prayer's time ends.",
+            row("Before a prayer ends", detail: "Reminders at 10 and 5 minutes.",
                 isOn: $reminders.endingSoon, accent: accent)
             divider
-            row("When a prayer begins", detail: "A quiet note as each prayer's time comes in.",
+            row("When a prayer begins", detail: "A notification at each prayer time.",
                 isOn: $reminders.begins, accent: accent)
             divider
-            row("Live Activity", detail: "The prayer around the Dynamic Island and on the Lock Screen.",
+            row("Live Activity", detail: "Dynamic Island and Lock Screen.",
                 isOn: Binding(get: { live }, set: { live = $0; NextPrayerActivity.enabled = $0; NextPrayerActivity.refresh(store) }),
                 accent: accent)
             divider
@@ -260,12 +260,12 @@ struct SettingsSection: View {
             } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Place and method").font(HaloType.title).foregroundStyle(.white)
+                        Text("Location and method").font(HaloType.body).foregroundStyle(.white)
                         Text("\(store.placeName) · \(MethodChoice.shortLabel(store.resolvedMethod)) · \(store.madhab == .hanafi ? "Hanafi" : "Standard") Asr")
-                            .font(HaloType.body).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                            .font(HaloType.detail).foregroundStyle(.quiet).lineLimit(1)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.fit(13, .semibold)).foregroundStyle(.white.opacity(0.6))
+                    Image(systemName: "chevron.right").font(HaloType.detail).foregroundStyle(.quiet)
                 }
                 .padding(.vertical, 12)
                 .contentShape(Rectangle())
@@ -282,8 +282,8 @@ struct SettingsSection: View {
     private func row(_ title: String, detail: String, isOn: Binding<Bool>, accent: Color) -> some View {
         Toggle(isOn: Binding(get: { isOn.wrappedValue }, set: { isOn.wrappedValue = $0; Haptics.flip() })) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(HaloType.title).foregroundStyle(.white)
-                Text(detail).font(HaloType.body).foregroundStyle(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(HaloType.body).foregroundStyle(.white)
+                Text(detail).font(HaloType.detail).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
         }
         .tint(accent)
@@ -297,13 +297,13 @@ struct Footer: View {
     var body: some View {
         VStack(spacing: 4) {
             if store.isElsewhere {
-                Text("Shown in \(store.placeName) time")
-                    .font(HaloType.body)
-                    .foregroundStyle(.white.opacity(0.6))
+                Text("\(store.placeName) time")
+                    .font(HaloType.detail)
+                    .foregroundStyle(.quiet)
             }
             Text(store.hijriLabel)
-                .font(HaloType.body)
-                .foregroundStyle(.white.opacity(0.6))
+                .font(HaloType.detail)
+                .foregroundStyle(.quiet)
         }
         .padding(.top, 10)
     }
