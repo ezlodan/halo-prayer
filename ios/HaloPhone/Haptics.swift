@@ -34,15 +34,15 @@ enum Haptics {
     /// One of a press-and-hold's taps: how many seconds into the hold, how hard, how crisp.
     struct HoldTap { let at: Double; let intensity, sharpness: Float }
 
-    /// Holding to begin builds, as on the Mac: felt from the start, full by the end. Slow for a
-    /// long while, then quickening, 3 a second up to 17, with a held breath before it lights.
+    /// Holding to begin is the Mac's zipper: quick, even teeth from the first moment, 13 a second
+    /// closing up to 18, each harder than the last. Then a held breath before it lights.
     static let kindling: [HoldTap] = {
         let length = NiyyahModel.beginTime
-        var taps = [HoldTap(at: 0, intensity: 0.5, sharpness: 0.4)], t = 0.3
+        var taps: [HoldTap] = [], t = 0.04
         while t <= length - 0.08 {
             let x = t / length
-            taps.append(.init(at: t, intensity: Float(0.4 + 0.6 * x), sharpness: Float(0.35 + 0.35 * x)))
-            t += 1 / (3 + 14 * x * x)
+            taps.append(.init(at: t, intensity: Float(0.3 + 0.55 * x), sharpness: Float(0.35 + 0.3 * x)))
+            t += 1 / (13 + 5 * x)
         }
         return taps
     }()
