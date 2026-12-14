@@ -44,11 +44,13 @@ final class TrackpadActuator {
     }
 
     var isAvailable: Bool { actuator != nil }
+    static let fullStrength: Float = 70 / 48
 
     /// Known waveform ids: 1 tiny, 3 weak, 4 medium, 5 firm, 6 strong.
     ///
-    /// `strength` scales the waveform's amplitude and tones, `length` its duration. Both top
-    /// out at 2, where the framework clamps to the trackpad's own ceiling; 0 plays the
+    /// `strength` scales the waveform's amplitude and tones, `length` its duration. Amplitude is
+    /// 48 x strength for id 6 and stops at the trackpad's ceiling, 70 (`fullStrength`): past
+    /// that only the tones grow. 0 plays the
     /// waveform's plain, toneless default (id 6: amplitude 48 for 6 ms, against 70 for 8 ms
     /// at full strength).
     @discardableResult
@@ -122,19 +124,22 @@ enum Haptics {
         later(0.11, 4, .alignment)
     }
 
-    /// One of a press-and-hold's taps: how many seconds into the hold, and how hard.
-    struct HoldTap { let at: Double; let waveform: Int32; let strength, length: Float }
+    /// How loud the holds are, beginning and ending, against what their scores say.
+    nonisolated private static let holdLevel: Float = 0.85
 
-    /// Holding to begin builds: already felt at the start, the trackpad's hardest tap by the end.
-    /// Slow for a long while, then quickening, 3 a second up to 17 (the fastest that still lands
-    /// as separate taps), with a held breath before it lights.
+    /// One of a press-and-hold's taps: how many seconds into the hold, and how hard.
+    struct HoldTap: Sendable { let at: Double; let waveform: Int32; let strength, length: Float }
+
+    /// Holding to begin is a zipper: quick, even teeth from the first moment, 13 a second closing
+    /// up to 18 (still separate taps), and each harder than the last, from light to the trackpad's
+    /// hardest. Then a held breath before it lights.
     static let kindling: [HoldTap] = {
         let length = NiyyahModel.beginTime
-        var taps: [HoldTap] = [], t = 0.15
+        var taps: [HoldTap] = [], t = 0.04
         while t <= length - 0.08 {
             let x = t / length
-            taps.append(.init(at: t, waveform: 6, strength: Float(0.8 + 1.2 * x), length: Float(1 + x)))
-            t += 1 / (3 + 14 * x * x)
+            taps.append(.init(at: t, waveform: 6, strength: 0.6 + (TrackpadActuator.fullStrength - 0.6) * Float(x), length: Float(1 + 0.5 * x)))
+            t += 1 / (13 + 5 * x)
         }
         return taps
     }()
@@ -148,22 +153,44 @@ enum Haptics {
         .init(at: 1.20, waveform: 4, strength: 0.3, length: 1), .init(at: 1.46, waveform: 3, strength: 0.25, length: 1),
     ]
 
-    static func play(_ tap: HoldTap) { hold(String(format: "%.2f s", tap.at), tap) }
+    private static let holdQueue = DispatchQueue(label: "niyyah.haptics", qos: .userInteractive)
+    private static var holdTaps: [DispatchSourceTimer] = []
 
-    /// It lights: a heavy double hit. (Ending has none; its last ember is the end.)
-    static func ignite() {
-        let hit = HoldTap(at: 0, waveform: 6, strength: 2, length: 2)
-        hold("lit", hit, .levelChange)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) {
-            MainActor.assumeIsolated { hold("lit echo", hit, .levelChange) }
+    /// Plays a hold's taps from some way into it. Set all at once on their own queue, so drawing
+    /// can't make the rhythm stumble.
+    static func startHold(_ taps: [HoldTap], from start: Double) {
+        stopHold()
+        guard !isMuted else { return }
+        let zero = DispatchTime.now()
+        holdTaps = taps.filter { $0.at > start }.map { tap in
+            let timer = DispatchSource.makeTimerSource(flags: .strict, queue: holdQueue)
+            timer.schedule(deadline: zero + (tap.at - start), leeway: .nanoseconds(0))
+            timer.setEventHandler { hold(String(format: "%.2f s", tap.at), tap, .generic) }
+            timer.resume()
+            return timer
         }
     }
 
-    private static func hold(_ name: String, _ tap: HoldTap, _ fallback: NSHapticFeedbackManager.FeedbackPattern = .generic) {
+    /// Let go, or done: nothing more plays.
+    static func stopHold() {
+        holdTaps.forEach { $0.cancel() }
+        holdTaps = []
+    }
+
+    /// It lights: a heavy double hit. (Ending has none; its last ember is the end.)
+    static func ignite() {
         guard !isMuted else { return }
-        let fired = TrackpadActuator.shared.fire(tap.waveform, strength: tap.strength, length: tap.length)
-        HapticLog.note("niyyah hold", "\(name), " + (fired ? "id \(tap.waveform), strength \(tap.strength)" : "public API fallback"))
-        if !fired { NSHapticFeedbackManager.defaultPerformer.perform(fallback, performanceTime: .now) }
+        let hit = HoldTap(at: 0, waveform: 6, strength: TrackpadActuator.fullStrength, length: 2)
+        hold("lit", hit, .levelChange)
+        holdQueue.asyncAfter(deadline: .now() + 0.09) { hold("lit echo", hit, .levelChange) }
+    }
+
+    nonisolated private static func hold(_ name: String, _ tap: HoldTap, _ fallback: NSHapticFeedbackManager.FeedbackPattern) {
+        let strength = tap.strength * holdLevel
+        let fired = TrackpadActuator.shared.fire(tap.waveform, strength: strength, length: tap.length)
+        HapticLog.note("niyyah hold", "\(name), " + (fired ? "id \(tap.waveform), strength \(strength)" : "public API fallback"))
+        guard !fired else { return }
+        DispatchQueue.main.async { NSHapticFeedbackManager.defaultPerformer.perform(fallback, performanceTime: .now) }
     }
 
     static func flip() { play(4, fallback: .alignment) }
