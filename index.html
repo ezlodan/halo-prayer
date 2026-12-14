@@ -651,8 +651,9 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 .tiles.sq .tile.live{display:flex;flex-direction:column;height:auto;aspect-ratio:1/1.14;padding:12px;cursor:default}
 .tiles.sq .slot>.tile.live:hover{transform:none}
 .tiles.sq .th{display:grid;grid-template-columns:1fr;gap:6px;padding:8px 8px 12px}
-.tiles.sq .arr .ctl{padding:10px 12px;gap:8px 10px;flex-wrap:wrap;justify-content:space-between}
-.tiles.sq .arr .ctl .msg{order:3;flex-basis:100%;font-size:12.5px}
+.tiles.sq .arr .ctl{padding:10px 12px;gap:8px 10px;display:grid;grid-template-columns:auto auto;justify-content:space-between;align-items:center}
+.tiles.sq .arr .ctl .msg{order:3;grid-column:1/-1;font-size:12.5px;min-height:2.7em;margin:0}
+.tiles.sq .arr .ctl .go{min-width:7.4em;justify-self:end}
 .tiles.sq .arr .ctl .seg button{padding:7px 11px;font-size:12px}
 .tiles.sq .arr .ctl .go{font-size:12.5px;padding:8px 12px}
 .tiles.sq .isc .ctl .msg{flex-basis:100%;font-size:12.5px}
@@ -700,6 +701,14 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 .row .tick.next .ck{animation:nudge 2.2s ease-in-out infinite}
 .row.done .tick .ck{animation:none}
 @media (max-width:560px){.toplinks{display:none}.bar{grid-template-columns:1fr auto}}
+
+/* ---------- fit and finish ---------- */
+#heroPhone .s-today .cap.glass-s{white-space:nowrap;min-width:max-content;padding:0 16px 0 14px}
+.s-tasbih .note{text-wrap:balance}
+.phint{margin-top:18px;font:500 14px/1.4 ui-rounded,system-ui;color:var(--accent);min-height:1.4em}
+.tiles.sq .th h3,.tiles.sq .th .sub,.feats span,.arr .ctl p,.isc .ctl p{text-wrap:pretty;overflow-wrap:anywhere}
+.arr .ctl .go{white-space:nowrap}
+.hint .tp{display:none}@media (hover:none){.hint .hv{display:none}.hint .tp{display:inline}}
 </style>
 </head>
 <body>
@@ -770,7 +779,7 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
     <div class="copy">
       <h1>Prayer, in the corner<br>of your eye.</h1>
       <p>Halo lives in your MacBook’s notch. Closed, it’s a whisper. Hover, and the sky opens.</p>
-      <div class="hint">Hover the notch, or press <kbd>Space</kbd></div><br>
+      <div class="hint"><span class="hv">Hover the notch, or press <kbd>Space</kbd></span><span class="tp">Tap the notch to open it</span></div><br>
       <div class="styles r">
         <nav class="seg" aria-label="How the notch looks when it’s closed">
           <span class="thumb"></span>
@@ -813,7 +822,7 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
         </div>
         <nav class="ptabs" role="tablist" aria-label="Halo tabs">
           <i class="lens"></i>
-          <button role="tab" aria-selected="true" data-t="today"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 16a5.5 5.5 0 0 1 11 0z"/><rect x="2" y="17.6" width="20" height="2" rx="1"/><rect x="11" y="4" width="2" height="4" rx="1"/><rect x="3.6" y="9.4" width="2" height="4" rx="1" transform="rotate(-50 4.6 11.4)"/><rect x="18.4" y="9.4" width="2" height="4" rx="1" transform="rotate(50 19.4 11.4)"/></svg>Today</button>
+          <button role="tab" aria-selected="true" data-t="today"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 16a5.5 5.5 0 0 1 11 0z"/><rect x="2" y="17.6" width="20" height="2" rx="1"/><rect x="11" y="4" width="2" height="4" rx="1"/><rect x="3.6" y="9.4" width="2" height="4" rx="1" transform="rotate(-50 4.6 11.4)"/><rect x="18.4" y="9.4" width="2" height="4" rx="1" transform="rotate(50 19.4 11.4)"/></svg>Prayer Times</button>
           <button role="tab" aria-selected="false" data-t="niyyah"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.8c.6 3.2 5.8 5.6 5.8 11.6a5.8 5.8 0 0 1-11.6 0c0-2.7 1.3-4.4 2.6-5.6-.1 2 .8 3.3 2 3.6-.6-3.4.3-6.8 1.2-9.6z"/></svg>Niyyah</button>
           <button role="tab" aria-selected="false" data-t="tasbih"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 20.2 7.2v9.6L12 21.5l-8.2-4.7V7.2z" opacity=".35"/><circle cx="12" cy="12" r="4.4"/><circle cx="12" cy="3.6" r="1.9"/><circle cx="19.3" cy="7.8" r="1.9"/><circle cx="19.3" cy="16.2" r="1.9"/><circle cx="12" cy="20.4" r="1.9"/><circle cx="4.7" cy="16.2" r="1.9"/><circle cx="4.7" cy="7.8" r="1.9"/></svg>Tasbih</button>
           <button role="tab" aria-selected="false" data-t="qibla"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2 19.4 20.6c.2.6-.4 1.1-.9.8L12 17.6l-6.5 3.8c-.5.3-1.1-.2-.9-.8z"/></svg>Qibla</button>
@@ -826,15 +835,15 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
       <div class="pcopy">
         <span class="kick">Halo for iPhone</span>
         <h2>The same sky, in your pocket.</h2>
-        <p>Everything from the notch, grown into a full app. Halo wraps the Dynamic Island, and five tabs hold the rest. Pick one to see it.</p>
+        <p>The whole app, around the Dynamic Island. Pick a tab, then try it.</p>
         <div class="feats" role="tablist" aria-label="iPhone features">
-          <button type="button" data-t="today"><b>Today</b><span>The prayer, the time left, and the sun’s path over your city. Drag the sun to see the whole day.</span></button>
-          <button type="button" data-t="niyyah"><b>Niyyah</b><span>Write what the time is for, then hold to begin. It runs as a Live Activity, and the island shows your intention.</span></button>
-          <button type="button" data-t="tasbih"><b>Tasbih</b><span>Count 33, 33 and 34 after prayer. Each tap drops light into the glass, with the words, their transliteration and the hadith.</span></button>
-          <button type="button" data-t="qibla"><b>Qibla</b><span>A drop of glass that stretches toward Makkah and clicks like a vault dial as you turn, until it locks in.</span></button>
-          <button type="button" data-t="sunnah"><b>Sunnah</b><span>The extra prayers, ticked when prayed. Seven rings for the week, no streaks, and the source behind each one.</span></button>
+          <button type="button" data-t="today"><b>Today</b><span>The prayer, the time left, and the sun’s path over your city.</span></button>
+          <button type="button" data-t="niyyah"><b>Niyyah</b><span>Write what the time is for, then hold to begin. The island shows your intention.</span></button>
+          <button type="button" data-t="tasbih"><b>Tasbih</b><span>33, 33 and 34 after prayer. Each tap drops light into the water.</span></button>
+          <button type="button" data-t="qibla"><b>Qibla</b><span>A glass drop that stretches toward Makkah and locks in when you face it.</span></button>
+          <button type="button" data-t="sunnah"><b>Sunnah</b><span>The extra prayers, ticked when prayed. Seven rings for the week, no streaks.</span></button>
         </div>
-        <div class="hint">Tap the island, and it pours open into the hour</div>
+        <p class="phint" aria-live="polite"></p>
       </div>
     </div>
   </div>
@@ -847,23 +856,23 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
     <div class="sec-h">
       <span class="kick">What it does</span>
       <h2>Six things Halo does.</h2>
-      <p>Each one starts as you reach it, with today’s times for <span class="pl-name">New York</span>.</p>
+      <p>Live, with today’s times for <span class="pl-name">New York</span>.</p>
     </div>
     <div class="tiles sq">
       <div class="slot"><article class="tile glass live" data-k="sun">
-        <div class="th"><span class="kick">Today</span><h3>Every hour has its own sky.</h3><p class="sub">The sun’s path from the app, a whole day in twenty seconds.</p></div>
+        <div class="th"><span class="kick">Today</span><h3>Every hour has its own sky.</h3><p class="sub">Today’s sun path, one day in twenty seconds.</p></div>
         <div class="inst" id="sunInst"></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="arr">
-        <div class="th"><span class="kick">Mac · The notch</span><h3>Three ways to sit in the notch.</h3><p class="sub">Pick a style. When a prayer comes in, the notch opens on its own.</p></div>
+        <div class="th"><span class="kick">Mac · The notch</span><h3>Three ways to sit in the notch.</h3><p class="sub">Pick a style, then let a prayer arrive. The notch opens on its own.</p></div>
         <div class="inst" id="arrInst"></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="isl">
-        <div class="th"><span class="kick">iPhone · The Dynamic Island</span><h3>The same light, around the island.</h3><p class="sub">Detailed, Minimal or Rings, as in the app.</p></div>
+        <div class="th"><span class="kick">iPhone · The Dynamic Island</span><h3>The same light, around the island.</h3><p class="sub">Pick a style: Detailed, Minimal or Rings.</p></div>
         <div class="inst" id="islInst"></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="niy">
-        <div class="th"><span class="kick">Niyyah · Mac and iPhone</span><h3>Write what it’s for. Hold to begin.</h3><p class="sub">The card fills with light, says Bismillah, and the sun starts to cross.</p></div>
+        <div class="th"><span class="kick">Niyyah · Mac and iPhone</span><h3>Write what it’s for. Hold to begin.</h3><p class="sub">Hold the button. It fills with light, and the sun starts to cross.</p></div>
         <div class="inst" id="niyInst"></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="qib">
@@ -891,14 +900,14 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
                 <h3>Ramadan runs on times. Halo keeps the next one in view.</h3>
         <p>Suhoor ends at Fajr. Iftar is at Maghrib. Taraweeh follows Isha, and the last third of the night is for dua. In Ramadan the wings count down to the end of suhoor, then to iftar, without opening anything.</p>
         <ul>
-          <li><b>For</b> anyone fasting who works at a laptop or lives on their phone all day, and loses the hour.</li>
-          <li><b>Not</b> another app to check: it sits where your eye already goes, the notch and the island.</li>
-          <li><b>Calm</b> by design: no streaks, no badges, no sound unless you ask.</li>
+          <li><b>For</b> anyone fasting at a laptop or on their phone all day.</li>
+          <li><b>Not</b> another app to check. It sits where you already look.</li>
+          <li><b>Calm</b> by design: no streaks, no badges.</li>
         </ul>
       </article>
       <article class="panel glass" id="get">
                 <h3>Try it now. No sign-in.</h3>
-        <p>Every card on this page uses today’s real times, worked out in your browser with the same rules as the app.</p>
+        <p>Everything on this page runs on today’s real times, worked out in your browser with the app’s rules.</p>
         <dl class="facts">
           <dt>Place</dt><dd class="pl-name">New York</dd>
           <dt>Method</dt><dd id="methodName">North America (ISNA)</dd>
@@ -908,7 +917,7 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
           <a class="btn solid big" href="https://github.com/ezlodan/halo-prayer/releases/download/v0.1.0-buildathon/Halo-Prayer-0.1.0.dmg" id="download"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.8-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.900 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.6-4.1zM13.9 4.9c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg>Download for Mac</a>
           <a class="btn big" href="https://github.com/ezlodan/halo-prayer/tree/main/ios" id="ios-src">iPhone: build from source</a>
         </div>
-        <p class="note">macOS 14 or later, on a MacBook with a notch. Halo isn’t notarised yet, so the first time choose Open Anyway in System Settings › Privacy &amp; Security. The iPhone app isn’t on the App Store yet: build it in Xcode.</p>
+        <p class="note">macOS 14 or later, on a MacBook with a notch. Not notarised yet: the first time, choose Open Anyway in System Settings › Privacy &amp; Security. iPhone: build it in Xcode.</p>
       </article>
     </div>
   </div>
@@ -1104,6 +1113,7 @@ function drawTrace(){traceFor(notch);return;
 }
 let hold=null;
 const isIOS=()=>document.body.classList.contains('ios');
+let phoneOn=false;
 const setOpen=o=>{document.body.classList.toggle('open',o);notch.classList.toggle('is-open',o);notch.setAttribute('aria-expanded',o);if(!o&&preview!=null){preview=null;renderHero()}};
 notch.addEventListener('mouseenter',()=>{clearTimeout(hold);setOpen(true);document.body.classList.add('tried')});
 notch.addEventListener('mouseleave',()=>{hold=setTimeout(()=>setOpen(false),250)});
@@ -1351,11 +1361,12 @@ function arrival(host){
     <div class="ctl"><nav class="seg" aria-label="Closed style"><span class="thumb"></span><button type="button" aria-pressed="false" data-v="minimal">Minimal</button><button type="button" aria-pressed="true" data-v="detailed">Detailed</button><button type="button" aria-pressed="false" data-v="tiny">Tiny</button></nav><p class="msg"></p><button class="btn solid go" type="button">Let it arrive</button></div></div>`;
   const root=$('.arr',host),ms=$('.mscreen',root),n=$('.notch',root),isl=makeIsland($('.ai',root),'ai'),go=$('.go',root),msg=$('.msg',root);
   $$('canvas.stars',root).forEach(c=>starfield(c,1500,1.4));
-  const st={phase:'idle',t0:0,next:null,loop:true,idleAt:0};
+  const st={phase:'idle',t0:0,next:null,loop:false,idleAt:0};
   const setP=p=>{$('.wbar',root).style.setProperty('--p',(p*100)+'%');n.style.setProperty('--p',Math.max(4,p*100)+'%');$('.tline',n).style.strokeDashoffset=(1-p).toFixed(4)};
   const aseg=$('.seg',root);
   const athumb=()=>{const b=$('[aria-pressed=true]',aseg);$('.thumb',aseg).style.width=b.offsetWidth+'px';$('.thumb',aseg).style.transform=`translateX(${b.offsetLeft-3}px)`};
-  $$('button',aseg).forEach(b=>b.onclick=e=>{e.stopPropagation();st.loop=false;$$('button',aseg).forEach(x=>x.setAttribute('aria-pressed',x===b));athumb();n.dataset.style=b.dataset.v;setTimeout(()=>traceFor(n),380)});
+  const ACAP={minimal:'<b>Minimal</b>: a line of light around the notch, filling as the time passes.',detailed:'<b>Detailed</b>: the prayer and the time left, either side.',tiny:'<b>Tiny</b>: one capsule of light beside the notch.'};
+  $$('button',aseg).forEach(b=>b.onclick=e=>{e.stopPropagation();if(st.phase!=='idle')idle();$$('button',aseg).forEach(x=>x.setAttribute('aria-pressed',x===b));athumb();n.dataset.style=b.dataset.v;msg.innerHTML=ACAP[b.dataset.v];setTimeout(()=>traceFor(n),380)});
   new ResizeObserver(()=>{athumb();traceFor(n)}).observe(aseg);
   function nextP(){const now=new Date();return EV.slice(1).find(e=>e.t>now&&e.k!=='sunrise')||{...EV[1],t:T.nFajr}}
   function fit(){const r=ms.getBoundingClientRect();if(r.width){const s=Math.min((r.width-24)/432,(r.height-6)/272,1.3);ms.style.setProperty('--s',Math.max(.5,s).toFixed(3))}
@@ -1365,9 +1376,9 @@ function arrival(host){
     n.classList.remove('is-open');isl.set(false);paint(root,S.cur.sky);root.style.setProperty('--pulse',0);
     $('.an',root).textContent=e.n;$('.at',root).textContent=dur(e.t-now,true);setP(S.p);
     isl.update({i:S.i,ic:S.cur.ic,title:S.cur.n,left:S.leftText,p:S.p,sky:S.cur.sky,x:S.x},e.n,dur(e.t-now,true),S.p);
-    msg.innerHTML=`Next: <b>${e.n}</b> at ${fmt(e.t)}, in ${dur(e.t-now)}.`;go.textContent=`Let it arrive`;go.disabled=false}
+    msg.innerHTML=ACAP[n.dataset.style||'detailed'];go.textContent='Let it arrive';go.disabled=false}
   go.addEventListener('click',()=>{if(st.phase==='idle')run()});
-  function run(){if(st.phase!=='idle')return;st.phase='count';st.t0=performance.now();go.disabled=true;go.textContent='Arriving';msg.innerHTML=`<b>${st.next.n}</b> is almost here.`}
+  function run(){if(st.phase!=='idle')return;st.phase='count';st.t0=performance.now();go.disabled=true;go.textContent='Arriving…';msg.innerHTML=`<b>${st.next.n}</b> is almost here.`}
   go.onclick=e=>{e.stopPropagation();run()};
   root.addEventListener('pointerdown',()=>{st.loop=false},true);
   TICKS.push(()=>{
@@ -1382,7 +1393,7 @@ function arrival(host){
         $('.ac',root).innerHTML=card(v,'ac');isl.update(v,e.n,'Now',0);n.classList.add('is-open');isl.set(true);
         msg.innerHTML=`<b>${e.n}</b> has begun. It waits a moment, then closes.`}}
     if(st.phase==='open'){root.style.setProperty('--pulse',Math.max(0,1-el/1.8).toFixed(3));if(el>7){n.classList.remove('is-open');isl.set(false);st.phase='closing';st.t0=performance.now()}}
-    if(st.phase==='closing'&&el>.8){idle();go.textContent='Again';msg.innerHTML=`That’s how ${e.n} will arrive today at ${fmt(e.t)}.`}
+    if(st.phase==='closing'&&el>.8){idle();msg.innerHTML=`That’s how ${e.n} will arrive at ${fmt(e.t)}.`}
   });
   idle();fit();
   return {idle,run,st};
@@ -1584,7 +1595,6 @@ function islandStyles(host){
     $('.ii-clock',root).textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:PLACE.tz}).replace(/\s?[AP]M/i,'')}
   // until someone picks, it shows each style in turn
   let last=performance.now();
-  TICKS.push(()=>{if(picked||!vis.has(host)||document.hidden)return;if(performance.now()-last>3800){last=performance.now();const o=['detailed','minimal','rings'];set(o[(o.indexOf(root.dataset.style)+1)%3])}});
   root.addEventListener('pointerdown',()=>{picked=true},true);
   set('detailed');update();fit();
   return {update};
@@ -1686,7 +1696,7 @@ function sunnah(host){
     L.push(['qiyam','Qiyam',`last third · ${fmt(T.nLast)}`,'qiyam',true]);return L}
   function render(){
     const it=items(),counted=it.filter(x=>!x[4]),done=load(new Date()),n=counted.filter(x=>done.includes(x[0])).length;
-    $('.sp',root).textContent=`${n} of ${counted.length} today`;
+    $('.sp',root).textContent=host.id==='pSnn'?'SUNNAH':`${n} of ${counted.length} today`;if(host.id==='pSnn')$('.s-head b',root).textContent='Extra prayers';
     const days=Array.from({length:7},(_,i)=>new Date(Date.now()-(6-i)*864e5));
     $('.week',root).innerHTML=days.map((d,i)=>{const dn=load(d).filter(k=>k!=='qiyam').length,f=i===6?n/counted.length:Math.min(1,dn/counted.length);
       return `<div class="ring ${i===6?'today':''}"><svg viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="16"/><circle class="fl" cx="20" cy="20" r="16" pathLength="100" style="--f:${f.toFixed(3)}"/></svg>${parts(d).wd.slice(0,1)}</div>`}).join('');
@@ -1732,7 +1742,7 @@ addEventListener('resize',()=>{if(focused)place(focused,target())});
 
 /* only animate what's on screen */
 const vis=new Set();let arrSeen=false,niySeen=false;const io=new IntersectionObserver(es=>es.forEach(e=>{e.isIntersecting?vis.add(e.target):vis.delete(e.target);
-  if(e.isIntersecting&&e.target.id==='arrInst'){arrSeen=true;setTimeout(()=>vis.has(e.target)&&ARR.st.phase==='idle'&&ARR.run(),700)}
+  if(e.isIntersecting&&e.target.id==='arrInst'&&!arrSeen){arrSeen=true;setTimeout(()=>vis.has(e.target)&&ARR.st.phase==='idle'&&ARR.run(),700)}
   if(e.isIntersecting&&e.target.id==='niyInst'&&!niySeen){niySeen=true;setTimeout(()=>e.target._auto&&e.target._auto(),900)}}),{threshold:.55});
 
 /* =========================================================
@@ -1786,7 +1796,7 @@ function setTab(t){APP.tab=t;PH.dataset.tab=t;
   $$('.ptabs button',PH).forEach((b,i)=>{const on=b.dataset.t===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;if(on)$('.ptabs',PH).style.setProperty('--ti',i)});
   if(t!=='today'&&heroIsland&&heroIsland.open)heroIsland.set(false);
   if(t==='today')renderToday();if(t==='sunnah')SNN2&&SNN2.render();
-  $$('.feats button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t))}
+  $$('.feats button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$('.phint')&&($('.phint').textContent=TRY[t])}
 $$('.ptabs button',PH).forEach((b,i,all)=>{b.onclick=e=>{e.stopPropagation();setTab(b.dataset.t)};
   b.onkeydown=e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();const n=all[(i+d+all.length)%all.length];setTab(n.dataset.t);n.focus()}});
 $('.wingsS path',PH).setAttribute('d','M0 0Q7 0 7 7L7 29.66Q7 53.33 30.67 53.33L225.33 53.33Q249 53.33 249 29.66L249 7Q249 0 256 0Z');
@@ -1804,7 +1814,7 @@ function renderToday(){
   const sc=$('.s-today',PH),held=APP.scrub!=null,now=new Date(),t=held?APP.scrub:now,s=held?nowState(t):S,k=PAL[s.cur.sky];
   paint(PH,s.cur.sky);PH.style.setProperty('--tst',Math.max(.15,k.stars).toFixed(2));
   const waiting=!held&&s.cur.k==='last';
-  $('.ey',sc).textContent=waiting?'NEXT':'NOW';
+  $('.ey',sc).textContent='PRAYER TIMES';
   $('.ttl',sc).textContent=held?(s.cur.k==='last'?'Last third':s.cur.n):waiting?'Fajr in':s.cur.n;
   $('.big',sc).textContent=held?fmt(t):dur(s.end-now,true);
   $('.sm',sc).textContent=held||waiting?'':'left';
@@ -1880,13 +1890,13 @@ const TASBIH=(()=>{const sec=$('.s-tasbih',PH),cv=$('.tcv',sec),cx=cv.getContext
   const NOTE={water:['Sins forgiven, though they be like the foam of the sea.','Muslim 597'],moon:['And the moon, We have determined for it phases.','Quran 36:39']};
   const ICO={water:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5c3.4 4.6 6.5 8.2 6.5 12a6.5 6.5 0 0 1-13 0c0-3.8 3.1-7.4 6.5-12z"/></svg>',moon:ICON.moon};
   const N=72,hgt=new Float32Array(N),vel=new Float32Array(N);
-  const st={round:0,count:0,style:'water',drops:[],shown:.17,glow:0,done:false};
+  const st={round:0,count:0,style:'water',drops:[],shown:.67,glow:0,done:false};
   let w=0,h=0;
   function size(){const d=Math.min(2,devicePixelRatio||1);w=cv.clientWidth;h=cv.clientHeight;cv.width=w*d;cv.height=h*d;cx.setTransform(d,0,0,d,0,0)}
   new ResizeObserver(size).observe(cv);
-  const target=()=>D[st.round].n,level=()=>st.done?.7:.17+.53*(st.count/target());
+  const target=()=>D[st.round].n,level=()=>st.done?.86:.67+.19*(st.count/target());
   function words(){const d=D[st.round];
-    $('.tey',sec).textContent=`TASBIH · ${Math.min(3,st.round+1)} OF 3`;$('.tttl',sec).textContent=st.done?'Complete':d.la;
+    $('.tey',sec).textContent='TASBIH';$('.tttl',sec).textContent='After prayer';
     $('.ar',sec).textContent=d.ar;$('.tr',sec).textContent=d.tr;$('.n',sec).textContent=st.done?'100':st.count;$('.of',sec).textContent=st.done?'complete':`of ${d.n}`;
     $('.note',sec).textContent=NOTE[st.style][0];$('.src',sec).textContent=NOTE[st.style][1];
     const b=$('.tstyle',sec);b.innerHTML=ICO[st.style];b.setAttribute('aria-label',`Tasbih style: ${st.style}. Tap for ${st.style==='water'?'moon':'water'}`)}
@@ -1897,7 +1907,7 @@ const TASBIH=(()=>{const sec=$('.s-tasbih',PH),cv=$('.tcv',sec),cx=cv.getContext
   cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=clamp(e.clientX-r.left,24,w-24),y=e.clientY-r.top;
     if(st.style==='water'&&!st.done){const surf=h*(1-st.shown);st.drops.push({x,y:Math.min(surf-60,y),v:0})}else count()});
   $('.tstyle',sec).onclick=e=>{e.stopPropagation();st.style=st.style==='water'?'moon':'water';words()};
-  addEventListener('keydown',e=>{if(APP.tab==='tasbih'&&isIOS()&&(e.key==='Enter'||e.code==='Space')&&e.target===document.body){e.preventDefault();st.drops.push({x:w/2,y:h*.3,v:0})}});
+  addEventListener('keydown',e=>{if(APP.tab==='tasbih'&&phoneOn&&(e.key==='Enter'||e.code==='Space')&&e.target===document.body){e.preventDefault();st.drops.push({x:w/2,y:h*.3,v:0})}});
   function moon(p,t){const R=Math.min(118,w*.3),mx=w/2,my=h*.42;
     cx.save();const g=cx.createRadialGradient(mx,my,R*.9,mx,my,R*2.1);g.addColorStop(0,`rgba(220,226,255,${.1+.12*p+.15*st.glow})`);g.addColorStop(1,'rgba(220,226,255,0)');cx.fillStyle=g;cx.fillRect(0,0,w,h);
     cx.beginPath();cx.arc(mx,my,R,0,7);cx.fillStyle='#0d0e14';cx.fill();cx.strokeStyle='#ffffff1f';cx.lineWidth=1;cx.stroke();
@@ -1905,7 +1915,7 @@ const TASBIH=(()=>{const sec=$('.s-tasbih',PH),cv=$('.tcv',sec),cx=cv.getContext
     const rx=R*Math.abs(1-2*p);cx.beginPath();cx.arc(mx,my,R,-Math.PI/2,Math.PI/2,false);cx.ellipse(mx,my,rx,R,0,Math.PI/2,-Math.PI/2,p<.5);cx.closePath();
     const lg=cx.createRadialGradient(mx-R*.3,my-R*.3,R*.1,mx,my,R*1.1);lg.addColorStop(0,'#F4F2EA');lg.addColorStop(1,'#B9BAC4');cx.fillStyle=lg;cx.shadowColor='#E8ECFFAA';cx.shadowBlur=24;cx.fill();
     cx.shadowBlur=0;cx.globalAlpha=.12;cx.fillStyle='#55576a';[[.25,-.2,.18],[-.1,.3,.12],[.42,.25,.1],[.05,-.45,.08],[-.35,-.1,.14]].forEach(([a,b,r])=>{cx.beginPath();cx.arc(mx+a*R,my+b*R,r*R,0,7);cx.fill()});cx.restore()}
-  TICKS.push((time,dt)=>{if(APP.tab!=='tasbih'||!isIOS()||!w)return;
+  TICKS.push((time,dt)=>{if(APP.tab!=='tasbih'||!phoneOn||!w)return;
     st.shown+=(level()-st.shown)*Math.min(1,dt*3);st.glow*=Math.pow(.15,dt);
     cx.clearRect(0,0,w,h);
     if(st.style==='moon'){moon(st.done?1:st.count/target(),time);return}
@@ -1930,14 +1940,11 @@ const TASBIH=(()=>{const sec=$('.s-tasbih',PH),cv=$('.tcv',sec),cx=cv.getContext
 renderToday();
 function fitPhone(){PH.style.zoom=innerWidth>440?Math.min(1,Math.max(.55,(innerHeight-120)/852)).toFixed(3):''}
 fitPhone();addEventListener('resize',fitPhone);
-/* iPhone section: the list picks the tab; until you do, it walks through them */
-let featAuto=true,featT=0,featSeen=false;
-$$('.feats button').forEach(b=>b.onclick=e=>{e.stopPropagation();featAuto=false;setTab(b.dataset.t)});
-PH.addEventListener('pointerdown',()=>{featAuto=false},true);
-$$('.feats button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===APP.tab));
-new IntersectionObserver(es=>es.forEach(e=>{featSeen=e.isIntersecting;if(featSeen)featT=performance.now()}),{threshold:.45}).observe(PH);
-setInterval(()=>{if(!featAuto||!featSeen||document.hidden||performance.now()-featT<6500)return;featT=performance.now();
-  const order=['today','niyyah','tasbih','qibla','sunnah'];setTab(order[(order.indexOf(APP.tab)+1)%order.length])},500);
+/* iPhone section: the list picks the tab, and a line says what to try on it */
+const TRY={today:'Try it: drag the sun along its path.',niyyah:'Try it: type an intention, then hold the button.',tasbih:'Try it: tap the screen. Each drop of light counts one.',qibla:'Try it: drag left or right to turn.',sunnah:'Try it: tap a circle to mark a prayer prayed.'};
+$$('.feats button').forEach(b=>b.onclick=e=>{e.stopPropagation();setTab(b.dataset.t)});
+$$('.feats button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===APP.tab));$('.phint').textContent=TRY[APP.tab];
+new IntersectionObserver(es=>es.forEach(e=>{phoneOn=e.isIntersecting}),{threshold:.25}).observe(PH);
 $$('#heroPhone .hstars').forEach(c=>starfield(c,1500,1.3));starfield($('#heroPhone .tstars'),1100,1.2);
 drawTrace();
 setTimeout(()=>notch.style.setProperty('--wingsOn',1),1450);
@@ -1957,7 +1964,7 @@ const Q=new URLSearchParams(location.search);
 if(Q.has('open')){setTimeout(()=>setOpen(true),1800);notch.addEventListener('mouseleave',e=>{e.stopImmediatePropagation();clearTimeout(hold)},true)}
 if(Q.has('ios'))setTimeout(()=>$('#iphone').scrollIntoView(),300);
 setStyle((()=>{try{return localStorage.getItem('halo.web.style')}catch(e){}})()||Q.get('style')||'detailed');
-if(Q.get('tab')){featAuto=false;setTab(Q.get('tab'))}
+if(Q.get('tab'))setTab(Q.get('tab'));
 if(Q.has('tile'))setTimeout(()=>{const t=$(`.tile[data-k="${Q.get('tile')}"]`);t&&t.scrollIntoView({block:'center'})},400);
 </script>
 </body>
