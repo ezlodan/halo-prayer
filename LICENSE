@@ -1,0 +1,17 @@
+Copyright (c) 2026 iz (ezlodan). All rights reserved.
+
+This repository is published for viewing only.
+
+You may view the source code to evaluate it, including for judging in the
+LaunchGood Ramadan Global Buildathon.
+
+You may not copy, modify, distribute, sublicense, or use this code, in whole
+or in part, for any purpose without the prior written permission of the
+copyright holder.
+
+Third-party components, such as the vendored adhan library in site/vendor
+and the Swift packages listed in Package.resolved, remain under their own
+licences.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED.
