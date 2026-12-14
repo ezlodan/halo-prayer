@@ -602,61 +602,6 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 .feats button[aria-selected=true] span{max-height:90px;opacity:1;color:var(--ink2)}
 @media (max-width:899px){.pcopy{text-align:left}.feats span{max-height:90px;opacity:1}}
 
-/* ---------- showcase: wide panels that play on their own ---------- */
-.tiles.show{grid-template-columns:1fr;gap:28px}
-.tile.live{cursor:default;height:clamp(480px,66vh,620px);display:grid;grid-template-columns:minmax(250px,350px) minmax(0,1fr);gap:22px;padding:18px}
-.slot>.tile.live:hover{transform:none}
-.slot:nth-child(even) .tile.live{grid-template-columns:minmax(0,1fr) minmax(250px,350px)}
-.slot:nth-child(even) .tile.live .th{order:2}
-.tile.live .th{display:flex;flex-direction:column;justify-content:center;gap:14px;padding:16px 12px}
-.tile.live .th h3{font-size:clamp(26px,2.6vw,34px);line-height:1.08;letter-spacing:-.02em}
-.tile.live .th .more{display:block;opacity:1}
-.tile.live .th .more>p{font-size:16px;color:var(--ink2)}
-.tile.live .inst{min-height:0;height:100%}
-@media (max-width:820px){
-  .tile.live,.slot:nth-child(even) .tile.live{grid-template-columns:1fr;height:auto;gap:12px}
-  .slot:nth-child(even) .tile.live .th{order:0}
-  .tile.live .th{padding:10px 8px 4px}
-  .tile.live .inst{height:460px}
-}
-
-/* ---------- showcase grid: wide panels and pairs ---------- */
-.tiles.show{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.tiles.show .slot.wide{grid-column:1/-1}
-.tiles.show .slot:not(.wide) .tile.live{display:flex;flex-direction:column;height:clamp(560px,72vh,660px);gap:0;padding:14px}
-.tiles.show .slot:not(.wide) .tile.live .th{order:0;justify-content:flex-start;gap:8px;padding:12px 12px 18px}
-.tiles.show .slot:not(.wide) .tile.live .th h3{font-size:clamp(22px,2vw,27px)}
-.tiles.show .slot:not(.wide) .tile.live .th .more>p{font-size:15px}
-.tiles.show .slot:not(.wide) .tile.live .inst{flex:1;height:auto}
-.slot.wide:nth-child(4n+1) .tile.live{grid-template-columns:minmax(250px,350px) minmax(0,1fr)}
-.slot.wide:nth-child(4n+1) .tile.live .th{order:0}
-.slot.wide:nth-child(4n) .tile.live{grid-template-columns:minmax(0,1fr) minmax(250px,350px)}
-.slot.wide:nth-child(4n) .tile.live .th{order:2}
-@media (max-width:820px){.tiles.show{grid-template-columns:1fr}.tiles.show .slot .tile.live{height:auto!important;display:flex!important;flex-direction:column}.tiles.show .slot .tile.live .th{order:0!important}.tiles.show .slot .tile.live .inst{height:480px!important;flex:none!important}}
-@media (max-width:560px){.toplinks{display:none}.bar{grid-template-columns:1fr auto}}
-
-/* notch card: style slider */
-.arr .mscreen{background:radial-gradient(70% 55% at 50% 0%,color-mix(in oklab,var(--accent) 16%,transparent),transparent 70%),radial-gradient(120% 90% at 50% 120%,#10131c 0%,#07080c 60%)}
-.arr .ctl .seg{flex:none}
-.arr .ctl .seg button{padding:8px 13px;font-size:12.5px}
-.arr .ctl{flex-wrap:wrap;gap:10px 14px}
-
-/* ---------- a day in motion ---------- */
-.dm{position:absolute;inset:0;overflow:hidden;background:#05061a}
-.dm canvas{position:absolute;inset:0;width:100%;height:100%}
-.dm-t{position:absolute;left:28px;top:24px;display:grid;gap:6px;text-shadow:0 1px 12px #0006}
-.dm-c{font:600 13px/1 ui-rounded,system-ui;color:var(--ink2);letter-spacing:.02em}
-.dm-n{display:flex;align-items:center;gap:10px;font:600 clamp(34px,4vw,52px)/1 -apple-system,system-ui;letter-spacing:-.025em;transition:opacity .45s var(--ease),filter .45s var(--ease)}
-.dm-n svg{width:.62em;height:.62em;color:var(--accent);filter:drop-shadow(0 0 10px var(--accent))}
-.dm-n.swap{opacity:0;filter:blur(8px)}
-.dm-row{position:absolute;left:16px;right:16px;bottom:16px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.dm-row span{display:grid;gap:4px;justify-items:center;padding:9px 4px;border-radius:12px;background:#ffffff10;box-shadow:inset 0 0 0 .5px #ffffff1f;
-  font:600 12px/1 ui-rounded,system-ui;color:var(--ink3);transition:background .5s var(--ease),color .5s var(--ease),box-shadow .5s var(--ease);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.dm-row span b{font:500 11px/1 ui-rounded,system-ui;color:var(--ink4);font-variant-numeric:tabular-nums}
-.dm-row span.on{background:#ffffff26;color:#fff;box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 65%,#fff 15%)}
-.dm-row span.on b{color:#ffffffcc}
-@media (max-width:560px){.dm-row{grid-template-columns:repeat(4,minmax(0,1fr))}.dm-row span:nth-child(n+5){display:none}}
-
 /* ---------- island styles ---------- */
 .isc{position:absolute;inset:0;display:flex;flex-direction:column;background:#05060a}
 .isc-stage{position:relative;flex:1;min-height:0;overflow:hidden}
@@ -700,6 +645,61 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 .q-lub{position:absolute;left:50%;top:calc(50% - min(40vh,190px));translate:-50% 0;width:0;height:0;border:6px solid transparent;border-top:9px solid #fff;opacity:.85;pointer-events:none;filter:drop-shadow(0 0 4px #fff8)}
 .live .q-tip{display:none}
 .q-head{position:absolute;left:0;right:0;top:34px;text-align:center;font:600 13px/1 ui-rounded,system-ui;color:#ffffffcc;font-variant-numeric:tabular-nums;pointer-events:none}
+
+/* ---------- the cards: square, compact ---------- */
+.tiles.sq{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.tiles.sq .tile.live{display:flex;flex-direction:column;height:auto;aspect-ratio:1/1.14;padding:12px;cursor:default}
+.tiles.sq .slot>.tile.live:hover{transform:none}
+.tiles.sq .th{display:grid;grid-template-columns:1fr;gap:6px;padding:8px 8px 12px}
+.tiles.sq .arr .ctl{padding:10px 12px;gap:8px 10px;flex-wrap:wrap;justify-content:space-between}
+.tiles.sq .arr .ctl .msg{order:3;flex-basis:100%;font-size:12.5px}
+.tiles.sq .arr .ctl .seg button{padding:7px 11px;font-size:12px}
+.tiles.sq .arr .ctl .go{font-size:12.5px;padding:8px 12px}
+.tiles.sq .isc .ctl .msg{flex-basis:100%;font-size:12.5px}
+.tiles.sq .th h3{font-size:20px;line-height:1.15}
+.tiles.sq .th .sub{font-size:14px;line-height:1.4;color:var(--ink3)}
+.tiles.sq .inst{flex:1;min-height:0;height:auto}
+@media (max-width:1060px){.tiles.sq{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:660px){.tiles.sq{grid-template-columns:1fr}.tiles.sq .tile.live{aspect-ratio:auto}.tiles.sq .inst{flex:none;height:400px}}
+
+/* the light runs round the edge only, and gently */
+.glass::after{display:none}
+.glass::before{opacity:.42}
+
+/* ---------- sun path ---------- */
+.sun{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;background:#000;font-family:ui-rounded,"SF Pro Rounded",system-ui}
+.sun-sky{position:absolute;left:0;right:0;top:0;height:82%;background:linear-gradient(180deg,#0000 0,#0000 40%,#0000008c 72%,#000 98%),linear-gradient(180deg,var(--skyTop),var(--skyBot))}
+.sun-h{position:relative;padding:16px 18px 0;display:grid;gap:2px}
+.sun-h small{font:600 11px/1 ui-rounded,system-ui;color:#ffffffa6;letter-spacing:.04em}
+.sun-h b{font:700 26px/1.1 ui-rounded,"SF Pro Rounded",system-ui}
+.sun-h span{font:500 14px/1.2 ui-rounded,system-ui;color:#ffffffbf;font-variant-numeric:tabular-nums}
+.sun-st{position:relative;flex:1;min-height:0}
+.sun-st svg{position:absolute;left:0;right:0;bottom:0;width:100%}
+.sun-row{position:relative;display:flex;justify-content:space-between;gap:4px;padding:0 16px 14px;font:500 11px/1.25 ui-rounded,system-ui;color:#ffffff73;font-variant-numeric:tabular-nums}
+.sun-row span{display:grid;justify-items:center;transition:color .4s var(--ease)}
+.sun-row span.on{color:#fff}
+
+/* ---------- qibla, as the app draws it ---------- */
+.qa{position:absolute;inset:0;background:#000;overflow:hidden;touch-action:none;cursor:grab;font-family:ui-rounded,"SF Pro Rounded",system-ui;-webkit-user-select:none;user-select:none}
+.qa:active{cursor:grabbing}
+.qa canvas{position:absolute;inset:0;width:100%;height:100%}
+.qa-h{position:absolute;left:18px;top:16px;display:grid;gap:2px;pointer-events:none}
+.qa-h small{font:600 11px/1 ui-rounded,system-ui;color:#ffffffa6;letter-spacing:.04em}
+.qa-h b{font:700 22px/1.1 ui-rounded,"SF Pro Rounded",system-ui}
+.qa-r{position:absolute;left:0;right:0;bottom:16px;display:grid;justify-items:center;gap:0;text-align:center;pointer-events:none}
+.qa-r b{font:300 40px/1 ui-rounded,"SF Pro Rounded",system-ui;font-variant-numeric:tabular-nums}
+.qa-r span{font:500 15px/1.3 ui-rounded,system-ui;color:#ffffff99}
+.qa-r p{font:500 12px/1.3 ui-rounded,system-ui;color:#ffffff99;margin-top:6px}
+.qa-r small{font:500 12px/1.3 ui-rounded,system-ui;color:#ffffff73}
+#pQib .qa-h{left:20px;top:73px}#pQib .qa-h b{font-size:30px}#pQib .qa-r{bottom:112px}#pQib .qa-r b{font-size:56px}
+
+/* ---------- sunnah: say what to tap ---------- */
+.s-hint{font:500 12px/1.3 ui-rounded,system-ui;color:var(--ink3);margin:-4px 0 10px}
+#pSnn .s-hint{display:none}
+@keyframes nudge{0%,100%{box-shadow:inset 0 0 0 1.5px #ffffff4d,0 0 0 0 #ffffff00}45%{box-shadow:inset 0 0 0 1.5px #ffffffcc,0 0 0 5px #ffffff14}}
+.row .tick.next .ck{animation:nudge 2.2s ease-in-out infinite}
+.row.done .tick .ck{animation:none}
+@media (max-width:560px){.toplinks{display:none}.bar{grid-template-columns:1fr auto}}
 </style>
 </head>
 <body>
@@ -731,7 +731,7 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 <header class="bar">
   <a class="brand" href="#top"><i></i>Halo</a>
   <nav class="toplinks" aria-label="Sections">
-    <a href="#top">Mac</a><a href="#iphone">iPhone</a><a href="#try">Showcase</a>
+    <a href="#top">Mac</a><a href="#iphone">iPhone</a><a href="#try">Features</a>
   </nav>
   <div class="links">
     <a class="btn" href="https://github.com/ezlodan/halo-prayer">Code</a>
@@ -845,39 +845,33 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
   <div class="sky" aria-hidden="true"><canvas id="sky1"></canvas><i class="aur" style="width:620px;height:420px;left:-10%;top:18%;background:var(--skyBot)"></i><i class="aur" style="width:520px;height:420px;right:-8%;top:52%;background:#FF8024;opacity:.18"></i><i class="aur" style="width:520px;height:360px;left:30%;bottom:-6%;background:#6E9BFF;opacity:.22"></i></div>
   <div class="wrap">
     <div class="sec-h">
-      <span class="kick">Showcase</span>
-      <h2>The moments that matter, up close.</h2>
-      <p>Each one plays on its own, with today’s real times for <span class="pl-name">New York</span>. Reach in and try it whenever you like.</p>
+      <span class="kick">What it does</span>
+      <h2>Six things Halo does.</h2>
+      <p>Each one starts as you reach it, with today’s times for <span class="pl-name">New York</span>.</p>
     </div>
-    <div class="tiles show">
-      <div class="slot wide"><article class="tile glass live" data-k="day">
-        <div class="th"><span class="kick">A day with Halo</span><h3>Every hour has its own sky.</h3>
-          <div class="more"><p>Watch a whole day pass in half a minute. The sun crosses the city, the sky takes each prayer’s colour, and each prayer lights up as it comes. These are today’s real times, and the same sky the app draws.</p></div></div>
-        <div class="inst" id="dayInst"></div>
+    <div class="tiles sq">
+      <div class="slot"><article class="tile glass live" data-k="sun">
+        <div class="th"><span class="kick">Today</span><h3>Every hour has its own sky.</h3><p class="sub">The sun’s path from the app, a whole day in twenty seconds.</p></div>
+        <div class="inst" id="sunInst"></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="arr">
-        <div class="th"><span class="kick">Mac · In the notch</span><h3>Three ways to sit in the notch.</h3>
-          <div class="more"><p>Detailed puts the prayer and the time left either side. Minimal traces a thin line of light around the notch that fills as the time passes. Tiny is one capsule of light. When a prayer comes in, the notch opens on its own.</p></div></div>
+        <div class="th"><span class="kick">Mac · The notch</span><h3>Three ways to sit in the notch.</h3><p class="sub">Pick a style. When a prayer comes in, the notch opens on its own.</p></div>
         <div class="inst" id="arrInst"></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="isl">
-        <div class="th"><span class="kick">iPhone · Around the Dynamic Island</span><h3>The same light, around the island.</h3>
-          <div class="more"><p>Detailed wraps the island with the prayer and the time left. Minimal traces the island in light. Rings closes a ring beside it, the way Activity does. A running Niyyah adds its own amber light.</p></div></div>
+        <div class="th"><span class="kick">iPhone · The Dynamic Island</span><h3>The same light, around the island.</h3><p class="sub">Detailed, Minimal or Rings, as in the app.</p></div>
         <div class="inst" id="islInst"></div>
       </article></div>
-      <div class="slot wide"><article class="tile glass live" data-k="niy">
-        <div class="th"><span class="kick">Niyyah · Mac and iPhone</span><h3>Write what the time is for. Hold to begin.</h3>
-          <div class="more"><p>Drag the sun for how long. Hold for three seconds: the card fills with light, says Bismillah, and the sun begins to cross. Hold again to end it. On iPhone it runs as a Live Activity.</p></div></div>
+      <div class="slot"><article class="tile glass live" data-k="niy">
+        <div class="th"><span class="kick">Niyyah · Mac and iPhone</span><h3>Write what it’s for. Hold to begin.</h3><p class="sub">The card fills with light, says Bismillah, and the sun starts to cross.</p></div>
         <div class="inst" id="niyInst"></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="qib">
-        <div class="th"><span class="kick">Qibla · iPhone</span><h3>A drop of glass that leans to Makkah.</h3>
-          <div class="more"><p>Turn and the drop stretches toward the Kaaba, warming from night blue to amber. On iPhone the dial clicks like a vault’s as you turn, then locks in. Move your pointer over it to turn.</p></div></div>
+        <div class="th"><span class="kick">Qibla · iPhone</span><h3>A drop of glass that leans to Makkah.</h3><p class="sub">Drag to turn. The drop stretches toward the Kaaba and locks in.</p></div>
         <div class="inst" id="qibInst"></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="snn">
-        <div class="th"><span class="kick">Sunnah · iPhone and Mac widget</span><h3>Seven rings for the week. No streaks.</h3>
-          <div class="more"><p>Tick an extra prayer when it’s prayed and today’s ring fills. Tap ⓘ for why it matters, with its source. It stays on your device.</p></div></div>
+        <div class="th"><span class="kick">Sunnah · iPhone and Mac widget</span><h3>Seven rings for the week. No streaks.</h3><p class="sub">Tap a circle when a prayer is prayed, and today’s ring fills.</p></div>
         <div class="inst" id="snnInst"></div>
       </article></div>
     </div>
@@ -889,14 +883,12 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
   <div class="sky" aria-hidden="true"><canvas id="sky2"></canvas><i class="aur" style="width:700px;height:460px;right:-12%;top:10%;background:var(--skyTop);opacity:.4"></i><i class="aur" style="width:560px;height:400px;left:-10%;bottom:4%;background:var(--skyBot);opacity:.26"></i></div>
   <div class="wrap">
     <div class="sec-h">
-      <span class="kick">For the judges</span>
-      <h2 id="j-h">Four questions, answered.</h2>
-      <p>Useful, works, clear, creative. Here is each, with the thing you can check.</p>
+      <span class="kick">Get Halo</span>
+      <h2 id="j-h">Where your eye already goes.</h2>
     </div>
     <div class="qs">
       <article class="panel glass">
-        <div class="ql"><i>1</i>Useful <em>· does it meet a real need?</em></div>
-        <h3>Ramadan runs on times. Halo keeps the next one in view.</h3>
+                <h3>Ramadan runs on times. Halo keeps the next one in view.</h3>
         <p>Suhoor ends at Fajr. Iftar is at Maghrib. Taraweeh follows Isha, and the last third of the night is for dua. In Ramadan the wings count down to the end of suhoor, then to iftar, without opening anything.</p>
         <ul>
           <li><b>For</b> anyone fasting who works at a laptop or lives on their phone all day, and loses the hour.</li>
@@ -905,9 +897,8 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
         </ul>
       </article>
       <article class="panel glass" id="get">
-        <div class="ql"><i>2</i>Works <em>· can we use it?</em></div>
-        <h3>Everything on this page is live. No sign-in.</h3>
-        <p>The notch, the island and all four instruments use today’s real times, worked out in your browser with the same rules as the app.</p>
+                <h3>Try it now. No sign-in.</h3>
+        <p>Every card on this page uses today’s real times, worked out in your browser with the same rules as the app.</p>
         <dl class="facts">
           <dt>Place</dt><dd class="pl-name">New York</dd>
           <dt>Method</dt><dd id="methodName">North America (ISNA)</dd>
@@ -918,23 +909,6 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
           <a class="btn big" href="https://github.com/ezlodan/halo-prayer/tree/main/ios" id="ios-src">iPhone: build from source</a>
         </div>
         <p class="note">macOS 14 or later, on a MacBook with a notch. Halo isn’t notarised yet, so the first time choose Open Anyway in System Settings › Privacy &amp; Security. The iPhone app isn’t on the App Store yet: build it in Xcode.</p>
-      </article>
-      <article class="panel glass">
-        <div class="ql"><i>3</i>Clear <em>· can we see how it works?</em></div>
-        <h3>Every feature, one tap away.</h3>
-        <p>Hover the notch to open the sky, and pick how it looks closed. The iPhone section walks through its five tabs, and the showcase plays each key moment on its own: a prayer arriving, a Niyyah beginning, the Qibla locking in, the week’s Sunnah.</p>
-      </article>
-      <article class="panel glass">
-        <div class="ql"><i>4</i>Creative <em>· built this week?</em></div>
-        <h3>Built in the open, commit by commit.</h3>
-        <div class="big-n"><b>102</b><span>commits since<br>10 December</span></div>
-        <ul class="commits" aria-label="Recent commits">
-          <li><time>Dec 13</time>Niyyah hold on iPhone: the Mac’s zipper build</li>
-          <li><time>Dec 13</time>A living Qibla drop with a vault’s dial</li>
-          <li><time>Dec 13</time>One look everywhere: Sunnah, Settings, icons, widgets and the island</li>
-          <li><time>Dec 13</time>iPhone: each city in its own time, and “Fajr in” through the night</li>
-        </ul>
-        <div class="acts"><a class="btn big" href="https://github.com/ezlodan/halo-prayer">See every commit on GitHub</a></div>
       </article>
     </div>
   </div>
@@ -1211,7 +1185,7 @@ function glassAll(){$$('.glass').forEach(el=>{if(!el.classList.contains('moving'
 let lightT=0,lastMove=0;
 addEventListener('pointermove',e=>{lastMove=performance.now();const R=document.documentElement.style;
   R.setProperty('--lx',(e.clientX/innerWidth*100).toFixed(1)+'%');R.setProperty('--ly',(e.clientY/innerHeight*60-10).toFixed(1)+'%');
-  R.setProperty('--la',(Math.atan2(e.clientY-innerHeight/2,e.clientX-innerWidth/2)*180/Math.PI+90).toFixed(1)+'deg')},{passive:true});
+  for(const g of $$('.glass')){const r=g.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)continue;g.style.setProperty('--la',(Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI+90).toFixed(1)+'deg')}},{passive:true});
 function drift(t){if(t-lastMove>2500){const a=120+Math.sin(t/4000)*40;document.documentElement.style.setProperty('--la',a.toFixed(1)+'deg');document.documentElement.style.setProperty('--lx',(50+Math.sin(t/5200)*30).toFixed(1)+'%')}}
 
 /* =========================================================
@@ -1415,58 +1389,166 @@ function arrival(host){
 }
 
 
+
 /* =========================================================
-   A day in motion: the app's sky, a whole day in thirty seconds
+   Sun path (SunScene.swift, as the iPhone's Today draws it), a day in twenty seconds
    ========================================================= */
 const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
-const mix=(a,b,t)=>{const A=hx(a),B=hx(b);return `rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')})`};
-function dayMotion(host){
-  host.innerHTML=`<div class="dm"><canvas></canvas><div class="dm-t"><small class="dm-c tab"></small><b class="dm-n"></b></div><div class="dm-row"></div></div>`;
-  const root=$('.dm',host),cv=$('canvas',root),cx=cv.getContext('2d'),nm=$('.dm-n',root),ck=$('.dm-c',root),row=$('.dm-row',root);
-  const W0=800,B0=100,near=new Path2D(skyline(W0,B0,23)+mosque(520,B0,1.5)+mosque(150,B0,.9)),far=new Path2D((()=>{const r=rng(31);let d=`M0 ${B0}`,x=0;while(x<W0){const bw=12+r()*30,bh=4+r()*16;d+=`L${x.toFixed(1)} ${(B0-bh).toFixed(1)}L${(x+bw).toFixed(1)} ${(B0-bh).toFixed(1)}`;x+=bw}return d+`L${W0} ${B0}Z`})());
-  const stars=Array.from({length:220},(_,i)=>{const r=rng(i+101);return[r(),r()*.72,r()*1.1+.25,r()*6.28]});
-  let w=0,h=0,shown='',t0=performance.now();const LEN=30;
-  function size(){const d=Math.min(2,devicePixelRatio||1);w=cv.clientWidth;h=cv.clientHeight;if(!w||!h)return;cv.width=w*d;cv.height=h*d;cx.setTransform(d,0,0,d,0,0)}
-  new ResizeObserver(size).observe(root);
-  function chips(){row.innerHTML=EV.map((e,i)=>`<span data-i="${i}">${e.n}<b>${fmt(e.t)}</b></span>`).join('')}
-  function at(x){let i=EV.length-1;for(let j=0;j<EV.length;j++)if(EV[j].x<=x)i=j;if(x<EV[0].x)i=EV.length-1;return i}
-  function draw(){
-    if(!w)size();if(!w)return;
-    const el=((performance.now()-t0)/1000)/LEN%1,x0=EV[1].x-.035,x=(x0+el)%1;
-    const i=at(x),cur=EV[i],nx=EV[(i+1)%EV.length],gap=((nx.x-x)+1)%1,bl=clamp(1-gap/.025);
-    const A=PAL[cur.sky],B=PAL[nx.sky],c=k=>mix(A[k],B[k],smooth(bl)),hill=j=>mix(A.hill[j],B.hill[j],smooth(bl));
-    const st=A.stars+(B.stars-A.stars)*smooth(bl),base=h*.74;
-    const g=cx.createLinearGradient(0,0,0,base);g.addColorStop(0,c('top'));g.addColorStop(1,c('bottom'));cx.fillStyle=g;cx.fillRect(0,0,w,h);
-    // stars, fading with the light
-    if(st>.02){for(const s of stars){const tw=.55+.45*Math.sin(performance.now()/900+s[3]);cx.globalAlpha=st*tw*.9;cx.fillStyle='#fff';cx.beginPath();cx.arc(s[0]*w,s[1]*base,s[2],0,6.283);cx.fill()}cx.globalAlpha=1}
-    // the sun's path, sunrise to sunset; the night under the horizon
-    const sr=EV[2].x,ss=EV[5].x,amp=base*.62;
-    const arcY=v=>v>=sr&&v<=ss?base-8-Math.sin(Math.PI*(v-sr)/(ss-sr))*amp:base-8+22*Math.min(1,(v<sr?sr-v:v-ss)*6);
-    cx.lineWidth=1.4;cx.strokeStyle='rgba(255,255,255,.18)';cx.beginPath();for(let k=0;k<=160;k++){const v=k/160;k?cx.lineTo(v*w,arcY(v)):cx.moveTo(v*w,arcY(v))}cx.stroke();
-    cx.strokeStyle='rgba(255,255,255,.7)';cx.shadowColor='rgba(255,255,255,.6)';cx.shadowBlur=6;cx.beginPath();
-    for(let k=0;k<=160;k++){const v=k/160;if(v>x)break;k?cx.lineTo(v*w,arcY(v)):cx.moveTo(v*w,arcY(v))}cx.stroke();cx.shadowBlur=0;
-    for(const e of EV.slice(1)){cx.fillStyle='rgba(255,255,255,.75)';cx.fillRect(e.x*w-.75,arcY(e.x)-4,1.5,8)}
-    const sx=x*w,sy=arcY(x),up=sy<base-6;
-    if(up){const glow=c('glow'),rg=cx.createRadialGradient(sx,sy,0,sx,sy,90);rg.addColorStop(0,glow);rg.addColorStop(1,'rgba(0,0,0,0)');
-      cx.save();cx.beginPath();cx.rect(0,0,w,base);cx.clip();cx.globalAlpha=.55;cx.fillStyle=rg;cx.fillRect(sx-90,sy-90,180,180);cx.globalAlpha=1;
-      cx.fillStyle=glow;cx.shadowColor=glow;cx.shadowBlur=24;cx.beginPath();cx.arc(sx,sy,9,0,6.283);cx.fill();cx.shadowBlur=0;cx.restore()}
-    else{cx.fillStyle='rgba(255,255,255,.75)';cx.beginPath();cx.arc(sx,sy,4,0,6.283);cx.fill()}
-    // haze and the city
-    const hz=cx.createLinearGradient(0,base*.55,0,h);hz.addColorStop(0,'rgba(0,0,0,0)');hz.addColorStop(1,c('haze'));cx.fillStyle=hz;cx.globalAlpha=.55;cx.fillRect(0,base*.55,w,h);cx.globalAlpha=1;
-    const k=Math.max(w/W0,.6);cx.save();cx.translate(0,base-B0*k);cx.scale(k,k);cx.fillStyle=hill(0);cx.globalAlpha=.9;cx.fill(near);cx.globalAlpha=1;cx.fillStyle=hill(1);cx.fill(far);cx.restore();
-    cx.fillStyle=hill(2);cx.fillRect(0,base,w,h-base);
-    cx.strokeStyle=c('glow');cx.globalAlpha=.25;cx.beginPath();cx.moveTo(0,base+.5);cx.lineTo(w,base+.5);cx.stroke();cx.globalAlpha=1;
-    if(up){cx.fillStyle=c('glow');for(let j=0;j<4;j++){cx.globalAlpha=.32-.07*j;cx.fillRect(sx-12+j*2,base+8+j*7,24-j*4,1.6)}cx.globalAlpha=1}
-    // words
-    const time=new Date(+T.dhuhr+(x-EV[3].x)*864e5);
-    ck.textContent=time.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:PLACE.tz})+' · '+PLACE.name;
-    if(shown!==cur.k){shown=cur.k;nm.classList.add('swap');paint(root,cur.sky);
-      setTimeout(()=>{nm.innerHTML=ICON[cur.ic]+cur.n;nm.classList.remove('swap')},260);
-      $$('span',row).forEach(sp=>sp.classList.toggle('on',+sp.dataset.i===i))}
+const mixC=(a,b,t)=>{const A=hx(a),B=hx(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
+function sunCard(host){
+  host.innerHTML=`<div class="sun"><div class="sun-sky"></div><div class="sun-h"><small>NOW</small><b></b><span></span></div><div class="sun-st"></div><div class="sun-row"></div></div>`;
+  const root=$('.sun',host),st=$('.sun-st',root),row=$('.sun-row',root),LEN=20;
+  let t0=performance.now(),was=false,last='';
+  const order=EV.slice(1);
+  function frame(){
+    const W=st.clientWidth||340,h=Math.min(170,st.clientHeight||150);if(!W)return;
+    const el=((performance.now()-t0)/1000/LEN)%1,start=+T.fajr-25*6e4,t=new Date(start+el*864e5);
+    const s=nowState(t),k=PAL[s.cur.sky];
+    if(last!==s.cur.k){last=s.cur.k;paint(root,s.cur.sky);$('b',root.querySelector('.sun-h')).textContent=s.cur.k==='last'?'Last third':s.cur.n;
+      $$('span',row).forEach(x=>x.classList.toggle('on',x.dataset.k===s.cur.k))}
+    $('.sun-h span',root).textContent=t.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:PLACE.tz});
+    const w=W-24,P=sunPath(w,h),[sx,sy]=P.at(t),hz=P.hz,above=sy<hz,rise=clamp((hz-sy+5)/10);
+    const lt=[P.frac(T.last),P.frac(T.fajr)],mid=P.at(new Date((+T.maghrib-864e5+ +T.fajr)/2)),sr=P.at(T.sunrise);
+    const spans=lt[0]<lt[1]?[[lt[0],lt[1]]]:[[lt[0],1],[0,lt[1]]];
+    st.innerHTML=`<svg viewBox="0 0 ${W} ${h}" height="${h}" aria-hidden="true"><defs>
+      <linearGradient id="cfoot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="cmask"><rect width="${W}" height="${h}" fill="url(#cfoot)"/></mask>
+      <linearGradient id="chz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${k.haze}" stop-opacity="0"/><stop offset="1" stop-color="${k.haze}" stop-opacity=".6"/></linearGradient>
+      <linearGradient id="cref" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="crm"><rect y="${hz}" width="${W}" height="${h-hz}" fill="url(#cref)"/></mask>
+      <radialGradient id="csg"><stop offset="0" stop-color="${k.glow}" stop-opacity=".6"/><stop offset="1" stop-color="${k.glow}" stop-opacity="0"/></radialGradient>
+      <clipPath id="cab"><rect width="${W}" height="${hz}"/></clipPath><clipPath id="cbe"><rect y="${hz}" width="${W}" height="${h-hz}"/></clipPath></defs>
+      <rect y="${hz-40}" width="${W}" height="40" fill="url(#chz)"/>
+      <g clip-path="url(#cab)" opacity="${rise}"><circle cx="${sx+12}" cy="${sy}" r="46" fill="url(#csg)"/></g>
+      <g mask="url(#cmask)">
+        <path d="${PSL.far}" transform="translate(-120 ${hz})" fill="${k.hill[1]}"/>
+        <path d="${PSL.near}" transform="translate(-200 ${hz})" fill="${k.hill[0]}" opacity=".92"/>
+        <rect y="${hz}" width="${W}" height="${h-hz}" fill="${k.hill[3]}" opacity=".75"/>
+        <g mask="url(#crm)"><path d="${PSL.near}" transform="translate(-200 ${hz}) scale(1 -.55)" fill="${k.hill[0]}" opacity=".5"/></g>
+        <g opacity="${(rise*.45).toFixed(2)}">${[0,1,2,3].map(i=>`<rect x="${sx+12-7+i*1.5}" y="${hz+5+i*5}" width="${14-i*3}" height="1.3" rx=".65" fill="${k.glow}"/>`).join('')}</g>
+      </g>
+      <g transform="translate(12 0)">
+        <line x1="-12" x2="${w+12}" y1="${hz}" y2="${hz}" stroke="#fff" stroke-opacity=".34" stroke-width=".75"/>
+        <path d="${P.curve()}" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1" stroke-linecap="round" clip-path="url(#cab)"/>
+        <path d="${P.curve()}" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1" stroke-linecap="round" clip-path="url(#cbe)"/>
+        ${spans.map(([a,b])=>`<path d="${P.curve(a,b,40)}" fill="none" stroke="${k.accent}" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>`).join('')}
+        <line x1="${mid[0]}" x2="${mid[0]}" y1="${mid[1]-3}" y2="${mid[1]+3}" stroke="#fff" stroke-opacity=".4" stroke-linecap="round"/>
+        <line x1="${sr[0]}" x2="${sr[0]}" y1="${hz-3.5}" y2="${hz+3.5}" stroke="#fff" stroke-opacity=".7" stroke-width="1.4" stroke-linecap="round"/>
+        ${above?'':`<rect x="${sx-.5}" y="${hz}" width="1" height="${Math.max(0,sy-hz)}" fill="url(#cref)" opacity="${1-rise}"/>`}
+        ${above?`<circle cx="${sx}" cy="${sy}" r="7" fill="${k.glow}" style="filter:drop-shadow(0 0 6px ${k.glow})"/><circle cx="${sx}" cy="${sy}" r="7" fill="#fff" opacity=".35"/>`
+               :`<circle cx="${sx}" cy="${sy}" r="6.5" fill="#E9ECF5" style="filter:drop-shadow(0 0 5px #ffffff80)"/><circle cx="${sx+2.2}" cy="${sy-1.6}" r="5.4" fill="${k.hill[3]}" opacity=".85"/>`}
+      </g></svg>`;
   }
-  TICKS.push(()=>{if(host.isConnected&&(vis.has(host)||boot))draw()});
-  chips();draw();
+  function chips(){row.innerHTML=order.map(e=>`<span data-k="${e.k}">${e.n}<b>${fmt(e.t)}</b></span>`).join('');last=''}
+  TICKS.push(()=>{const on=vis.has(host);if(on&&!was)t0=performance.now();was=on;if(on&&!document.hidden)frame()});
+  chips();frame();
   return {chips};
+}
+
+/* =========================================================
+   Qibla (QiblaView.swift + Glass.metal qiblaLens): a drop of clear glass among the stars
+   ========================================================= */
+const QVS=`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
+const QFS=`#version 300 es
+precision highp float;
+uniform sampler2D sky;uniform vec2 size;uniform float dpr;
+uniform vec2 centre;uniform float R,angle,grow,sway,t,close;uniform vec3 light;
+out vec4 frag;
+vec3 look(vec2 p){return texture(sky,p/size).rgb;}
+float grain(vec2 p){return(fract(sin(dot(mod(floor(p*3.),4096.),vec2(12.9898,78.233)))*43758.5453)-.5)/255.;}
+vec3 throughGlass(vec2 seen,vec2 o,float depth,float bevel,float bend,float glint){
+  float x=clamp(1.-depth/bevel,0.,1.),k=1.-sqrt(max(0.,1.-x*x));
+  vec2 push=-o*bend*k,fringe=-o*bend*.08*k*x;
+  vec3 col=vec3(look(seen+push-fringe).r,look(seen+push).g,look(seen+push+fringe).b);
+  float facing=dot(o,normalize(vec2(.5,-.86)));
+  float lit=(.16+.84*pow(max(facing,0.),3.)+.42*pow(max(-facing,0.),4.))*glint;
+  col*=1.-.22*x*x*(1.-.6*lit);
+  col+=.16*lit*x*x*x;
+  float line=1.-smoothstep(.5+.9*lit,1.3+1.5*lit,depth);
+  vec3 edge=vec3(1.)-vec3(.10,.04,0.)*(1.-facing);
+  return col+edge*line*(.12+.88*lit);
+}
+float living(vec2 p){
+  float along=clamp(p.y/R,0.,1.);
+  p.x-=sway*grow*2.*R*along*along;
+  float turn=atan(p.x,p.y),h=.5+.5*cos(turn);
+  float n=mix(3.,12.,clamp(grow/.6,0.,1.)),lobe=pow(max(h,1e-4),n);
+  float reach=grow*(1.+.05*sin(t*1.5));
+  float still=.010*sin(2.*turn+t*.7)+.007*sin(3.*turn-t*1.1);
+  float r=R*(1.+reach*lobe+still);
+  float slope=-.5*n*R*reach*sin(turn)*lobe/max(h,1e-2)/r;
+  return(length(p)-r)/sqrt(1.+slope*slope);
+}
+void main(){
+  vec2 pos=vec2(gl_FragCoord.x/dpr,size.y-gl_FragCoord.y/dpr);
+  vec2 to=vec2(sin(angle),-cos(angle)),side=vec2(-to.y,to.x);
+  vec2 d=pos-centre,p=vec2(dot(d,side),dot(d,to));
+  float depth=-living(p);
+  vec3 sk=look(pos)+grain(pos);
+  float warm=close*close*close;
+  sk+=light*warm*.30*exp(min(depth,0.)/(R*.42));
+  if(depth<-1.){frag=vec4(sk,1.);return;}
+  vec2 g=vec2(living(p+vec2(.5,0))-living(p-vec2(.5,0)),living(p+vec2(0,.5))-living(p-vec2(0,.5)));
+  vec2 o=normalize(g+vec2(0.,1e-5));
+  vec3 col=throughGlass(centre+d*.84,side*o.x+to*o.y,max(depth,0.),R*.42,R*.38,1.);
+  float from=length(p-vec2(sway*grow*2.*R,R*(.92+grow)))/(R*.95);
+  col+=light*(.24+.5*warm)*exp(-from*from)+light*.035;
+  frag=vec4(mix(sk,min(col,vec3(1.)),smoothstep(-.6,.6,depth)),1.);
+}`;
+const QSTARS=(()=>{const r=rng(41);return Array.from({length:520},()=>{const big=r();return{a:r()*6.2832,far:Math.sqrt(r()),size:.8+1.5*Math.pow(big,5),light:.2+.75*big*big,speed:.5+1.4*r(),ph:r()*6.3}})})();
+function qiblaColour(c){const S=[[0,0x6E9BFF],[.6,0xA487FF],[.85,0xFF9A8E],[1,0xFFB65C]];c=clamp(c);let i=0;while(i<2&&c>S[i+1][0])i++;
+  const f=smooth((c-S[i][0])/(S[i+1][0]-S[i][0])),A=S[i][1],B=S[i+1][1];return [16,8,0].map(b=>(((A>>b)&255)+(((B>>b)&255)-((A>>b)&255))*f)/255)}
+function qiblaCard(host){
+  host.innerHTML=`<div class="qa"><canvas class="qgl"></canvas><div class="qa-h"><small>QIBLA</small><b>Face Makkah</b></div>
+    <div class="qa-r" aria-live="polite"><b class="tab">70°</b><span>to your right</span><p></p><small>Drag to turn.</small></div></div>`;
+  const root=$('.qa',host),cv=$('.qgl',root),sky=document.createElement('canvas'),sx=sky.getContext('2d');
+  const gl=cv.getContext('webgl2',{alpha:false,antialias:false});let U=null;
+  if(gl){const pr=gl.createProgram();for(const[k,src]of[[gl.VERTEX_SHADER,QVS],[gl.FRAGMENT_SHADER,QFS]]){const sh=gl.createShader(k);gl.shaderSource(sh,src);gl.compileShader(sh);gl.attachShader(pr,sh)}
+    gl.linkProgram(pr);if(gl.getProgramParameter(pr,gl.LINK_STATUS)){gl.useProgram(pr);gl.bindVertexArray(gl.createVertexArray());const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
+      for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+      U={};for(const k of['sky','size','dpr','centre','R','angle','grow','sway','t','close','light'])U[k]=gl.getUniformLocation(pr,k);gl.uniform1i(U.sky,0)}}
+  const q=()=>qiblaBearing(),norm=a=>((a%360)+540)%360-180;
+  const st={heading:q()-70,angle:0,vel:0,close:0,locked:false,lockedAt:-10,user:false,demoAt:0,drag:null};
+  let w=0,h=0,d=1,was=false;
+  function size(){d=Math.min(2,devicePixelRatio||1);w=root.clientWidth;h=root.clientHeight;if(!w||!h)return;cv.width=Math.round(w*d);cv.height=Math.round(h*d);sky.width=cv.width;sky.height=cv.height}
+  new ResizeObserver(size).observe(root);
+  root.addEventListener('pointerdown',e=>{st.user=true;st.drag={x:e.clientX,from:st.heading};root.setPointerCapture(e.pointerId)});
+  root.addEventListener('pointermove',e=>{if(st.drag)st.heading=st.drag.from-(e.clientX-st.drag.x)*.6});
+  const up=()=>{st.drag=null};root.addEventListener('pointerup',up);root.addEventListener('pointercancel',up);
+  const touch=matchMedia('(pointer:coarse)').matches;
+  function drawSky(time,pal){
+    const low=mixC(pal.top,pal.bottom,.5),g=sx.createLinearGradient(0,0,0,sky.height);
+    g.addColorStop(0,'#000');g.addColorStop(.5,mixC('#000000',low,.16));g.addColorStop(1,mixC('#000000',low,.42));sx.fillStyle=g;sx.fillRect(0,0,sky.width,sky.height);
+    const cx=sky.width/2,cy=sky.height*.42,spin=-st.heading*Math.PI/180,span=Math.hypot(sky.width,sky.height)*.62;sx.fillStyle='#fff';
+    for(const s of QSTARS){const a=s.a+spin,r=s.far*span,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;if(x<-3||x>sky.width+3||y<-3||y>sky.height+3)continue;
+      sx.globalAlpha=s.light*(.72+.28*Math.sin(time*s.speed+s.ph));sx.beginPath();sx.arc(x,y,s.size*d/2,0,6.2832);sx.fill()}
+    sx.globalAlpha=1}
+  let lastT=performance.now();
+  TICKS.push(()=>{
+    const scr=host.closest('.scrn'),on=vis.has(host)&&(!scr||scr.classList.contains('on'));
+    if(on&&!was){st.demoAt=performance.now();if(!st.user)st.heading=q()-70}was=on;if(!on||document.hidden||!w){lastT=performance.now();return}
+    const now=performance.now(),dt=Math.min(.05,(now-lastT)/1000),time=now/1000;lastT=now;
+    // until it's touched: turn slowly to the Qibla, rest there, drift off, and again
+    if(!st.user){const e=(now-st.demoAt)/1000,cyc=e%11;const from=q()-70;
+      st.heading=cyc<1.2?from:cyc<5.2?from+70*smooth((cyc-1.2)/4):cyc<8.2?q():q()-70*smooth((cyc-8.2)/2.8)}
+    const delta=norm(q()-st.heading),target=delta*Math.PI/180;let dd=target-st.angle;dd=((dd+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+    st.vel+=(dd*36-st.vel*11.5)*dt;st.angle+=st.vel*dt;st.close+=((1-Math.abs(delta)/180)-st.close)*Math.min(1,dt*6);
+    if(!st.locked&&Math.abs(delta)<=2){st.locked=true;st.lockedAt=time;touch&&st.user&&navigator.vibrate&&navigator.vibrate([8,30,14])}else if(st.locked&&Math.abs(delta)>4)st.locked=false;
+    const se=time-st.lockedAt,settle=se<0||se>1?0:.11*Math.exp(-7*se)*Math.sin(22*se);
+    const top=scr?150:64,bottom=scr?250:104,ah=h-top-bottom,ac=[w/2,top+ah/2];
+    const x=clamp((st.close-.3)/.7),grow=.58*Math.pow(smooth(x),1.35)+settle,R=Math.min(w,ah)*(.235-.05*grow)*(scr?1:1.3),back=R*grow/2;
+    const cen=[ac[0]-Math.sin(st.angle)*back,ac[1]+Math.cos(st.angle)*back],pal=PAL[S?S.cur.sky:'isha'];
+    drawSky(time,pal);
+    if(U){gl.viewport(0,0,cv.width,cv.height);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sky);
+      gl.uniform2f(U.size,w,h);gl.uniform1f(U.dpr,d);gl.uniform2f(U.centre,cen[0],cen[1]);gl.uniform1f(U.R,R);gl.uniform1f(U.angle,st.angle);gl.uniform1f(U.grow,grow);
+      gl.uniform1f(U.sway,clamp(-st.vel*.09,-.22,.22));gl.uniform1f(U.t,time%3600);gl.uniform1f(U.close,st.close);gl.uniform3f(U.light,...qiblaColour(st.close));gl.drawArrays(gl.TRIANGLES,0,3)}
+    const a=Math.round(Math.abs(delta));
+    $('.qa-r b',root).textContent=st.locked?'Ahead':`${a}°`;
+    $('.qa-r span',root).textContent=st.locked?'facing the Qibla':delta>0?'to your right':'to your left';
+    $('.qa-r p',root).textContent=`${Math.round(kmToMakkah()).toLocaleString('en-US')} km to the Kaaba`;
+  });
+  size();
 }
 
 /* =========================================================
@@ -1587,7 +1669,7 @@ const WHY={
   qiyam:['Any prayer in the night, best in its last third.','“Our Lord descends every night to the lowest heaven when the last third of the night remains, and says: Who is calling upon Me, that I may answer him?”','Sahih al-Bukhari 1145 · Sahih Muslim 758'],
 };
 function sunnah(host){
-  host.innerHTML=`<div class="snn"><div class="s-head"><small class="sp">0 of 8 today</small><b>Today</b></div><div class="week"></div><ul class="rows"></ul></div>`;
+  host.innerHTML=`<div class="snn"><div class="s-head"><small class="sp">0 of 8 today</small><b>Today</b></div><div class="week"></div><p class="s-hint">Tap a circle to mark it prayed.</p><ul class="rows"></ul></div>`;
   const root=$('.snn',host);
   const key=d=>{const p=parts(d);return `halo.sunnah.${p.y}-${p.mo}-${p.d}`};
   const load=d=>{try{return JSON.parse(localStorage.getItem(key(d))||'[]')}catch(e){return[]}};
@@ -1614,7 +1696,7 @@ function sunnah(host){
       <div class="why"><div><p>${w[0]}</p><p>${w[1]}</p><p>${w[2]}</p></div></div></li>`}).join('');
       $$('.tick',rows).forEach(b=>b.onclick=()=>{const k=b.closest('.row').dataset.k,d=load(new Date()),i=d.indexOf(k);i<0?d.push(k):d.splice(i,1);save(new Date(),d);render()});
       $$('.info',rows).forEach(b=>b.onclick=()=>{const r=b.closest('.row');r.classList.toggle('open');b.setAttribute('aria-expanded',r.classList.contains('open'))})}
-    $$('.row',rows).forEach(r=>{const on=done.includes(r.dataset.k);r.classList.toggle('done',on);$('.tick',r).setAttribute('aria-pressed',on)});
+    let first=true;$$('.row',rows).forEach(r=>{const on=done.includes(r.dataset.k);r.classList.toggle('done',on);$('.tick',r).setAttribute('aria-pressed',on);$('.tick',r).classList.toggle('next',!on&&first);if(!on)first=false});
   }
   render();return {render};
 }
@@ -1650,8 +1732,8 @@ addEventListener('resize',()=>{if(focused)place(focused,target())});
 
 /* only animate what's on screen */
 const vis=new Set();let arrSeen=false,niySeen=false;const io=new IntersectionObserver(es=>es.forEach(e=>{e.isIntersecting?vis.add(e.target):vis.delete(e.target);
-  if(e.isIntersecting&&e.target.id==='arrInst'&&!arrSeen){arrSeen=true;setTimeout(()=>ARR.st.phase==='idle'&&ARR.run(),1200)}
-  if(e.isIntersecting&&e.target.id==='niyInst'&&!niySeen){niySeen=true;setTimeout(()=>e.target._auto&&e.target._auto(),900)}}),{rootMargin:'-80px'});
+  if(e.isIntersecting&&e.target.id==='arrInst'){arrSeen=true;setTimeout(()=>vis.has(e.target)&&ARR.st.phase==='idle'&&ARR.run(),700)}
+  if(e.isIntersecting&&e.target.id==='niyInst'&&!niySeen){niySeen=true;setTimeout(()=>e.target._auto&&e.target._auto(),900)}}),{threshold:.55});
 
 /* =========================================================
    Platform switch
@@ -1786,8 +1868,7 @@ niyyah($('#pNiy'));
   $('.niy-top',r).insertAdjacentHTML('beforeend','<small class="ap-ends" style="order:4;display:none;font:500 13px/1.2 var(--sf);color:#ffffff99;margin-top:10px"></small>');
   $('.niy-row',r).insertAdjacentHTML('afterend','<p class="ap-q">“Actions are only by intentions.”  Bukhari 1</p>');
   new MutationObserver(()=>{$('.ap-ends',r).style.display=r.dataset.phase==='run'||r.dataset.phase==='done'?'block':'none'}).observe(r,{attributes:true,attributeFilter:['data-phase']})})();
-qibla($('#pQib'));
-$('#pQib .qib').insertAdjacentHTML('beforeend','<div class="aq-h"><small>QIBLA</small><b>Makkah</b></div><div class="aq-r" aria-live="polite"><b>40°</b><span>to your right</span><p></p><small>No compass here. Drag to turn.</small></div>');
+qiblaCard($('#pQib'));
 const SNN2=sunnah($('#pSnn'));
 $('#pSnn .s-head').insertAdjacentHTML('beforeend','<button class="ap-info glass-s" type="button" aria-label="Why the sunnah">i</button>');
 $('#pSnn .rows').insertAdjacentHTML('afterend','<p class="ap-hint">Tap ⓘ on a prayer for why it matters.</p>');
@@ -1847,6 +1928,8 @@ const TASBIH=(()=>{const sec=$('.s-tasbih',PH),cv=$('.tcv',sec),cx=cv.getContext
   words();return st})();
 
 renderToday();
+function fitPhone(){PH.style.zoom=innerWidth>440?Math.min(1,Math.max(.55,(innerHeight-120)/852)).toFixed(3):''}
+fitPhone();addEventListener('resize',fitPhone);
 /* iPhone section: the list picks the tab; until you do, it walks through them */
 let featAuto=true,featT=0,featSeen=false;
 $$('.feats button').forEach(b=>b.onclick=e=>{e.stopPropagation();featAuto=false;setTab(b.dataset.t)});
@@ -1860,8 +1943,8 @@ drawTrace();
 setTimeout(()=>notch.style.setProperty('--wingsOn',1),1450);
 scale();drawTrace();placeThumb();addEventListener('resize',()=>{scale();placeThumb();drawTrace();clearTimeout(glassAll.t);glassAll.t=setTimeout(glassAll,200)});
 starfield($('#stars'));starfield($('#sky1'),2400,1.2);starfield($('#sky2'),2400,1.2);
-DAY=dayMotion($('#dayInst'));ISL=islandStyles($('#islInst'));niyyah($('#niyInst'));ARR=arrival($('#arrInst'));qibla($('#qibInst'));SNN=sunnah($('#snnInst'));
-$$('.inst').forEach(i=>io.observe(i));
+DAY=sunCard($('#sunInst'));ISL=islandStyles($('#islInst'));niyyah($('#niyInst'));ARR=arrival($('#arrInst'));qiblaCard($('#qibInst'));SNN=sunnah($('#snnInst'));
+$$('.inst').forEach(i=>io.observe(i));io.observe($('#pQib'));
 requestAnimationFrame(loop);
 tick();setInterval(tick,15000);setInterval(()=>{compute();if(preview==null)renderHero();ISL&&ISL.update()},30000);
 setTimeout(glassAll,60);
