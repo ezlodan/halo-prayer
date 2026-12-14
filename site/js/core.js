@@ -2,6 +2,7 @@
    SkyBackground, TimeSpan) so the times, words and colours match the apps. */
 'use strict';
 
+(function () {
 const Halo = (window.Halo = {});
 
 /* ---------- Places ---------- */
@@ -390,31 +391,19 @@ Halo.Spring = class {
   }
 };
 
-/* ---------- Feel: sound for the haptics a browser can't give ---------- */
+/* ---------- Feel: the haptics, where a phone can give them (no sound) ---------- */
 
-let audio = null;
 Halo.feel = {
   on: false,
-  ctx() {
-    if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } }
-    if (audio && audio.state === 'suspended') audio.resume();
-    return audio;
+  ctx() { return null; },
+  click(strength = 0.5) {
+    if (!navigator.vibrate || !Halo.touch || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+    try { navigator.vibrate(Math.max(4, Math.round(strength * 14))); } catch (e) {}
   },
-  // A short click: a tiny noise burst through a band-pass, like a detent.
-  click(strength = 0.5, pitch = 2400, len = 0.012) {
-    if (navigator.vibrate && Halo.touch && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) try { navigator.vibrate(Math.max(4, Math.round(strength * 14))); } catch (e) {}
-    if (!this.on) return;
-    const a = this.ctx(); if (!a) return;
-    const n = Math.floor(a.sampleRate * len), buf = a.createBuffer(1, n, a.sampleRate), ch = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-    const src = a.createBufferSource(); src.buffer = buf;
-    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = pitch; f.Q.value = 2.2;
-    const g = a.createGain(); g.gain.value = 0.55 * strength;
-    src.connect(f).connect(g).connect(a.destination); src.start();
-  },
-  thud(strength = 0.7) { this.click(strength, 380, 0.05); },
+  thud(strength = 0.7) { this.click(strength); },
 };
 
 Halo.touch = window.matchMedia && matchMedia('(hover: none)').matches;
 /* ---------- Reduced motion ---------- */
 Halo.reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+})();
