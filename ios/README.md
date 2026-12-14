@@ -16,7 +16,7 @@ glass; the hour's sky is the only colour.
 - **Tasbih**: Water that takes the colours of the day, iridescent Liquid Glass under a night sky,
   Ember as molten glass, one large olive, lote or date palm in white silhouette whose leaves come
   off the branch with each count while it grows fuller, a stalk of wheat that fills a grain at a time
-  (Quran 48:29), or the moon waxing to full. The liquid leans and sloshes as you tilt.
+  (Quran 48:29), or the real moon waxing to full. The liquid leans and sloshes as you tilt.
 - **Qibla**: a drop of liquid, or a lens of clear glass (Glass.metal), that stretches towards Makkah and warms as you face it.
 - **Reminders**: Halo's soft signal 10 and 5 minutes before a prayer's time ends; optionally a
   note when a prayer begins.
@@ -44,3 +44,8 @@ iPhone or a simulator. The compass and haptics need a real iPhone.
 
 The shared code lives in `../Sources/Shared` and `../Sources/HaloWidget`; this folder only adds
 the iPhone app, its widgets, and nothing the Mac app builds.
+
+## Credits
+
+The moon is NASA's public-domain LROC colour map, made greyscale and cut to the near side:
+NASA's Scientific Visualization Studio, CGI Moon Kit, https://svs.gsfc.nasa.gov/4720

@@ -378,22 +378,18 @@ struct TreeLayer: View {
 
 // MARK: - Moon
 
-/// The moon waxing across the hundred, as Weather draws it: a smooth sphere, a crisp terminator,
-/// the seas barely there, over a still sky. Each count brightens it for a breath.
+/// The moon waxing across the hundred: the real one, NASA's map of its near side on a sphere
+/// (Glass.metal), over a still sky. Each count brings the sun round a little, the same share of
+/// the face every time, until the hundredth lights it whole.
 struct MoonLayer: View {
     let model: TasbihModel
     let t: Double
 
     var body: some View {
-        let g = model.growth(at: t)
-        let phase = 0.06 + 0.44 * g
-        let pulse = model.drops.reduce(0.0) { sum, d in
-            let a = t - d.lands
-            return a > 0 && a < 1.4 ? max(sum, sin(min(1, a / 0.25) * .pi / 2) * (1 - ease((a - 0.25) / 1.15))) : sum
-        }
+        let lit = lerp(0.03, 1, model.growth(at: t))
         GeometryReader { geo in
-            let r = min(geo.size.width, geo.size.height) * 0.33
-            let c = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.39)
+            let r = min(geo.size.width * 0.39, geo.size.height * 0.2)
+            let c = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.385)
             ZStack {
                 Canvas { ctx, size in
                     var rng = SeededRandom(seed: 3)
@@ -403,53 +399,13 @@ struct MoonLayer: View {
                         guard hypot(p.x - c.x, p.y - c.y) > r + 8 else { continue }
                         ctx.fill(Path(ellipseIn: CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s)), with: .color(.white.opacity(a)))
                     }
-                    // Moonlight in the air around it.
-                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 2.2, y: c.y - r * 2.2, width: r * 4.4, height: r * 4.4)),
-                             with: .radialGradient(Gradient(stops: [.init(color: RGB(0xBFCBE6).color.opacity(0.05 + 0.09 * g + 0.07 * pulse), location: 0.42),
-                                                                    .init(color: RGB(0xBFCBE6).color.opacity(0), location: 1)]),
-                                                   center: c, startRadius: 0, endRadius: r * 2.2))
                 }
-                ZStack {
-                    Circle().fill(.black)
-                    MoonFace(radius: r).opacity(0.055)                // earthshine
-                    MoonFace(radius: r)
-                        .brightness(0.04 * pulse)
-                        .mask(MoonLitShape(phase: phase).blur(radius: r * 0.014))
-                }
-                .frame(width: r * 2, height: r * 2)
-                .position(c)
+                Rectangle()
+                    .fill(.black)
+                    .colorEffect(ShaderLibrary.moon(.float2(c.x, c.y), .float(r), .float(lit), .image(Image("MoonMap"))))
             }
         }
         .allowsHitTesting(false)
-    }
-}
-
-/// The full face: a smooth sphere that darkens to its limb, the seas a faint cool shade on it.
-struct MoonFace: View {
-    let radius: CGFloat
-
-    var body: some View {
-        Canvas { ctx, size in
-            let d = size.width
-            let disc = Path(ellipseIn: CGRect(origin: .zero, size: size))
-            ctx.clip(to: disc)
-            ctx.fill(disc, with: .radialGradient(Gradient(stops: [
-                .init(color: RGB(0xECEEF2).color, location: 0), .init(color: RGB(0xE4E7EC).color, location: 0.55),
-                .init(color: RGB(0xBCC1CC).color, location: 0.86), .init(color: RGB(0x858B99).color, location: 1)]),
-                center: CGPoint(x: d * 0.5, y: d * 0.47), startRadius: 0, endRadius: d * 0.53))
-            // The seas as one soft shade across the upper face, with no gaps between patches that
-            // would read as glowing spots.
-            var sea = Path()
-            for (x, y, w, h) in [(0.34, 0.36, 0.34, 0.34), (0.52, 0.36, 0.34, 0.24), (0.68, 0.44, 0.26, 0.24)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-                sea.addEllipse(in: CGRect(x: (x - w / 2) * d, y: (y - h / 2) * d, width: w * d, height: h * d))
-            }
-            ctx.drawLayer { l in
-                l.opacity = 0.1
-                l.addFilter(.blur(radius: d * 0.05))
-                l.fill(sea, with: .color(RGB(0x4A5468).color))
-            }
-        }
-        .frame(width: radius * 2, height: radius * 2)
     }
 }
 

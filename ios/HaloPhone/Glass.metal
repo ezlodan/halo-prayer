@@ -148,3 +148,44 @@ static float dropRadius(float th, float angle, float s, float calm, float t) {
     col += mix(inner.rgb * half3(0.75h, 0.30h, 0.12h), inner.rgb, near) * inner.a * (0.6h + 0.4h * near);
     return mix(behind, half4(min(col, half3(1.0h)), 1.0h), half(smoothstep(-0.6, 0.6, depth)));
 }
+
+/// The moon: NASA's map of its near side on a sphere, lit by a sun that comes round as it waxes.
+/// `lit` is the share of the face in light. The map spans longitude and latitude -90° to 90°.
+[[ stitchable ]] half4 moon(float2 pos, half4 colour, float2 centre, float R, float lit, texture2d<half> map) {
+    constexpr sampler smooth(filter::linear, address::clamp_to_edge);
+    const float2 d = (pos - centre) / R;
+    const float r = length(d), px = 1.0 / (3.0 * R);
+    // The sun stands a little above the moon's equator, so the light leans as it does in the sky.
+    const float c = 2.0 * lit - 1.0, s = sqrt(max(0.0, 1.0 - c * c));
+    const float2 lean = float2(cos(0.22), -sin(0.22));
+    const float3 sun = float3(lean * s, c);
+    const float side = r > 0.001 ? dot(d / r, lean) : 0.0;
+    const float near = mix(0.5 + 0.5 * side, 1.0, saturate(c));       // how much light this way
+
+    // One soft white glow in the air, growing with the light.
+    float out = max(r - 1.0, 0.0);
+    float3 air = float3(0.80, 0.86, 1.0) * lit * near * (0.16 * exp(-out * 7.0) + 0.09 * exp(-out * 2.6));
+    float3 rgb = air * smoothstep(1.0, 1.0 + 2.0 * px, r);
+    float alpha = max(rgb.r, max(rgb.g, rgb.b));
+
+    if (r < 1.0 + 2.0 * px) {
+        float2 q = r > 0.999 ? d / r * 0.999 : d;
+        float3 n = float3(q, sqrt(max(0.0, 1.0 - dot(q, q))));
+        float2 uv = float2(atan2(n.x, n.z), asin(n.y)) / M_PI_F + 0.5;
+        float ground = float(map.sample(smooth, uv).r);
+        ground = mix(0.30, 1.0, smoothstep(0.30, 0.92, ground));
+        float up = dot(n, sun);
+        // Dust scatters light back evenly, so the full face stays bright almost to its edge.
+        float shade = saturate(2.0 * up / max(up + n.z, 0.001)) * 0.55 + saturate(up) * 0.45;
+        shade *= smoothstep(-0.01, 0.16, up);
+        float3 face = ground * (float3(1.0, 0.985, 0.96) * shade + float3(0.020, 0.024, 0.034));
+        // The fine lit edge the other glass has, all but gone on the dark side.
+        float edge = exp(-pow((1.0 - r) * R / 1.1, 2.0));
+        face += edge * float3(0.9, 0.95, 1.0) * mix(0.10, 0.5, lit * near);
+        float cover = 1.0 - smoothstep(1.0 - px, 1.0 + px, r);
+        rgb = mix(rgb, face, cover);
+        alpha = mix(alpha, 1.0, cover);
+    }
+    rgb += grain(pos) * alpha;
+    return half4(half3(saturate(rgb)), half(saturate(alpha)));
+}
