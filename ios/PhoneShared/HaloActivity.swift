@@ -12,7 +12,7 @@ struct HaloActivityAttributes: ActivityAttributes {
         var end: Date
         /// Between midnight and Fajr: Fajr hasn't begun, so it counts up to it ("in 41m").
         var waiting: Bool
-        /// "detailed" or "minimal", as the app's island style.
+        /// "detailed", "minimal" or "rings", as the app's island style.
         var style: String
         /// The hour's accent and the halo's colour (the accent leaning toward the low sky).
         var r: Double, g: Double, b: Double

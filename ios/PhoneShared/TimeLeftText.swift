@@ -1,21 +1,16 @@
 import SwiftUI
 
-/// The time left until `end`, running by itself in widgets and the island as "2h 42m", the way
-/// the app writes it. Before iOS 18 nothing can run in that form, so it names the hour instead.
+/// The time left until `end`, counting down by itself in widgets and the island. It's the system's
+/// own timer: the "2h 42m" the app writes can't run on its own there, and would stand still.
 struct TimeLeftText: View {
     let end: Date
     /// Words around it: "in" before, "left" after.
     var before = "", after = ""
-    var zone: TimeZone = .current
 
     var body: some View {
-        if #available(iOS 18.0, *) {
-            let time = Text(TimeDataSource<Range<Date>>.dateRange(endingAt: end),
-                            format: Date.ComponentsFormatStyle(style: .narrow, fields: [.hour, .minute]))
-            (Text(before.isEmpty ? "" : before + " ") + time + Text(after.isEmpty ? "" : " " + after)).monospacedDigit()
-        } else {
-            Text("until \(ClockText.string(end, zone))").monospacedDigit()
-        }
+        let now = Date()
+        (Text(before.isEmpty ? "" : before + " ") + Text(timerInterval: min(now, end)...end, countsDown: true)
+            + Text(after.isEmpty ? "" : " " + after)).monospacedDigit()
     }
 }
 

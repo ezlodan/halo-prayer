@@ -4,8 +4,10 @@ import UIKit
 /// Where the Dynamic Island sits, in screen points. Phones without one get a pill of the same
 /// size at the top centre, where the notch is.
 enum Island {
+    static func exists(top: CGFloat) -> Bool { top >= 51 }
+
     static func rect(width: CGFloat, top: CGFloat) -> CGRect {
-        let hasIsland = top >= 51
+        let hasIsland = exists(top: top)
         let w: CGFloat = 126, h: CGFloat = hasIsland ? 37.33 : 30
         // The island sits 48 pt above the safe area's edge: 11 pt down where that is 59, 14 pt where it is 62.
         return CGRect(x: (width - w) / 2, y: hasIsland ? top - 48 : 4, width: w, height: h)
@@ -33,6 +35,8 @@ struct IslandStyleView: View {
                 DetailedClosed(palette: palette, island: island).transition(.opacity)
             case .minimal:
                 MinimalClosed(palette: palette, island: island).transition(.opacity)
+            case .rings:
+                RingsClosed(palette: palette, island: island).transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -213,18 +217,17 @@ struct MinimalClosed: View {
                 .frame(width: rect.width, height: rect.height)
                 .position(x: rect.midX, y: rect.midY)
             if let p = niyyah.progress(at: store.now) {
-                let outer = island.insetBy(dx: -(gap + 2.25), dy: -(gap + 2.25))
-                ZStack {
-                    IslandTrace().trim(from: 0, to: p)
-                        .stroke(Palette.lavaRim, style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                        .shadow(color: Palette.niyyah.accentColor.opacity(0.8), radius: 2.5)
-                        .shadow(color: Palette.niyyah.accentColor.opacity(0.6), radius: 7)
-                    IslandTrace().trim(from: 0, to: p)
-                        .stroke(Palette.lavaCore, style: StrokeStyle(lineWidth: 0.5, lineCap: .round))
-                }
-                .frame(width: outer.width, height: outer.height)
-                .position(x: outer.midX, y: outer.midY)
-                .transition(.opacity)
+                // The same line again in the candle's colour, just outside. It fades in from
+                // nothing, so it starts as a line and never as a dot.
+                let amber = Palette.niyyah.accentColor, out = gap + 3
+                let outer = island.insetBy(dx: -out, dy: -out)
+                IslandTrace().trim(from: 0, to: p)
+                    .stroke(amber, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                    .shadow(color: amber.opacity(0.6), radius: 2)
+                    .opacity(min(1, p / 0.03))
+                    .frame(width: outer.width, height: outer.height)
+                    .position(x: outer.midX, y: outer.midY)
+                    .transition(.opacity)
             }
         }
         .onAppear { shown = progress }
@@ -233,3 +236,57 @@ struct MinimalClosed: View {
     }
 }
 
+/// Rings: beside the island, the prayer's ring closing as its time passes, and a running niyyah's
+/// inside it, as Activity nests its own.
+struct RingsClosed: View {
+    @EnvironmentObject var store: PhoneStore
+    @EnvironmentObject var niyyah: NiyyahModel
+    let palette: Palette
+    let island: CGRect
+
+    static let size: CGFloat = 25
+
+    var body: some View {
+        let window = store.window(at: store.now)
+        // Between the clock and the island; without an island, clear of the widest notch.
+        let reach = island.minY > 8 ? island.width / 2 + 6 : 111
+        HaloRings(prayer: window?.progress(at: store.now) ?? 0, color: palette.light(for: window),
+                  niyyah: niyyah.progress(at: store.now), size: Self.size,
+                  glow: (store.isApproaching ? 0.9 : 0.55) + 0.45 * store.pulse)
+            .position(x: island.midX - reach - Self.size / 2, y: island.midY)
+            .allowsHitTesting(false)
+    }
+}
+
+/// One or two rings filling clockwise from the top, each over its own dim track.
+struct HaloRings: View {
+    let prayer: Double
+    let color: Color
+    var niyyah: Double?
+    let size: CGFloat
+    var glow = 0.55
+
+    var body: some View {
+        let line = size * 0.14
+        ZStack {
+            ring(prayer, color, line).frame(width: size - line, height: size - line)
+            if let niyyah {
+                let inner = size - line * 3 - size * 0.12
+                ring(niyyah, Palette.niyyah.accentColor, line).frame(width: inner, height: inner)
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    private func ring(_ p: Double, _ c: Color, _ line: CGFloat) -> some View {
+        ZStack {
+            Circle().stroke(c.opacity(0.22), lineWidth: line)
+            Circle().trim(from: 0, to: max(0.001, min(1, p)))
+                .stroke(c, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .shadow(color: c.opacity(glow), radius: size * 0.1)
+                .animation(Motion.slow, value: p)
+        }
+    }
+}

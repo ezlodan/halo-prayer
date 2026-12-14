@@ -266,6 +266,7 @@ struct NiyyahScreen: View {
                     Group {
                         if let s = niyyah.session ?? niyyah.finished { running(s) } else { setup }
                     }
+                    .overlay(alignment: .topTrailing) { SettingsButton(tab: .niyyah, size: 48) }
                     .padding(.horizontal, 20)
                     .transition(.opacity)
                     if let today = store.today {
@@ -317,6 +318,7 @@ struct NiyyahScreen: View {
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(.trailing, 60)      // clear of the gear
         .accessibilityElement(children: .combine)
     }
 

@@ -246,7 +246,7 @@ struct TimeLeft: View {
     let window: PrayerWindow
     let zone: TimeZone
     var body: some View {
-        TimeLeftText(end: window.end, before: window.isWaiting ? "in" : "", after: window.isWaiting ? "" : "left", zone: zone)
+        TimeLeftText(end: window.end, before: window.isWaiting ? "in" : "", after: window.isWaiting ? "" : "left")
     }
 }
 
@@ -404,8 +404,9 @@ struct WidgetGlowLine: View {
 private let candle = Color(red: 1, green: 0.5, blue: 0.14), candleGlow = Color(red: 1, green: 0.7, blue: 0.28)
 
 /// The Dynamic Island in the app's island style. Detailed: the prayer's name on the left, the
-/// time left on the right; while an intention runs, its own words and its time. Minimal: one ring
-/// of light, filling. In both the island's own edge takes the halo's colour.
+/// time left on the right; while an intention runs, its own words and its time. Minimal: one line
+/// of light running from the left of the island to its right, or with an intention a line each.
+/// Rings: the prayer's ring with the intention's inside. The island's edge takes the halo's colour.
 struct HaloLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: HaloActivityAttributes.self) { context in
@@ -442,19 +443,23 @@ struct HaloLiveActivity: Widget {
                     .padding(.top, 4)
                 }
             } compactLeading: {
-                if s.style == "detailed" {
+                switch s.style {
+                case "detailed":
                     Text(s.intention ?? s.title)
-                        // An intention gets two smaller lines, so more of its words are there.
-                        .font(.system(size: s.hasNiyyah ? 11 : 13, weight: .semibold, design: .rounded))
-                        .lineLimit(s.hasNiyyah ? 2 : 1)
+                        .font(.system(size: s.hasNiyyah ? 12 : 13, weight: .semibold, design: .rounded))
+                        .lineLimit(1)
                         .foregroundStyle(.white)
-                        .frame(maxWidth: 72, alignment: .leading)
+                        // Any wider and the system hides the whole island.
+                        .frame(maxWidth: 64, alignment: .leading)
                         .padding(.leading, 2)
-                } else {
-                    HaloRing(state: s, size: 16)
+                case "rings":
+                    ActivityRings(state: s)
+                default:
+                    IslandLine(start: s.start, end: s.hasNiyyah ? s.end : s.middle, color: s.accent, glow: s.halo)
                 }
             } compactTrailing: {
-                if s.style == "detailed" {
+                switch s.style {
+                case "detailed":
                     TimeLeftText(end: s.niyyahEnd ?? s.end, before: s.waiting && !s.hasNiyyah ? "in" : "")
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundStyle(s.hasNiyyah ? candleGlow : .white)
@@ -462,15 +467,17 @@ struct HaloLiveActivity: Widget {
                         .minimumScaleFactor(0.8)
                         .multilineTextAlignment(.trailing)
                         .frame(maxWidth: 64, alignment: .trailing)
-                } else {
-                    let light = s.hasNiyyah ? candle : s.accent
-                    // Room around the dot, so its glow fades out before the island's edge.
-                    Circle().fill(light).frame(width: 6, height: 6)
-                        .shadow(color: (s.hasNiyyah ? candleGlow : s.halo).opacity(0.8), radius: 2.5)
-                        .padding(8)
+                case "rings":
+                    EmptyView()
+                default:
+                    if let a = s.niyyahStart, let b = s.niyyahEnd {
+                        IslandLine(start: a, end: b, color: candle, glow: candleGlow)
+                    } else {
+                        IslandLine(start: s.middle, end: s.end, color: s.accent, glow: s.halo)
+                    }
                 }
             } minimal: {
-                HaloRing(state: s, size: 16)
+                ActivityRings(state: s)
             }
             .keylineTint(s.halo)
         }
@@ -478,6 +485,8 @@ struct HaloLiveActivity: Widget {
 }
 
 private extension HaloActivityAttributes.ContentState {
+    /// Where Minimal's line passes under the island.
+    var middle: Date { start.addingTimeInterval(end.timeIntervalSince(start) / 2) }
     /// What was written for the time that's running; a plain word where nothing was.
     var intention: String? { hasNiyyah ? (niyyahText.flatMap { $0.isEmpty ? nil : $0 } ?? "Intention") : nil }
 }
@@ -487,7 +496,7 @@ struct IslandTimeLeft: View {
     let state: HaloActivityAttributes.ContentState
     var zone: TimeZone = .current
     var body: some View {
-        TimeLeftText(end: state.end, before: state.waiting ? "in" : "", after: state.waiting ? "" : "left", zone: zone)
+        TimeLeftText(end: state.end, before: state.waiting ? "in" : "", after: state.waiting ? "" : "left")
             .multilineTextAlignment(.trailing)
             .lineLimit(1)
     }
@@ -513,18 +522,37 @@ struct IntentionLine: View {
     }
 }
 
-/// A ring of light that fills as the prayer's time passes: Minimal's halo, at island size. It
-/// keeps room for its glow, which the island would otherwise cut off square.
-struct HaloRing: View {
+/// Rings at island size: the prayer's, and a running intention's inside it. They keep room for
+/// their glow, which the island would otherwise cut off square.
+struct ActivityRings: View {
     let state: HaloActivityAttributes.ContentState
-    let size: CGFloat
     var body: some View {
-        ProgressView(timerInterval: state.start...state.end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+        ZStack {
+            ring(state.start, state.end, state.accent, state.halo, size: 20)
+            if let a = state.niyyahStart, let b = state.niyyahEnd { ring(a, b, candle, candleGlow, size: 11) }
+        }
+        .padding(3)
+    }
+
+    private func ring(_ start: Date, _ end: Date, _ color: Color, _ glow: Color, size: CGFloat) -> some View {
+        ProgressView(timerInterval: start...end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
             .progressViewStyle(.circular)
-            .tint(state.accent)
+            .tint(color)
             .frame(width: size, height: size)
-            .shadow(color: state.halo.opacity(0.8), radius: 2)
-            .padding(5)
+            .shadow(color: glow.opacity(0.6), radius: 1.5)
+    }
+}
+
+/// Minimal's line beside the island.
+struct IslandLine: View {
+    let start: Date
+    let end: Date
+    let color: Color
+    let glow: Color
+    var body: some View {
+        HaloLine(start: start, end: end, color: color, glow: glow, height: 2.5)
+            .frame(width: 34)
+            .padding(.horizontal, 5)
     }
 }
 

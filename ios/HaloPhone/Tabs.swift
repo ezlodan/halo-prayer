@@ -86,7 +86,7 @@ struct IslandHalo: View {
         }
         .ignoresSafeArea()
         // The wings of Detailed sit where the clock and battery would.
-        .statusBarHidden(store.islandStyle == .detailed)
+        .statusBarHidden(store.islandStyle == .detailed || (store.islandStyle == .rings && !Island.exists(top: top)))
     }
 }
 
@@ -100,7 +100,6 @@ struct TodayScreen: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var showPlace = false
-    @State private var showSettings = false
 
     var body: some View {
         let t = scrub.time ?? store.now
@@ -146,12 +145,10 @@ struct TodayScreen: View {
             }
             .background(Color.black.ignoresSafeArea())
         }
-        .onAppear {   // `-HaloSettings YES`, `-HaloPlaceSheet YES`
-            if UserDefaults.standard.bool(forKey: "HaloSettings") { showSettings = true }
+        .onAppear {   // `-HaloPlaceSheet YES`
             if UserDefaults.standard.bool(forKey: "HaloPlaceSheet") { showPlace = true }
         }
         .sheet(isPresented: $showPlace) { PlaceSheet().presentationDetents([.medium, .large]) }
-        .sheet(isPresented: $showSettings) { SettingsSheet() }
     }
 
     private var topBar: some View {
@@ -171,17 +168,7 @@ struct TodayScreen: View {
             .buttonStyle(PressDim())
             .accessibilityLabel("Place: \(store.placeName)")
             Spacer()
-            Button {
-                Haptics.flip(); showSettings = true
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.fit(16, .medium))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(GlassSurface(shape: Circle(), interactive: true))
-            }
-            .buttonStyle(PressDim())
-            .accessibilityLabel("Settings")
+            SettingsButton(tab: .today)
         }
     }
 
@@ -315,7 +302,33 @@ struct TodayScreen: View {
     }
 }
 
-/// Halo's settings: the island's style and the quiet things, in a sheet from Today.
+/// The gear, the same on Today and Niyyah: the island's style first, then everything else.
+struct SettingsButton: View {
+    let tab: RootTabs.HaloTab
+    var size: CGFloat = 44
+    @State private var shown = false
+
+    var body: some View {
+        Button {
+            Haptics.flip(); shown = true
+        } label: {
+            Image(systemName: "gearshape.fill")
+                .font(.fit(16, .medium))
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .background(GlassSurface(shape: Circle(), interactive: true))
+        }
+        .buttonStyle(PressDim())
+        .accessibilityLabel("Settings")
+        .sheet(isPresented: $shown) { SettingsSheet() }
+        .onAppear {   // `-HaloSettings YES`, on the tab it opens
+            let d = UserDefaults.standard
+            if d.bool(forKey: "HaloSettings"), (d.string(forKey: "HaloTab") ?? "today") == tab.rawValue { shown = true }
+        }
+    }
+}
+
+/// Halo's settings: the island's style and the quiet things, in a sheet from Today and Niyyah.
 struct SettingsSheet: View {
     @EnvironmentObject var store: PhoneStore
     @Environment(\.dismiss) private var dismiss

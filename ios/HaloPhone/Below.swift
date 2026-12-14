@@ -123,14 +123,18 @@ private extension SunnahItem {
 
 // MARK: - The island
 
-/// How the halo sits around the island: Detailed or Minimal, each drawn as it looks, in today's light.
+/// How the halo sits around the island, each style drawn as it looks with an intention running.
 struct IslandSection: View {
     @EnvironmentObject var store: PhoneStore
 
     var body: some View {
         let palette = store.steadyPalette
         VStack(alignment: .leading, spacing: 14) {
-            Text("Around the Dynamic Island").font(HaloType.title).foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Island style").font(HaloType.title).foregroundStyle(.white)
+                Text("The prayer in its own light, an intention in amber.")
+                    .font(HaloType.body).foregroundStyle(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 6) {
                 ForEach(IslandStyle.allCases) { style in
                     let on = store.islandStyle == style
@@ -162,14 +166,15 @@ struct IslandSection: View {
     }
 }
 
-/// A small island in each closed style, two thirds of the way through a prayer.
+/// A small island in each closed style, two thirds of the way through a prayer and some way into
+/// an intention.
 struct IslandPreview: View {
     let style: IslandStyle
     let palette: Palette
-    private let progress = 0.66
+    private let progress = 0.66, intention = 0.4
 
     var body: some View {
-        let accent = palette.accentColor
+        let accent = palette.accentColor, amber = Palette.niyyah.accentColor
         let w: CGFloat = 40, h: CGFloat = 12
         ZStack {
             switch style {
@@ -186,11 +191,11 @@ struct IslandPreview: View {
                     .font(.system(size: 6, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.9))
                     .offset(y: -1.5)
-                    Capsule().fill(.white.opacity(0.12)).frame(width: w + 22, height: 1)
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(accent).frame(width: (w + 22) * progress, height: 1)
-                                .shadow(color: accent, radius: 2)
-                        }
+                    HStack(spacing: 3) {
+                        bar(progress, accent)
+                        bar(intention, amber)
+                    }
+                        .frame(width: w + 22)
                         .offset(y: h / 2 + 1)
                 }
                 .frame(height: h + 6, alignment: .top)
@@ -202,6 +207,14 @@ struct IslandPreview: View {
                     .shadow(color: palette.haloColor.opacity(0.9), radius: 1.5)
                     .shadow(color: palette.haloColor.opacity(0.6), radius: 4)
                     .frame(width: w + 3, height: h + 3)
+                IslandTrace().trim(from: 0, to: intention)
+                    .stroke(amber, style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                    .shadow(color: amber.opacity(0.6), radius: 1.5)
+                    .frame(width: w + 7.5, height: h + 7.5)
+            case .rings:
+                Capsule().fill(.black).frame(width: w, height: h)
+                HaloRings(prayer: progress, color: accent, niyyah: intention, size: 15)
+                    .offset(x: -w / 2 - 11)
             }
         }
         .frame(width: w + 40, height: 30)
@@ -211,6 +224,14 @@ struct IslandPreview: View {
                 .frame(width: w + 56, height: 30)
         }
         .accessibilityHidden(true)
+    }
+
+    private func bar(_ p: Double, _ color: Color) -> some View {
+        GeometryReader { g in
+            Capsule().fill(.white.opacity(0.12))
+            Capsule().fill(color).frame(width: g.size.width * p).shadow(color: color, radius: 2)
+        }
+        .frame(height: 1)
     }
 }
 

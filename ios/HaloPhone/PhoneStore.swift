@@ -3,16 +3,20 @@ import CoreLocation
 import SwiftUI
 import WidgetKit
 
-/// The island's closed style, as the Mac's Style › Closed Notch.
+/// The island's closed style, as the Mac's Style › Closed Notch. Rings stands where the Mac has Tiny.
 enum IslandStyle: String, CaseIterable, Identifiable, Codable {
-    case detailed, minimal
+    case detailed, minimal, rings
     var id: String { rawValue }
     var title: String {
         switch self {
         case .detailed: "Detailed"
         case .minimal: "Minimal"
+        case .rings: "Rings"
         }
     }
+
+    /// A stored or typed name; the Mac's "tiny" is Rings here.
+    static func named(_ name: String) -> IslandStyle? { name == "tiny" ? .rings : IslandStyle(rawValue: name) }
 }
 
 /// Owns the place, the calculation settings and today's schedule, ticks once a second, pulses
@@ -68,7 +72,7 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         method = MethodChoice(rawValue: defaults.string(forKey: Keys.method) ?? "") ?? .auto
         madhab = Madhab(rawValue: defaults.integer(forKey: Keys.madhab)) ?? .shafi
         // Tiny is gone: whoever had it gets Minimal, the nearest to it.
-        islandStyle = IslandStyle(rawValue: defaults.string(forKey: Keys.style) ?? "") ?? .minimal
+        islandStyle = IslandStyle.named(defaults.string(forKey: Keys.style) ?? "") ?? .minimal
         hasLocation = defaults.object(forKey: Keys.lat) != nil
         latitude = defaults.double(forKey: Keys.lat)
         longitude = defaults.double(forKey: Keys.lon)

@@ -16,13 +16,14 @@ and white type in one rounded face.
 - **Sunnah**: the week as seven rings, then a row for each of today's sunnah prayers, no streaks.
   Hold a row, or tap ⓘ, for why it matters (Quran and hadith, with sources).
 - **Around the Dynamic Island**: **Detailed** (name and time left in wings, a bar under the
-  island) or **Minimal** (one line of light traced around it).
+  island), **Minimal** (one line of light traced around it) or **Rings** (one small ring beside it). An
+  intention adds its own in amber. The gear on Today and Niyyah opens Settings, where the style is first.
 - **Settings**: the island, reminders, the Live Activity, and place, method and skyline.
 - **Widgets and Live Activity**: the current prayer on the Home and Lock Screens, the Sunnah tab
   as a widget, and a Live Activity that shows a running intention in its own words.
 
 Launch arguments for checking: `-HaloTab today|niyyah|tasbih|qibla|sunnah`,
-`-HaloStyle detailed|minimal`, `-HaloSettings YES`, `-HaloPlaceSheet YES`, `-HaloPlace <city>`, `-HaloHours <ahead>`,
+`-HaloStyle detailed|minimal|rings`, `-HaloSettings YES`, `-HaloPlaceSheet YES`, `-HaloPlace <city>`, `-HaloHours <ahead>`,
 `-HaloTasbih water|moon`, `-HaloFree YES`, `-HaloDemoTaps N`, `-HaloAutoTap N` (counts on, for
 recording), `-HaloQiblaTurn <degrees>`, `-HaloQiblaSweep <degrees>`, `-HaloHapticLog YES`,
 `-HaloNiyyah <minutes elapsed>`, `-HaloArrival YES`.

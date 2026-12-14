@@ -58,7 +58,7 @@ struct HaloPhoneApp: App {
     /// `-HaloStyle detailed|minimal`, `-HaloPlace <city>`, `-HaloHours <ahead>`.
     private func launchArguments() {
         let d = UserDefaults.standard
-        if let s = d.string(forKey: "HaloStyle").flatMap(IslandStyle.init) { store.islandStyle = s }
+        if let s = d.string(forKey: "HaloStyle").flatMap(IslandStyle.named) { store.islandStyle = s }
         if d.object(forKey: "HaloNiyyah") != nil, niyyah.session == nil {
             niyyah.preview(elapsed: d.double(forKey: "HaloNiyyah") * 60, length: 3600, text: "Write the chapter")
         }
