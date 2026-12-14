@@ -333,9 +333,8 @@ footer a{color:var(--ink3)}
 
 /* ---------- Tasbih instrument (TasbihView.swift + TasbihArt.swift) ---------- */
 .tas{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#050615,#090b1e 60%,#0d112b);font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui;user-select:none;-webkit-user-select:none}
-.tas .tstars{position:absolute;inset:0;width:100%;height:100%;opacity:.85;pointer-events:none}
 .tas .tcv{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
-.tas .tshade{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(#0000,#00000070);pointer-events:none}
+.tas .tshade{position:absolute;left:0;right:0;bottom:0;height:min(300px,70%);background:linear-gradient(#0000,#0000006b);pointer-events:none}
 .tas .thead{position:absolute;left:18px;right:18px;top:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
 .tas .tey{display:block;font:600 11px/1.2 ui-rounded,system-ui;color:#ffffff99;letter-spacing:.03em}
 .tas .tttl{display:block;font:700 24px/1.15 ui-rounded,"SF Pro Rounded",system-ui;margin-top:2px;color:#fff}
@@ -350,7 +349,7 @@ footer a{color:var(--ink3)}
 .tas .tr{display:block;font:500 14px/1.2 ui-rounded,system-ui;color:#ffffffb3;margin-top:2px}
 .tas .n{display:block;font:400 58px/1.05 ui-rounded,"SF Pro Rounded",system-ui;font-variant-numeric:tabular-nums;margin-top:2px}
 .tas .of{display:block;font:400 16px/1.1 ui-rounded,system-ui;color:#ffffff99}
-.tas .note{font:500 12px/1.35 ui-rounded,system-ui;color:#ffffffb3;margin:10px auto 0;max-width:300px}
+.tas .note{font:500 12px/1.35 ui-rounded,system-ui;color:#ffffffb3;margin:10px auto 0;max-width:300px;text-wrap:balance}
 .tas .src{display:block;font:400 11px/1.35 ui-rounded,system-ui;color:#ffffff85;margin-top:2px}
 .tile.focus .tas .tttl{font-size:30px}
 .tile.focus .tas .ar{font-size:34px}
@@ -504,8 +503,8 @@ footer a{color:var(--ink3)}
         <div class="inst" id="arrInst"></div>
       </div></div>
       <div class="slot"><div class="tile glass" data-k="tas" role="button" tabindex="0" aria-label="Open the Tasbih instrument">
-        <div class="th"><span class="kick">Tasbih · iPhone</span><h3>Glass water, or the moon.</h3>
-          <div class="more"><p>Each count drops into clear water that rises as you go, or waxes the moon toward full. 33, 33 and 34 after salah, or a free count without end.</p></div>
+        <div class="th"><span class="kick">Tasbih · iPhone</span><h3>Every count, a drop.</h3>
+          <div class="more"><p>Tap anywhere and a drop falls into clear water that rises as you count. 33, 33 and 34 after prayer, or a free count without end.</p></div>
           <button class="knob glass" type="button" aria-label="Open"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg></button></div>
         <div class="inst" id="tasInst"></div>
       </div></div>
@@ -1245,112 +1244,232 @@ function initCityModal(){
 $('.pick-city').onclick=openCityModal;
 $('.use-loc').onclick=()=>locate(true);
 
+/* =========================================================
+   Tasbih (TasbihView.swift, Fluid.swift, and tasbihGlass in Glass.metal): the app's own count,
+   wave and glass, ported line for line. Sizes are the app's points.
+   ========================================================= */
+const TAS_VS=`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
+const TAS_FS=`#version 300 es
+precision highp float;
+uniform sampler2D sky;uniform vec2 size;uniform float dpr,close;uniform vec3 light;
+uniform float heights[81];uniform vec3 drops[16];uniform int dropCount;
+out vec4 frag;
+vec3 look(vec2 p){return texture(sky,p/size).rgb;}
+float grain(vec2 p){return(fract(sin(dot(mod(floor(p*3.),4096.),vec2(12.9898,78.233)))*43758.5453)-.5)/255.;}
+vec3 throughGlass(vec2 seen,vec2 o,float depth,float bevel,float bend,float glint){
+  float x=clamp(1.-depth/bevel,0.,1.),k=1.-sqrt(max(0.,1.-x*x));
+  vec2 push=-o*bend*k,fringe=-o*bend*.08*k*x;
+  vec3 col=vec3(look(seen+push-fringe).r,look(seen+push).g,look(seen+push+fringe).b);
+  float facing=dot(o,normalize(vec2(.5,-.86)));
+  float lit=(.16+.84*pow(max(facing,0.),3.)+.42*pow(max(-facing,0.),4.))*glint;
+  col*=1.-.22*x*x*(1.-.6*lit);
+  col+=.16*lit*x*x*x;
+  float line=1.-smoothstep(.5+.9*lit,1.3+1.5*lit,depth);
+  vec3 edge=vec3(1.)-vec3(.10,.04,0.)*(1.-facing);
+  return col+edge*line*(.12+.88*lit);
+}
+float field(vec2 p){
+  float f=clamp(p.x/size.x,0.,1.)*80.;int i=min(int(f),79);float u=f-float(i);
+  float a=heights[max(i-1,0)],b=heights[i],c=heights[i+1],e=heights[min(i+2,80)];
+  float y=b+.5*u*(c-a+u*(2.*a-5.*b+4.*c-e+u*(3.*(b-c)+e-a)));
+  float v=p.y-y;
+  for(int k=0;k<dropCount;k++){
+    if(drops[k].z<=0.)continue;
+    float q=drops[k].z-length(p-drops[k].xy),w=clamp(.5+.5*(v-q)/14.,0.,1.);
+    v=mix(q,v,w)+14.*w*(1.-w);
+  }
+  return v;
+}
+void main(){
+  vec2 pos=vec2(gl_FragCoord.x/dpr,size.y-gl_FragCoord.y/dpr);
+  float depth=field(pos),warm=close*close*close;
+  vec3 behind=look(pos)+grain(pos);
+  behind+=light*warm*.22*exp(min(depth,0.)/34.);
+  if(depth<-1.){frag=vec4(behind,1.);return;}
+  vec2 g=vec2(field(pos+vec2(1,0))-field(pos-vec2(1,0)),field(pos+vec2(0,1))-field(pos-vec2(0,1)))/2.;
+  float steep=max(length(g),.05);vec2 o=-g/steep;depth/=max(steep,.6);
+  float bevel=46.,bend=64.;
+  for(int k=0;k<dropCount;k++){float r=drops[k].z;if(r>0.&&length(pos-drops[k].xy)<r+1.){bevel=r;bend=r*1.7;}}
+  float at=(pos.x/size.x-.66)/.34,glint=.22+.78*exp(-at*at);
+  vec3 col=throughGlass(mix(pos,vec2(size.x*.5,pos.y+18.),.1),o,max(depth,0.),bevel,bend,bevel<40.?1.:glint);
+  float wide=(pos.x/size.x-.6)/.42,from=depth/84.;
+  float pool=(.3+.7*exp(-wide*wide))*exp(-from*from);
+  col+=light*((.24+.28*warm)*pool+.035)+grain(pos);
+  frag=vec4(mix(behind,min(col,vec3(1.)),smoothstep(-.6,.6,depth)),1.);
+}`;
+const tasRGB=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),tasMix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const tasCSS=c=>`rgb(${c.map(v=>(v*255).toFixed(1)).join()})`;
+/** QiblaColour: the light's colour as the hundred nears. */
+const tasLight=c=>{const s=[[0,'#6E9BFF'],[.6,'#A487FF'],[.85,'#FF9A8E'],[1,'#FFB65C']],x=clamp(c);let i=0;while(i<2&&x>s[i+1][0])i++;
+  return tasMix(tasRGB(s[i][1]),tasRGB(s[i+1][1]),smooth((x-s[i][0])/(s[i+1][0]-s[i][0])))};
+/** StarSky's own 520 stars, from the app's seed. */
+const TAS_STARS=(()=>{
+  const M=(1n<<64n)-1n;let z=(41n+0x9E3779B97F4A7C15n)&M;z=((z^(z>>30n))*0xBF58476D1CE4E5B9n)&M;z=((z^(z>>27n))*0x94D049BB133111EBn)&M;let s=z^(z>>31n);
+  const next=()=>{s=(s*6364136223846793005n+1442695040888963407n)&M;return Number(s>>11n)/2**53};
+  return Array.from({length:520},()=>{const big=next(),angle=next()*2*Math.PI,far=Math.sqrt(next());
+    return{angle,far,size:.8+1.5*big**5,light:.2+.75*big*big,speed:.5+1.4*next(),phase:next()*6.3}});
+})();
+
 const tasbih=host=>{
   const words=[
-    {ar:'سُبْحَانَ ٱللَّٰهِ',la:'SubhanAllah',tr:'Subḥāna-llāh',n:33},
-    {ar:'ٱلْحَمْدُ لِلَّٰهِ',la:'Alhamdulillah',tr:'Al-ḥamdu li-llāh',n:33},
-    {ar:'ٱللَّٰهُ أَكْبَرُ',la:'Allahu Akbar',tr:'Allāhu akbar',n:34}
+    {ar:'سُبْحَانَ ٱللَّٰهِ',tr:'Subḥāna-llāh',n:33},
+    {ar:'ٱلْحَمْدُ لِلَّٰهِ',tr:'Al-ḥamdu li-llāh',n:33},
+    {ar:'ٱللَّٰهُ أَكْبَرُ',tr:'Allāhu akbar',n:34}
   ];
-  const marks='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5c3.4 4.6 6.5 8.2 6.5 12a6.5 6.5 0 0 1-13 0c0-3.8 3.1-7.4 6.5-12z"/></svg>';
-  const st={round:0,count:0,style:'water',mode:'after',done:false,resting:false,drops:[],shown:.04};
-  let cv,cx,w=0,h=0,water=new Float32Array(72),velocity=new Float32Array(72);
+  const drop='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5c3.4 4.6 6.5 8.2 6.5 12a6.5 6.5 0 0 1-13 0c0-3.8 3.1-7.4 6.5-12z"/></svg>';
+  const GRAVITY=2600,REST=1.1,N=80,now=()=>performance.now()/1000,ease=x=>smooth(clamp(x));
+  const st={count:0,round:0,finished:false,resting:false,mode:'after',drops:[],settled:[0,0,0],filledAt:[],drained:null,shrinks:null,id:0};
   host.innerHTML=`<div class="tas">
-    <canvas class="tstars"></canvas><canvas class="tcv" aria-label="Tap to count" role="button" tabindex="0"></canvas><div class="tshade"></div>
-    <div class="thead"><div><small class="tey"></small><b class="tttl"></b></div><button type="button" class="tstyle glass-s" aria-label="Tasbih settings">${marks}</button></div>
-    <div class="tmenu" role="menu" aria-label="Tasbih settings">
-      <div class="tmenu-lbl">Style</div>
-      <button type="button" role="menuitemradio" data-style="water"><span class="tm-l">${marks} Water</span><span class="tm-ck">✓</span></button>
-      <button type="button" role="menuitemradio" data-style="moon"><span class="tm-l">${ICON.moon} Moon</span><span class="tm-ck">✓</span></button>
-      <div class="tmenu-sep"></div><div class="tmenu-lbl">Count</div>
-      <button type="button" role="menuitemradio" data-mode="after"><span class="tm-l">After salah · 33 33 34</span><span class="tm-ck">✓</span></button>
+    <canvas class="tcv" role="button" tabindex="0"></canvas><div class="tshade"></div>
+    <div class="thead"><div><small class="tey">TASBIH</small><b class="tttl"></b></div><button type="button" class="tstyle glass-s" aria-label="Count" aria-haspopup="menu" aria-expanded="false">${drop}</button></div>
+    <div class="tmenu" role="menu" aria-label="Count">
+      <div class="tmenu-lbl">Count</div>
+      <button type="button" role="menuitemradio" data-mode="after"><span class="tm-l">After prayer (33, 33, 34)</span><span class="tm-ck">✓</span></button>
       <button type="button" role="menuitemradio" data-mode="free"><span class="tm-l">Free count</span><span class="tm-ck">✓</span></button>
       <div class="tmenu-sep"></div><button type="button" role="menuitem" data-reset><span class="tm-l">Start again</span></button>
     </div>
-    <div class="tcount"><span class="ar"></span><span class="tr"></span><b class="n">0</b><span class="of"></span><p class="note"></p><small class="src"></small></div>
+    <div class="tcount"><span class="ar" lang="ar"></span><span class="tr"></span><b class="n">0</b><span class="of"></span><p class="note">Sins forgiven, though they be like the foam of the sea.</p><small class="src">Muslim 597</small></div>
   </div>`;
-  const root=$('.tas',host);cv=$('.tcv',root);cx=cv.getContext('2d');const menu=$('.tmenu',root);
-  starfield($('.tstars',root),1600,1.4);
-  const targetCount=()=>words[st.round].n;
-  const total=()=>st.round===0?st.count:st.round===1?33+st.count:66+st.count;
-  const level=()=>st.mode==='free'?1-Math.exp(-st.count/90):Math.min(1,total()/100);
+  const root=$('.tas',host),cv=$('.tcv',root),menu=$('.tmenu',root),knob=$('.tstyle',root);
+  const toggle=on=>{menu.classList.toggle('open',on);menu.inert=!on;knob.setAttribute('aria-expanded',String(on))};toggle(false);
+
+  /* ---- the count (TasbihModel) ---- */
+  const target=()=>words[st.round].n;
+  function fill(r,t){const n=st.drops.reduce((a,d)=>d.round===r?a+ease((t-d.lands)/.45):a,st.settled[r]);return st.mode==='free'?1-Math.exp(-n/90):Math.min(1,n/words[r].n)}
+  function level(t){
+    const current=fill(st.round,t);let shown=current;
+    if(st.round>0){const at=st.filledAt[st.round-1];shown=Math.max(shown,fill(st.round-1,t)*(1-(at==null?0:ease((t-at-.7)/1.8))))}
+    if(st.drained)shown=Math.max(shown,st.drained[0]*(1-ease((t-st.drained[1])/1.4)));
+    return{level:current,shown};
+  }
+  function growth(t){
+    const l=level(t).level,before=st.round*33;let g=st.mode==='free'?l:Math.min(1,(before+l*target())/100);
+    if(st.shrinks)g=Math.max(g,st.shrinks[0]*(1-ease((t-st.shrinks[1])/1.4)));return g;
+  }
   function write(){
     const d=words[st.round],free=st.mode==='free';
-    $('.tey',root).textContent=free?'TASBIH':`TASBIH · ${Math.min(3,st.round+1)} OF 3`;
-    $('.tttl',root).textContent=free?'Free count':st.done?'Complete':d.la;
-    $('.ar',root).textContent=free?'':d.ar;$('.tr',root).textContent=free?'':d.tr;
-    $('.n',root).textContent=st.done?'100':st.count;
-    $('.of',root).textContent=free?'':st.done?'complete':`of ${d.n}`;
-    $('.note',root).textContent=st.style==='water'?'Sins forgiven, though they be like the foam of the sea.':'And the moon, We have determined for it phases.';
-    $('.src',root).textContent=st.style==='water'?'Muslim 597':'Quran 36:39';
+    $('.tttl',root).textContent=free?'Free count':'After prayer';
+    $('.ar',root).textContent=d.ar;$('.tr',root).textContent=d.tr;
+    $('.n',root).textContent=st.finished?'100':st.count;
+    $('.of',root).textContent=st.finished?'complete':`of ${d.n}`;
     root.classList.toggle('free',free);
-    $('.tstyle',root).innerHTML=st.style==='water'?marks:ICON.moon;
-    root.querySelectorAll('[data-style]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.style===st.style)));
+    cv.setAttribute('aria-label',`${free?'':d.tr+', '}${st.finished?'100, complete':free?st.count:`${st.count} of ${d.n}`}. Tap to count`);
     root.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.mode===st.mode)));
   }
-  function size(){
-    const d=Math.min(2,devicePixelRatio||1);w=cv.clientWidth;h=cv.clientHeight;
-    if(!w||!h)return;cv.width=w*d;cv.height=h*d;cx.setTransform(d,0,0,d,0,0);
+  function advance(){st.resting=false;if(st.round===2)st.finished=true;else{st.round++;st.count=0}write()}
+  function reset(){
+    const t=now(),from=level(t).shown;st.shrinks=[growth(t),t];
+    Object.assign(st,{count:0,round:0,finished:false,resting:false,drops:[],settled:[0,0,0],filledAt:[],drained:from>.001?[from,t]:null});write();
   }
-  new ResizeObserver(size).observe(cv);
-  function advance(){
-    st.resting=false;
-    if(st.round===2){st.done=true;write();return}
-    st.round++;st.count=0;write();
-  }
-  function reset(){st.round=0;st.count=0;st.done=false;st.resting=false;st.drops=[];write()}
-  function count(x,y){
-    if(st.done){reset();return}
-    if(st.resting){advance();if(st.done)return}
-    if(st.mode==='free'){st.count++}
-    else{
-      st.count++;
-      if(st.count>=targetCount()){
-        st.resting=true;
-        const round=st.round;
-        setTimeout(()=>{if(st.resting&&st.round===round)advance()},1100);
-      }
+  const surfaceY=l=>h-40-l*h*.62;
+  let preview=true;const mine=()=>{if(preview){preview=false;reset()}};
+  function tap(x,y,quiet){
+    if(!w)return;if(!quiet)mine();
+    if(st.finished){reset();return}
+    if(st.resting){advance();if(st.finished)return}
+    const t=now(),surf=surfaceY(level(t).shown),y0=Math.min(surf-60,y),fall=Math.sqrt(2*Math.max(20,surf-y0)/GRAVITY),r=st.round;
+    for(const d of st.drops)if(t-d.lands>3)st.settled[d.round]++;
+    st.drops=st.drops.filter(d=>t-d.lands<=3);
+    st.drops.push({id:st.id++,x:clamp(x,24,w-24),y0,tapped:t,lands:t+fall,round:r,felt:false});
+    st.count++;
+    const fills=st.mode!=='free'&&st.count>=target();
+    if(!quiet&&navigator.vibrate)navigator.vibrate(fills?[10,40,10]:4);
+    if(fills){
+      st.resting=true;st.filledAt[r]=t+fall;const id=st.id;
+      setTimeout(()=>{if(st.resting&&st.round===r&&st.id===id)advance()},REST*1000);
     }
-    const surf=h*(1-st.shown);
-    st.drops.push({x,y:Math.min(surf-60,y),v:0,hit:false});
-    navigator.vibrate&&navigator.vibrate(st.mode==='after'&&st.count===targetCount()?[10,40,10]:4);
     write();
   }
-  const point=e=>{const r=cv.getBoundingClientRect();count(clamp(e.clientX-r.left,24,w-24),e.clientY-r.top)};
-  cv.addEventListener('pointerdown',e=>{e.preventDefault();point(e)});
-  cv.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();count(w/2,h*.3)}});
-  $('.tstyle',root).onclick=e=>{e.stopPropagation();menu.classList.toggle('open')};
+
+  /* ---- the surface (WaveSim, Tilt, Fluid) ---- */
+  const wave=new Float64Array(N),vel=new Float64Array(N),H=new Float32Array(81),B=new Float32Array(48);
+  let lean=0,leanV=0,tilt=0,w=0,h=0,dpr=1;
+  function step(t,dt){
+    for(const d of st.drops)if(!d.felt&&d.lands<=t){d.felt=true;if(t-d.lands<.2){const c=d.x/w*(N-1);for(let i=0;i<N;i++)vel[i]+=95*Math.exp(-((i-c)**2)/18)}}
+    const s=dt/4;
+    for(let k=0;k<4;k++){
+      for(let i=0;i<N;i++)vel[i]+=(1100*(wave[Math.max(0,i-1)]+wave[Math.min(N-1,i+1)]-2*wave[i])-10*wave[i]-2.4*vel[i])*s;
+      for(let i=0;i<N;i++)wave[i]+=vel[i]*s;
+    }
+    leanV+=(38*(tilt-lean)-3.2*leanV)*dt;lean+=leanV*dt;
+  }
+  function surface(t){
+    const base=surfaceY(level(t).shown),slope=Math.tan(-lean)*.9,calm=RM.matches?0:1;
+    for(let i=0;i<=80;i++){
+      const u=i/80,x=u*w,f=u*(N-1),a=Math.floor(f),b=Math.min(N-1,a+1);
+      H[i]=base+slope*(x-w/2)+calm*(wave[a]*(1-f+a)+wave[b]*(f-a)+.8*Math.sin(x*.012+t*.7)+2.4*Math.sin(u*4.2-t*.8)+1.3*Math.sin(u*7.4+t*1.1));
+    }
+  }
+  function beads(t){
+    let n=0;
+    for(const d of st.drops.slice(-16))if(t>=d.tapped&&t<d.lands+.1){const a=t-d.tapped;B[n*3]=d.x;B[n*3+1]=d.y0+.5*GRAVITY*a*a;B[n*3+2]=11*Math.min(1,a/.12);n++}
+    return n;
+  }
+
+  /* ---- the light: StarSky on a canvas, seen through the glass ---- */
+  const sky=document.createElement('canvas'),sx=sky.getContext('2d');
+  function stars(t){
+    const p=PAL[(S&&S.cur&&S.cur.sky)||'isha'],low=tasMix(tasRGB(p.top),tasRGB(p.bottom),.5),g=sx.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,'#000');g.addColorStop(.5,tasCSS(low.map(v=>v*.16)));g.addColorStop(1,tasCSS(low.map(v=>v*.42)));
+    sx.globalAlpha=1;sx.fillStyle=g;sx.fillRect(0,0,w,h);sx.fillStyle='#fff';
+    const span=Math.hypot(w,h)*.62;
+    for(const s of TAS_STARS){const x=w/2+Math.cos(s.angle)*s.far*span,y=h*.42+Math.sin(s.angle)*s.far*span;if(x<-3||x>w+3||y<-3||y>h+3)continue;
+      sx.globalAlpha=s.light*(.72+.28*Math.sin(RM.matches?s.phase:t*s.speed+s.phase));sx.beginPath();sx.arc(x,y,s.size/2,0,6.2832);sx.fill()}
+  }
+  const gl=cv.getContext('webgl2',{alpha:false,antialias:false}),cx=gl?null:cv.getContext('2d');let U=null;
+  function build(){
+    U=null;const p=gl.createProgram();
+    for(const [k,src] of [[gl.VERTEX_SHADER,TAS_VS],[gl.FRAGMENT_SHADER,TAS_FS]]){const s=gl.createShader(k);gl.shaderSource(s,src);gl.compileShader(s);
+      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)&&!gl.isContextLost())console.error('Tasbih glass:',gl.getShaderInfoLog(s));gl.attachShader(p,s)}
+    gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))return;
+    gl.useProgram(p);gl.bindVertexArray(gl.createVertexArray());gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+    U={};for(const k of ['size','dpr','close','light','heights','drops','dropCount'])U[k]=gl.getUniformLocation(p,k);
+  }
+  if(gl){build();cv.addEventListener('webglcontextlost',e=>{e.preventDefault();U=null});cv.addEventListener('webglcontextrestored',build)}
+  function draw(t){
+    stars(t);surface(t);const n=beads(t),full=growth(t),c=tasLight(full);
+    if(U){
+      gl.viewport(0,0,cv.width,cv.height);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sky);
+      gl.uniform2f(U.size,w,h);gl.uniform1f(U.dpr,cv.width/w);gl.uniform1f(U.close,full);gl.uniform3fv(U.light,c);
+      gl.uniform1fv(U.heights,H);gl.uniform3fv(U.drops,B);gl.uniform1i(U.dropCount,n);gl.drawArrays(gl.TRIANGLES,0,3);
+    }else if(cx){ // no WebGL: the same water and count, without the bending
+      cx.setTransform(1,0,0,1,0,0);cx.drawImage(sky,0,0);cx.setTransform(dpr,0,0,dpr,0,0);
+      const path=new Path2D();H.forEach((y,i)=>path.lineTo(i/80*w,y));cx.strokeStyle='#ffffffb0';cx.lineWidth=1.2;cx.stroke(path);
+      path.lineTo(w,h);path.lineTo(0,h);cx.globalAlpha=.2;cx.fillStyle=tasCSS(c);cx.fill(path);cx.globalAlpha=.7;cx.fillStyle='#fff';
+      for(let i=0;i<n;i++){cx.beginPath();cx.arc(B[i*3],B[i*3+1],B[i*3+2],0,6.2832);cx.fill()}cx.globalAlpha=1;
+    }
+  }
+  function size(){
+    dpr=Math.min(2,devicePixelRatio||1);w=cv.clientWidth;h=cv.clientHeight;if(!w||!h)return;
+    for(const c of [cv,sky]){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}sx.setTransform(dpr,0,0,dpr,0,0);draw(now());
+  }
+
+  /* ---- hands: tap to count; tilt the phone, or move the pointer, to lean the water ---- */
+  cv.addEventListener('pointerdown',e=>{if(e.button)return;if(menu.classList.contains('open')){toggle(false);return}const r=cv.getBoundingClientRect();tap(e.clientX-r.left,e.clientY-r.top)});
+  cv.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();tap(w/2,h*.3)}});
+  root.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||RM.matches)return;const r=root.getBoundingClientRect();tilt=((e.clientX-r.left)/r.width-.5)*.16});
+  root.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')tilt=0});
+  addEventListener('deviceorientation',e=>{if(e.gamma!=null&&!RM.matches)tilt=clamp(e.gamma*Math.PI/180,-.6,.6)});
+  knob.onclick=e=>{e.stopPropagation();toggle(!menu.classList.contains('open'))};
   menu.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.style){st.style=b.dataset.style;try{localStorage.setItem('halo.tasbih.style',st.style)}catch(_){}}
-    if(b.dataset.mode){st.mode=b.dataset.mode;reset();try{localStorage.setItem('halo.tasbih.mode',st.mode)}catch(_){}}
-    if(b.hasAttribute('data-reset'))reset();write();
+    if(b.dataset.mode){st.mode=b.dataset.mode;reset()}
+    if(b.hasAttribute('data-reset'))reset();toggle(false);knob.focus({preventScroll:true});
   });
-  document.addEventListener('pointerdown',e=>{if(!root.contains(e.target))menu.classList.remove('open')});
-  try{st.style=localStorage.getItem('halo.tasbih.style')||st.style;st.mode=localStorage.getItem('halo.tasbih.mode')||st.mode}catch(_){}
-  function drawMoon(progress){
-    const R=Math.min(118,w*.3,h*.22),mx=w/2,my=h*.385;
-    cx.beginPath();cx.arc(mx,my,R,0,Math.PI*2);cx.fillStyle='#0d0e14';cx.fill();cx.strokeStyle='#ffffff25';cx.lineWidth=1;cx.stroke();
-    const rx=R*Math.abs(1-2*progress);cx.beginPath();cx.arc(mx,my,R,-Math.PI/2,Math.PI/2,false);cx.ellipse(mx,my,rx,R,0,Math.PI/2,-Math.PI/2,progress<.5);cx.closePath();
-    const lit=cx.createRadialGradient(mx-R*.3,my-R*.3,R*.1,mx,my,R*1.1);lit.addColorStop(0,'#F4F2EA');lit.addColorStop(1,'#B9BAC4');cx.fillStyle=lit;cx.fill();
-    cx.globalAlpha=.12;cx.fillStyle='#55576a';[[.25,-.2,.18],[-.1,.3,.12],[.42,.25,.1],[.05,-.45,.08],[-.35,-.1,.14]].forEach(([a,b,r])=>{cx.beginPath();cx.arc(mx+a*R,my+b*R,r*R,0,Math.PI*2);cx.fill()});cx.globalAlpha=1;
-  }
-  TICKS.push((time,dt)=>{
-    if(!host.isConnected||(!host.closest('.focus')&&!vis.has(host))||!w)return;
-    const wanted=st.done?1:level();st.shown+=(wanted-st.shown)*Math.min(1,dt*3);
-    cx.clearRect(0,0,w,h);
-    if(st.style==='moon'){drawMoon(st.mode==='free'?level():total()/100,time);return}
-    const N=water.length;
-    for(let k=0;k<3;k++){for(let i=0;i<N;i++){const l=water[Math.max(0,i-1)],r=water[Math.min(N-1,i+1)];velocity[i]+=((l+r)/2-water[i])*42*dt-water[i]*3*dt;velocity[i]*=Math.pow(.25,dt/3)}for(let i=0;i<N;i++)water[i]+=velocity[i]*dt*3}
-    const base=h*(1-st.shown),Y=x=>{const f=x/w*(N-1),i=Math.floor(f),u=f-i;return base+water[i]*(1-u)+water[Math.min(N-1,i+1)]*u+1.6*Math.sin(x/w*7+time*1.1)};
-    cx.beginPath();cx.moveTo(0,h);for(let x=0;x<=w;x+=4)cx.lineTo(x,Y(x));cx.lineTo(w,h);cx.closePath();
-    const g=cx.createLinearGradient(0,base,0,h);g.addColorStop(0,'rgba(255,255,255,.13)');g.addColorStop(.25,'rgba(200,212,255,.07)');g.addColorStop(1,'rgba(160,170,230,.14)');cx.fillStyle=g;cx.fill();
-    cx.strokeStyle='rgba(255,255,255,.7)';cx.lineWidth=1.1;cx.beginPath();for(let x=0;x<=w;x+=4)x?cx.lineTo(x,Y(x)):cx.moveTo(x,Y(x));cx.stroke();
-    for(const d of st.drops){d.v+=2600*dt;d.y+=d.v*dt;const surf=Y(d.x);
-      if(d.y>=surf){d.hit=true;const i=Math.round(d.x/w*(N-1));for(let j=-3;j<=3;j++){const k=i+j;if(k>=0&&k<N)velocity[k]+=26*(1-Math.abs(j)/4)}continue}
-      const r=6.5,stretch=Math.min(1.5,1+d.v/2600);cx.save();cx.translate(d.x,d.y);cx.scale(1/Math.sqrt(stretch),stretch);cx.beginPath();cx.arc(0,0,r,0,Math.PI*2);cx.fillStyle='rgba(255,255,255,.16)';cx.fill();cx.strokeStyle='rgba(255,255,255,.75)';cx.lineWidth=.9;cx.stroke();cx.beginPath();cx.arc(-2,-2.4,1.8,0,Math.PI*2);cx.fillStyle='rgba(255,255,255,.85)';cx.fill();cx.restore()}
-    st.drops=st.drops.filter(d=>!d.hit);
+  document.addEventListener('pointerdown',e=>{if(!root.contains(e.target))toggle(false)});
+
+  /* Until it's opened the tile counts by itself; opening it starts your own count. */
+  let next=0;
+  TICKS.push((t,dt)=>{
+    const open=!!host.closest('.focus');if(!host.isConnected||!w||(!open&&!vis.has(host)))return;
+    if(open)mine();
+    if(preview&&!RM.matches&&t>next){next=t+1.5;tap(w*(.3+.4*((st.id*37)%10)/10),h*.2,true)}
+    step(t,dt);draw(t);
   });
-  write();return st;
+  st.settled[0]=st.count=12;write();size();new ResizeObserver(size).observe(cv);
+  return st;
 };
 
 function tick(){
