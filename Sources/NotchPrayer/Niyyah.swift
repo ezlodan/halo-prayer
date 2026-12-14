@@ -108,7 +108,7 @@ final class NiyyahModel: ObservableObject {
         // The light stays up, full, until its pulse has faded; then the notch opens.
         isFinishing = true
         // The card empties with the pulse.
-        isHolding = false
+        letGo()
         holdBegins = true
         flow()
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.slowTime + Motion.fadeTime) { [weak self] in
@@ -167,8 +167,6 @@ final class NiyyahModel: ObservableObject {
 
     private var timer: Timer?
     private var lastStep: TimeInterval = 0
-    /// The hold's taps still to come.
-    private var taps: ArraySlice<Haptics.HoldTap> = []
 
     nonisolated static let beginTime = 3.0
     private var holdTime: Double { holdBegins ? Self.beginTime : 1.5 }
@@ -181,12 +179,16 @@ final class NiyyahModel: ObservableObject {
         isHolding = true
         holdBegins = session == nil
         // Pressed again before the light has settled, it carries on from there.
-        let from = held * holdTime
-        taps = (holdBegins ? Haptics.kindling : Haptics.embers).filter { $0.at > from }[...]
+        Haptics.startHold(holdBegins ? Haptics.kindling : Haptics.embers, from: held * holdTime)
         flow()
     }
 
-    func release() { isHolding = false }
+    func release() { letGo() }
+
+    private func letGo() {
+        isHolding = false
+        Haptics.stopHold()
+    }
 
     /// How far along the hold is: towards full when it begins one, towards empty when it ends one.
     private var held: Double { holdBegins ? level : 1 - level }
@@ -203,21 +205,13 @@ final class NiyyahModel: ObservableObject {
     }
 
     private func advance() {
-        let now = ProcessInfo.processInfo.systemUptime, dt = min(0.05, now - lastStep)
+        let now = ProcessInfo.processInfo.systemUptime, passed = now - lastStep, dt = min(0.05, passed)
         lastStep = now
         if isHolding {
             speed = (holdBegins ? 1 : -1) / holdTime
-            level = min(1, max(0, level + speed * dt))
-            // The taps gather and grow with the hold.
-            let h = held
-            // Each tap is set for its own moment, not the nearest frame, so the rhythm stays true.
-            while let tap = taps.first, tap.at - h * holdTime < 1.0 / 60 {
-                taps.removeFirst()
-                DispatchQueue.main.asyncAfter(deadline: .now() + max(0, tap.at - h * holdTime)) { [weak self] in
-                    MainActor.assumeIsolated { if self?.isHolding == true { Haptics.play(tap) } }
-                }
-            }
-            if h >= 1 { complete() }
+            // By the clock even if a frame was late, so it fills on the taps' beat.
+            level = min(1, max(0, level + speed * passed))
+            if held >= 1 { complete() }
         } else {
             // Let go, it settles where it belongs in a little under a second: full while a
             // niyyah runs, empty otherwise. Critically damped, so it eases out of the hold.
@@ -236,7 +230,7 @@ final class NiyyahModel: ObservableObject {
     private func stopTimer() { timer?.invalidate(); timer = nil; isFlowing = false }
 
     private func complete() {
-        isHolding = false
+        letGo()
         speed = 0
         guard holdBegins else {
             // The card is empty and the city asleep again.
