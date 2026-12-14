@@ -12,6 +12,7 @@ extension WidgetSnapshot {
         let hijri = DateFormatter()
         hijri.calendar = Calendar(identifier: .islamicUmmAlQura)
         hijri.locale = Locale(identifier: "en")
+        hijri.timeZone = settings.zone
         hijri.setLocalizedDateFormatFromTemplate("d MMMM")
 
         let cal = Calendar.current

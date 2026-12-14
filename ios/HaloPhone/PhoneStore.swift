@@ -5,13 +5,12 @@ import WidgetKit
 
 /// The island's closed style, as the Mac's Style › Closed Notch.
 enum IslandStyle: String, CaseIterable, Identifiable, Codable {
-    case detailed, minimal, tiny
+    case detailed, minimal
     var id: String { rawValue }
     var title: String {
         switch self {
         case .detailed: "Detailed"
         case .minimal: "Minimal"
-        case .tiny: "Tiny"
         }
     }
 }
@@ -30,16 +29,12 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var arrival: PrayerKind?
     /// The light swelling as a window turns: up in `slow`, down over `fade`.
     @Published private(set) var pulse = 0.0
-    @Published private(set) var pulseRise = 0.0
 
     @Published var method: MethodChoice {
         didSet { defaults.set(method.rawValue, forKey: Keys.method); recompute() }
     }
     @Published var madhab: Madhab {
         didSet { defaults.set(madhab.rawValue, forKey: Keys.madhab); recompute() }
-    }
-    @Published var waterfront: Bool {
-        didSet { defaults.set(waterfront, forKey: Keys.waterfront); share() }
     }
     @Published var islandStyle: IslandStyle {
         didSet { defaults.set(islandStyle.rawValue, forKey: Keys.style); NextPrayerActivity.refresh(self) }
@@ -49,6 +44,8 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     private(set) var latitude: Double
     private(set) var longitude: Double
     private var countryCode: String?
+    /// The place's own time zone: its prayers are told in its own time.
+    private(set) var zone: TimeZone = .current
 
     /// The App Group, so the widgets see the same place; plain defaults in builds without one.
     let defaults = HaloShared.defaults ?? .standard
@@ -57,7 +54,8 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var arrivalWork: DispatchWorkItem?
 
     private enum Keys {
-        static let method = "method", madhab = "madhab", lat = "lat", lon = "lon", waterfront = "waterfront"
+        static let method = "method", madhab = "madhab", lat = "lat", lon = "lon"
+        static let zone = "timeZone"
         static let place = "place", country = "country", manual = "manualLocation", style = "islandStyle"
     }
 
@@ -65,7 +63,7 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         let defaults = HaloShared.defaults ?? .standard
         method = MethodChoice(rawValue: defaults.string(forKey: Keys.method) ?? "") ?? .auto
         madhab = Madhab(rawValue: defaults.integer(forKey: Keys.madhab)) ?? .shafi
-        waterfront = defaults.object(forKey: Keys.waterfront) as? Bool ?? true
+        // Tiny is gone: whoever had it gets Minimal, the nearest to it.
         islandStyle = IslandStyle(rawValue: defaults.string(forKey: Keys.style) ?? "") ?? .minimal
         hasLocation = defaults.object(forKey: Keys.lat) != nil
         latitude = defaults.double(forKey: Keys.lat)
@@ -74,16 +72,21 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         countryCode = defaults.string(forKey: Keys.country)
         isManualLocation = defaults.bool(forKey: Keys.manual)
         super.init()
+        setZone(defaults.string(forKey: Keys.zone).flatMap(TimeZone.init(identifier:)))
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
     // MARK: Lifecycle
 
+    /// `-HaloHours 5` on launch runs the clock five hours ahead, for checking.
+    private let ahead = UserDefaults.standard.double(forKey: "HaloHours") * 3600
+    private var clock: Date { Date().addingTimeInterval(ahead) }
+
     func start() {
-        now = Date()
+        now = clock
         recompute()
-        if !isManualLocation { requestLocation() }
+        if !isManualLocation { requestLocation() } else if defaults.string(forKey: Keys.zone) == nil { findZone() }
         guard timer == nil else { return }
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -94,9 +97,9 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     private func tick() {
         let previous = now
-        let current = Date()
+        let current = clock
         now = current
-        if let today, !Calendar.current.isDate(today.day, inSameDayAs: current) { recompute() }
+        if let today, !calendar.isDate(today.day, inSameDayAs: current) { recompute() }
         // A window turning: the light swells; a prayer beginning then says so for 9 s.
         guard let today else { return }
         let w = today.window(at: current)
@@ -127,8 +130,7 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// The light swells, then fades; returns how long that takes.
     @discardableResult
     func swell() -> TimeInterval {
-        pulseRise = 0
-        withAnimation(Motion.slow) { pulse = 1; pulseRise = 1 }
+        withAnimation(Motion.slow) { pulse = 1 }
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.slowTime) { [weak self] in
             MainActor.assumeIsolated { withAnimation(Motion.fade) { self?.pulse = 0 } }
         }
@@ -163,7 +165,8 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
                 guard let self, let mark = marks?.first, let loc = mark.location else { completion(false); return }
                 self.isManualLocation = true
                 self.defaults.set(true, forKey: Keys.manual)
-                self.apply(coordinate: loc.coordinate, name: mark.locality ?? mark.name ?? query, country: mark.isoCountryCode)
+                self.apply(coordinate: loc.coordinate, name: mark.locality ?? mark.name ?? query, country: mark.isoCountryCode,
+                           zone: mark.timeZone)
                 completion(true)
             }
         }
@@ -189,21 +192,53 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     private func didLocate(_ loc: CLLocation) {
         guard !isManualLocation else { return }
-        apply(coordinate: loc.coordinate, name: placeName == "Locating…" ? "Current location" : placeName, country: countryCode)
+        // Somewhere new: this phone's own time zone until the place's is known.
+        let moved = !hasLocation || CLLocation(latitude: latitude, longitude: longitude).distance(from: loc) > 50_000
+        apply(coordinate: loc.coordinate, name: placeName == "Locating…" ? "Current location" : placeName, country: countryCode,
+              zone: moved ? nil : zone)
         CLGeocoder().reverseGeocodeLocation(loc) { [weak self] marks, _ in
             Task { @MainActor in
                 guard let self, let mark = marks?.first else { return }
                 self.apply(coordinate: loc.coordinate, name: mark.locality ?? mark.administrativeArea ?? "Current location",
-                           country: mark.isoCountryCode)
+                           country: mark.isoCountryCode, zone: mark.timeZone)
             }
         }
     }
 
-    private func apply(coordinate: CLLocationCoordinate2D, name: String, country: String?) {
+    /// A city chosen before its time zone was kept: look it up once.
+    private func findZone() {
+        guard hasLocation else { return }
+        CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: latitude, longitude: longitude)) { [weak self] marks, _ in
+            Task { @MainActor in
+                guard let self, self.isManualLocation, let zone = marks?.first?.timeZone else { return }
+                self.setZone(zone)
+                self.recompute()
+            }
+        }
+    }
+
+    private func setZone(_ z: TimeZone?) {
+        zone = z ?? .current
+        defaults.set(z?.identifier, forKey: Keys.zone)
+        Self.timeFormatter.timeZone = zone
+    }
+
+    /// The calendar where the prayers are.
+    var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = zone
+        return c
+    }
+
+    /// The place keeps another time than this phone does right now.
+    var isElsewhere: Bool { zone.secondsFromGMT(for: now) != TimeZone.current.secondsFromGMT(for: now) }
+
+    private func apply(coordinate: CLLocationCoordinate2D, name: String, country: String?, zone: TimeZone?) {
         latitude = coordinate.latitude
         longitude = coordinate.longitude
         placeName = name
         countryCode = country
+        setZone(zone)
         hasLocation = true
         locationDenied = false
         defaults.set(latitude, forKey: Keys.lat)
@@ -223,10 +258,10 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         var params = resolvedMethod.params
         params.madhab = madhab
         params.highLatitudeRule = HighLatitudeRule.recommended(for: coords)
-        let cal = Calendar.current
-        let start = cal.startOfDay(for: Date())
-        today = DaySchedule(day: start, coordinates: coords, params: params)
-        tomorrow = DaySchedule(day: cal.date(byAdding: .day, value: 1, to: start)!, coordinates: coords, params: params)
+        let cal = calendar
+        let start = cal.startOfDay(for: clock)
+        today = DaySchedule(day: start, coordinates: coords, params: params, zone: zone)
+        tomorrow = DaySchedule(day: cal.date(byAdding: .day, value: 1, to: start)!, coordinates: coords, params: params, zone: zone)
         share()
     }
 
@@ -234,7 +269,8 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func share() {
         guard hasLocation else { return }
         HaloSettings(latitude: latitude, longitude: longitude, place: placeName, country: countryCode,
-                     method: method.rawValue, madhab: madhab.rawValue, waterfront: waterfront).save(to: defaults)
+                     method: method.rawValue, madhab: madhab.rawValue, waterfront: true,
+                     timeZone: zone.identifier).save(to: defaults)
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -274,13 +310,13 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// The sunnah prayer day `now` falls in.
     var sunnahDay: SunnahDay? { today.map { SunnahDay(now: now, schedule: $0) } }
 
-    /// "56m", "1h 05m", "40s": the Mac's TimeSpan.
+    /// "56m", "2h 40m", "40s".
     func countdown(to date: Date, compact: Bool = true) -> String {
         let s = max(0, Int(date.timeIntervalSince(now)))
         let h = s / 3600, m = (s % 3600) / 60
         if s < 60 { return compact ? "\(s)s" : "\(s) sec" }
         if h == 0 { return compact ? "\(m)m" : "\(m) min" }
-        return String(format: "%dh %02dm", h, m)
+        return m == 0 ? "\(h)h" : "\(h)h \(m)m"
     }
 
     static let timeFormatter: DateFormatter = {
@@ -289,21 +325,16 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         return f
     }()
 
-    /// Compact time without AM/PM, for the cards.
-    static let shortFormatter: DateFormatter = {
-        let f = DateFormatter()
-        let uses12h = (DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
-        f.dateFormat = uses12h ? "h:mm" : "HH:mm"
-        return f
-    }()
-
+    /// A prayer's time, in the place's own time.
     func timeString(_ d: Date) -> String { Self.timeFormatter.string(from: d) }
-    func shortTimeString(_ d: Date) -> String { Self.shortFormatter.string(from: d) }
+    /// A niyyah's time: it's kept where you are, so in this phone's own time.
+    func localTimeString(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
 
     var hijriLabel: String {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .islamicUmmAlQura)
         f.locale = Locale(identifier: "en")
+        f.timeZone = zone
         f.setLocalizedDateFormatFromTemplate("d MMMM")
         return f.string(from: Ramadan.hijriDate(for: now))
     }

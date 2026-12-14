@@ -14,105 +14,40 @@ enum Island {
     /// Closed, detailed: the black shape's wings either side of the island, and its chin.
     static let wing: CGFloat = 58, chin: CGFloat = 5
     static let traceGap: CGFloat = 1.5
-    static let capsuleWidth: CGFloat = 3, capsuleGap: CGFloat = 5
 }
 
-/// The open notch's measures on iPhone: the Mac's, with a taller scene.
-enum PanelMetrics {
-    static let header: CGFloat = 42
-    static let scene: CGFloat = 150
-    static let cards: CGFloat = 57
-    static let inset: CGFloat = 8
-
-    static func topRow(_ island: CGRect) -> CGFloat { island.maxY + 6 }
-    static func height(_ island: CGRect) -> CGFloat { topRow(island) + 8 + header + 4 + scene + 8 + cards + 14 }
-}
-
-/// The notch itself: its glow, the black shape, the sky inside it when open, and either the
-/// open view or the closed one around the island.
-struct NotchView: View {
+/// The halo around the Dynamic Island, in the chosen style.
+struct IslandStyleView: View {
     @EnvironmentObject var store: PhoneStore
-    @EnvironmentObject var scrub: ScrubModel
-    @EnvironmentObject var niyyah: NiyyahModel
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    let open: Bool
     let island: CGRect
-    let panel: CGSize
-    @Binding var showPlace: Bool
 
     var body: some View {
-        let style = store.islandStyle
-        let bare = !open && style != .detailed
-        let steady = store.steadyPalette
-        let showsNiyyah = open && niyyah.isShowing && store.arrival == nil
-        let prayerPalette = scrub.time.map(store.palette) ?? steady
-        let palette = showsNiyyah ? .niyyah(warmth: niyyah.warmth) : prayerPalette
-        let high = contrast == .increased
-
-        let size: CGSize = open ? panel
-            : bare ? island.size
-            : CGSize(width: island.width + Island.wing * 2, height: island.maxY + Island.chin)
-        let top: CGFloat = bare ? island.minY : 0
-        let flare: CGFloat = open ? 14 : (bare ? 0 : 7)
-        let radius: CGFloat = open ? 30 : (bare ? island.height / 2 : island.height / 2 + Island.chin)
-        let shape = NotchShape(topRadius: flare, bottomRadius: radius, pill: bare)
-        let outer = CGSize(width: size.width + flare * 2, height: size.height)
-        let glow = (open ? 0.34 : (bare ? 0 : (store.isApproaching ? 0.15 : 0.07)))
-            + (bare ? 0 : 0.5) * store.pulse + (showsNiyyah ? 0.4 * niyyah.heat : 0)
-
-        ZStack(alignment: .top) {
-            NotchGlow(shape: shape, size: outer, color: palette.haloColor, radius: open ? 13 : 8, drop: open ? 5 : 3,
-                      opacity: glow)
-
-            ZStack {
-                shape.fill(Color.black)
-                if open {
-                    SkyBackground(palette: palette, notchHeight: island.maxY, reduceTransparency: reduceTransparency,
-                                  highContrast: high)
-                        .padding(.horizontal, flare)
-                        .transition(Motion.reveal)
-                }
+        let palette = store.steadyPalette
+        ZStack(alignment: .topLeading) {
+            switch store.islandStyle {
+            case .detailed:
+                wings(palette).transition(.opacity)
+                DetailedClosed(palette: palette, island: island).transition(.opacity)
+            case .minimal:
+                MinimalClosed(palette: palette, island: island).transition(.opacity)
             }
-            .frame(width: outer.width, height: outer.height)
-            .clipShape(shape)
-            .overlay {
-                shape.stroke(Color.white.opacity(high ? 0.8 : 0.12), lineWidth: high ? 1.5 : 0.75)
-                    .mask(LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .center))
-                    .opacity(open ? 1 : 0)
-            }
-
-            ZStack(alignment: .top) {
-                if open {
-                    OpenPanel(palette: palette, prayerPalette: prayerPalette, showsNiyyah: showsNiyyah, island: island,
-                              size: panel, showPlace: $showPlace)
-                        .frame(width: panel.width, height: panel.height, alignment: .top)
-                        .transition(Motion.reveal)
-                }
-            }
-            .frame(width: size.width, height: size.height, alignment: .top)
-            .clipShape(NotchShape(topRadius: 0, bottomRadius: radius, pill: bare))
         }
-        .frame(width: outer.width, height: outer.height, alignment: .top)
-        .offset(y: top)
-        .frame(maxWidth: .infinity, alignment: .top)
-        .overlay(alignment: .top) {
-            // The closed styles sit just outside the island and glow past it: never clipped.
-            ZStack(alignment: .topLeading) {
-                if !open {
-                    switch style {
-                    case .detailed: DetailedClosed(palette: steady, island: island)
-                    case .minimal: MinimalClosed(palette: steady, island: island)
-                    case .tiny: TinyClosed(palette: steady, island: island)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .transition(Motion.collapsedLayer)
-        }
-        .animation(Motion.slow, value: steady)
-        .animation(Motion.standard, value: showsNiyyah)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .animation(Motion.slow, value: palette)
         .animation(Motion.slow, value: store.isApproaching)
+    }
+
+    /// Detailed's black shape, a wing either side of the island and a chin under it, and its glow.
+    private func wings(_ palette: Palette) -> some View {
+        let flare: CGFloat = 7
+        let size = CGSize(width: island.width + Island.wing * 2 + flare * 2, height: island.maxY + Island.chin)
+        let shape = NotchShape(topRadius: flare, bottomRadius: island.height / 2 + Island.chin)
+        return ZStack(alignment: .top) {
+            NotchGlow(shape: shape, size: size, color: palette.haloColor, radius: 8, drop: 3,
+                      opacity: (store.isApproaching ? 0.15 : 0.07) + 0.5 * store.pulse)
+            shape.fill(.black).frame(width: size.width, height: size.height)
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
     }
 }
 
@@ -151,8 +86,6 @@ struct NotchGlow: View {
 struct NotchShape: Shape {
     var topRadius: CGFloat
     var bottomRadius: CGFloat
-    /// Closed to the island itself: a pill, rounded top and bottom.
-    var pill = false
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { AnimatablePair(topRadius, bottomRadius) }
@@ -160,7 +93,6 @@ struct NotchShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        if pill { return Capsule().path(in: rect) }
         let t = topRadius
         let b = min(bottomRadius, rect.height - t, (rect.width - 2 * t) / 2)
         var p = Path()
@@ -296,29 +228,3 @@ struct MinimalClosed: View {
     }
 }
 
-/// Tiny: one capsule of light 5 pt right of the island, two thirds its height, filling from the
-/// bottom; it breathes in the last ten minutes.
-struct TinyClosed: View {
-    @EnvironmentObject var store: PhoneStore
-    @EnvironmentObject var niyyah: NiyyahModel
-    let palette: Palette
-    let island: CGRect
-
-    var body: some View {
-        let window = store.window(at: store.now)
-        let h = island.height * 2 / 3
-        ZStack(alignment: .topLeading) {
-            LightCapsule(progress: window?.progress(at: store.now) ?? 0, color: palette.light(for: window),
-                         width: Island.capsuleWidth, breathing: store.isApproaching, pulse: store.pulse, rise: store.pulseRise)
-                .frame(height: h)
-                .position(x: island.maxX + Island.capsuleGap + Island.capsuleWidth / 2, y: island.midY)
-            if let p = niyyah.progress(at: store.now) {
-                LightCapsule(progress: p, color: Palette.niyyah.accentColor, width: 2.4, pulse: niyyah.pulse, core: true)
-                    .frame(height: h)
-                    .position(x: island.maxX + Island.capsuleGap * 2 + Island.capsuleWidth + 1.2, y: island.midY)
-                    .transition(.opacity)
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}

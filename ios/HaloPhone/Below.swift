@@ -182,8 +182,7 @@ private extension SunnahItem {
 
 // MARK: - The island
 
-/// How the halo sits around the island when the notch is closed: Detailed, Minimal or Tiny,
-/// each drawn as it looks, in today's light.
+/// How the halo sits around the island: Detailed or Minimal, each drawn as it looks, in today's light.
 struct IslandSection: View {
     @EnvironmentObject var store: PhoneStore
 
@@ -266,14 +265,6 @@ struct IslandPreview: View {
                     .shadow(color: palette.haloColor.opacity(0.9), radius: 1.5)
                     .shadow(color: palette.haloColor.opacity(0.6), radius: 4)
                     .frame(width: w + 3, height: h + 3)
-            case .tiny:
-                Capsule().fill(.black).frame(width: w, height: h)
-                Capsule().fill(.white.opacity(0.3)).frame(width: 2, height: h * 2 / 3)
-                    .overlay(alignment: .bottom) {
-                        Capsule().fill(accent).frame(height: h * 2 / 3 * progress)
-                            .shadow(color: accent.opacity(0.8), radius: 2)
-                    }
-                    .offset(x: w / 2 + 4)
             }
         }
         .frame(width: w + 40, height: 30)
@@ -306,8 +297,6 @@ struct SettingsSection: View {
             row("Live Activity", detail: "The prayer around the Dynamic Island and on the Lock Screen.",
                 isOn: Binding(get: { live }, set: { live = $0; NextPrayerActivity.enabled = $0; NextPrayerActivity.refresh(store) }),
                 accent: accent)
-            divider
-            row("Waterfront", detail: "Stands the city on calm water that mirrors it.", isOn: $store.waterfront, accent: accent)
             divider
             Button {
                 Haptics.flip()
@@ -351,6 +340,11 @@ struct Footer: View {
 
     var body: some View {
         VStack(spacing: 4) {
+            if store.isElsewhere {
+                Text("Shown in \(store.placeName) time")
+                    .font(HaloType.body)
+                    .foregroundStyle(.white.opacity(0.6))
+            }
             Text(store.hijriLabel)
                 .font(HaloType.body)
                 .foregroundStyle(.white.opacity(0.6))

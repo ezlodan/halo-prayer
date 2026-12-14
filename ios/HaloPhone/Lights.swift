@@ -67,22 +67,6 @@ struct PulseLight<S: Shape>: View {
     }
 }
 
-/// Breathes slowly while `active` (1 → .45 → 1 every 4 s, at 15 fps).
-struct Breathing<Content: View>: View {
-    let active: Bool
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        if active {
-            TimelineView(.animation(minimumInterval: 1.0 / 15)) { tl in
-                content().opacity(0.725 + 0.275 * cos(tl.date.timeIntervalSinceReferenceDate * 2 * .pi / 4))
-            }
-        } else {
-            content()
-        }
-    }
-}
-
 /// The island's outline as one open line, as the Mac's NotchTrace: from the top of the left
 /// end, round it, along the bottom, round the right end and up to its top. Trimmed from 0 it
 /// fills left to right.
@@ -97,42 +81,6 @@ struct IslandTrace: Shape {
         p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.midY), radius: r,
                  startAngle: .degrees(90), endAngle: .degrees(270), clockwise: true)
         return p
-    }
-}
-
-/// A small upright capsule that fills from the bottom, glowing like the traced line.
-struct LightCapsule: View {
-    let progress: Double
-    let color: Color
-    let width: CGFloat
-    var breathing = false
-    var pulse: Double = 0
-    var rise: Double = 1
-    /// The niyyah's deep orange inside a warm rim.
-    var core = false
-    @State private var shown: Double = -1
-
-    var body: some View {
-        GeometryReader { g in
-            let value = shown < 0 ? progress : shown
-            ZStack(alignment: .bottom) {
-                Capsule().fill(.black.opacity(0.25))
-                Capsule().fill(.white.opacity(0.36))
-                Breathing(active: breathing) {
-                    Capsule()
-                        .fill(core ? Palette.lavaRim : color)
-                        .overlay { if core { Capsule().fill(Palette.lavaCore).padding(width * 0.28) } }
-                        .frame(height: max(width, g.size.height * value))
-                        .shadow(color: color.opacity(0.75), radius: 2.5)
-                        .shadow(color: color.opacity(0.6), radius: 7)
-                }
-                PulseLight(shape: Capsule(), color: color, pulse: pulse)
-                    .frame(height: max(width, g.size.height * rise))
-            }
-        }
-        .frame(width: width)
-        .onAppear { shown = progress }
-        .onChange(of: progress) { _, new in GlowBar.advance(from: shown, to: new, animated: new > shown - 0.5) { shown = $0 } }
     }
 }
 

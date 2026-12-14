@@ -62,7 +62,7 @@ final class Reminders: ObservableObject {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ours)
         }
         guard endingSoon || begins, let settings = HaloSettings.load(from: store.defaults) else { return }
-        let now = Date(), cal = Calendar.current
+        let now = Date(), cal = store.calendar
         // iOS keeps 64 pending: stay under it.
         let days = endingSoon && begins ? 4 : 6
         var requests: [UNNotificationRequest] = []

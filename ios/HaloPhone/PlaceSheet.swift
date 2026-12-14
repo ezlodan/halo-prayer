@@ -38,11 +38,6 @@ struct PlaceSheet: View {
                         Text("Hanafi").tag(Madhab.hanafi)
                     }
                 }
-                Section {
-                    Toggle("Waterfront skyline", isOn: $store.waterfront)
-                } footer: {
-                    Text("Stands the city on calm water that mirrors it.")
-                }
             }
             .scrollContentBackground(.hidden)
             .navigationTitle("Halo")

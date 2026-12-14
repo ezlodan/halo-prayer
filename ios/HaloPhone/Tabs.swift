@@ -57,7 +57,7 @@ struct IslandHalo: View {
         GeometryReader { g in
             let island = Island.rect(width: g.size.width, top: top)
             ZStack(alignment: .top) {
-                NotchView(open: false, island: island, panel: island.size, showPlace: .constant(false))
+                IslandStyleView(island: island)
                     .allowsHitTesting(false)
                 Color.clear
                     .frame(width: island.width + 30, height: island.maxY + 6)
@@ -166,18 +166,21 @@ struct TodayScreen: View {
     }
 
     /// The prayer as the title, the time left large beneath it, as Weather sets its temperature.
+    /// Between midnight and Fajr no prayer is open, so it reads "Fajr in 2h 42m".
     private func hero(t: Date, palette: Palette) -> some View {
+        let held = scrub.isActive || scrub.time != nil
         let window = store.window(at: t)
         let title: String = {
             switch scrub.snapped {
             case .lastThird: return "Last third"
             case .midnight: return "Midnight"
-            default: return window?.title ?? ""
+            default: return window.map { $0.isWaiting && !held ? "\($0.title) in" : $0.title } ?? ""
             }
         }()
         let (big, small) = remaining(t, window: window)
+        let waiting = window?.isWaiting == true
         return VStack(alignment: .leading, spacing: 2) {
-            Text(store.arrival.map { "\($0.title) has begun".uppercased() } ?? "NOW")
+            Text(store.arrival.map { "\($0.title) has begun".uppercased() } ?? (waiting ? "NEXT" : "NOW"))
                 .font(.fit(12, .semibold))
                 .foregroundStyle(.white.opacity(0.65))
             Text(title)
@@ -214,9 +217,8 @@ struct TodayScreen: View {
         if scrub.isActive || scrub.time != nil { return (store.timeString(t), "") }
         guard let window else { return ("", "") }
         let s = max(0, Int(window.end.timeIntervalSince(store.now)))
-        let h = s / 3600, m = (s % 3600) / 60
-        let big = h > 0 ? "\(h)h \(m)m" : "\(max(1, m))m"
-        return (big, window.isWaiting ? "until \(window.kind.title)" : "left")
+        let big = s < 60 ? "1m" : store.countdown(to: window.end)
+        return (big, window.isWaiting ? "" : "left")
     }
 
     /// The sun's path over today's city, full width. Touch and drag to hold the sun.
@@ -243,11 +245,14 @@ struct TodayScreen: View {
 
     /// The day's times, one glass list; the one you're in lit with the accent.
     private func times(_ today: DaySchedule, accent: Color) -> some View {
-        let current = store.window(at: store.now).flatMap { $0.isWaiting ? nil : $0.kind }
+        let window = store.window(at: store.now)
+        let current = window?.kind, waiting = window?.isWaiting == true
+        // Waiting for Fajr, the day ahead is the one that counts, even just before midnight.
+        let day = waiting && store.now > today[.fajr] ? store.tomorrow ?? today : today
         return VStack(spacing: 0) {
             ForEach(Array(PrayerKind.allCases.enumerated()), id: \.element) { i, kind in
                 let on = kind == current
-                let past = today[kind] < store.now && !on
+                let past = !waiting && day[kind] < store.now && !on
                 HStack(spacing: 14) {
                     Image(systemName: kind.symbol)
                         .font(.fit(15, .semibold))
@@ -261,7 +266,7 @@ struct TodayScreen: View {
                         Circle().fill(accent).frame(width: 6, height: 6)
                             .shadow(color: accent, radius: 4)
                     }
-                    Text(store.timeString(today[kind]))
+                    Text(store.timeString(day[kind]))
                         .font(.fit(17, on ? .semibold : .regular, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(past ? 0.6 : 1))

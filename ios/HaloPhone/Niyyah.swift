@@ -14,10 +14,6 @@ struct NiyyahSession: Codable, Equatable {
 /// Niyyah, as on the Mac: setting one up, holding to begin, the one that's running, and its end.
 @MainActor
 final class NiyyahModel: ObservableObject {
-    /// The open notch shows the Niyyah side rather than the prayers.
-    @Published var isShowing = false {
-        didSet { if !isShowing { isEditing = false } }
-    }
     @Published var text = ""
     @Published var isEditing = false
     @Published private(set) var step = 0
@@ -40,7 +36,6 @@ final class NiyyahModel: ObservableObject {
     @Published private(set) var isBlessing = false
     @Published private(set) var burstAt: Date?
     @Published private(set) var pulse = 0.0
-    @Published private(set) var pulseRise = 0.0
     /// The hold lights a new one (rather than ending the one that's running).
     @Published private(set) var holdBegins = true
 
@@ -138,7 +133,6 @@ final class NiyyahModel: ObservableObject {
                     self.finished = s
                     self.session = nil
                     self.isFinishing = false
-                    self.isShowing = true
                 }
                 self.finishedAt = Date()
             }
@@ -147,7 +141,7 @@ final class NiyyahModel: ObservableObject {
 
     func done() {
         Haptics.flip()
-        withAnimation(Motion.standard) { finished = nil; reset(); isShowing = false }
+        withAnimation(Motion.standard) { finished = nil; reset() }
     }
 
     private func reset() { text = ""; step = 0 }
@@ -171,8 +165,7 @@ final class NiyyahModel: ObservableObject {
     }
 
     private func swell() {
-        pulseRise = 0
-        withAnimation(Motion.slow) { pulse = 1; pulseRise = 1 }
+        withAnimation(Motion.slow) { pulse = 1 }
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.slowTime) { [weak self] in
             MainActor.assumeIsolated { withAnimation(Motion.fade) { self?.pulse = 0 } }
         }
@@ -260,6 +253,10 @@ final class NiyyahModel: ObservableObject {
 
 // MARK: - The Niyyah side
 
+enum PanelMetrics {
+    static let header: CGFloat = 42, scene: CGFloat = 150, cards: CGFloat = 57
+}
+
 /// Set a length and an intention, hold to begin, and watch it fill.
 struct NiyyahSide: View {
     @EnvironmentObject var store: PhoneStore
@@ -301,7 +298,7 @@ struct NiyyahSide: View {
                     .animation(Motion.quick, value: niyyah.minutes)
             }
             .frame(height: 26)
-            Text("until \(store.timeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))")
+            Text("until \(store.localTimeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))")
                 .font(HaloType.location)
                 .monospacedDigit()
                 .foregroundStyle(.white.opacity(0.65))

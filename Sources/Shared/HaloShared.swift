@@ -23,6 +23,10 @@ struct HaloSettings: Codable, Equatable {
     var method: String
     var madhab: Int
     var waterfront: Bool
+    /// The place's own time zone. Nil (the Mac, and settings saved before it was kept) means this device's.
+    var timeZone: String? = nil
+
+    var zone: TimeZone { timeZone.flatMap(TimeZone.init(identifier:)) ?? .current }
 
     static func load(from defaults: UserDefaults) -> HaloSettings? {
         defaults.data(forKey: HaloShared.settingsKey).flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
@@ -39,6 +43,8 @@ struct HaloSettings: Codable, Equatable {
         var params = (choice.adhan ?? MethodChoice.recommended(forCountry: country)).params
         params.madhab = Madhab(rawValue: madhab) ?? .shafi
         params.highLatitudeRule = HighLatitudeRule.recommended(for: coords)
-        return DaySchedule(day: Calendar.current.startOfDay(for: date), coordinates: coords, params: params)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return DaySchedule(day: calendar.startOfDay(for: date), coordinates: coords, params: params, zone: zone)
     }
 }
