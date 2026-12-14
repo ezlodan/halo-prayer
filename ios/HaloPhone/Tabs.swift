@@ -146,7 +146,10 @@ struct TodayScreen: View {
             }
             .background(Color.black.ignoresSafeArea())
         }
-        .onAppear { if UserDefaults.standard.bool(forKey: "HaloSettings") { showSettings = true } }   // `-HaloSettings YES`
+        .onAppear {   // `-HaloSettings YES`, `-HaloPlaceSheet YES`
+            if UserDefaults.standard.bool(forKey: "HaloSettings") { showSettings = true }
+            if UserDefaults.standard.bool(forKey: "HaloPlaceSheet") { showPlace = true }
+        }
         .sheet(isPresented: $showPlace) { PlaceSheet().presentationDetents([.medium, .large]) }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
     }

@@ -1,33 +1,30 @@
 # Halo for iPhone
 
-The Mac's open notch, grown from the Dynamic Island. Everything that isn't light is black or
-glass; the hour's sky is the only colour.
+Five tabs under one night sky. The prayer you're in colours it; everything else is glass, stars
+and white type in one rounded face.
 
-- **The notch**: the current prayer and the time left in it, the sun's path over today's city
-  (drag it to scrub the day, hold a card to send the sun there), and seven prayer cards. The
-  Prayer | Niyyah switch sits beside the island, the place on the other side.
-- **Closed styles**: tap the island, swipe the notch up, or scroll, and it closes into the island
-  as **Detailed** (name and time left in wings, a bar under the island), **Minimal** (one line of
-  light traced around the island) or **Tiny** (one capsule of light beside it). A prayer's arrival
-  opens it for 9 s.
-- **Niyyah**: drag the sun for the length, type what the time is for, hold the card to begin.
-- **Sunnah**: the week as seven rings, then a full-width row for each of today's sunnah prayers, no
-  streaks. ⓘ opens why each matters (Quran and hadith, with sources); hold a row for its own.
-- **Tasbih**: Water that takes the colours of the day, iridescent Liquid Glass under a night sky,
-  Ember as molten glass, one large olive, lote or date palm in white silhouette whose leaves come
-  off the branch with each count while it grows fuller, a stalk of wheat that fills a grain at a time
-  (Quran 48:29), or the real moon waxing to full. The liquid leans and sloshes as you tilt.
-- **Qibla**: a drop of liquid, or a lens of clear glass (Glass.metal), that stretches towards Makkah and warms as you face it.
-- **Reminders**: Halo's soft signal 10 and 5 minutes before a prayer's time ends; optionally a
-  note when a prayer begins.
-- **Widgets and Live Activity**: the current prayer on the home and Lock Screen, the Mac's Sunnah
-  widget, and a Live Activity drawn in the chosen island style, with a running niyyah alongside.
+- **Today**: the current prayer and the time left in it, the sun's path over the city (drag it to
+  scrub the day, hold a time to send the sun there), and the day's times, in the place's own time
+  zone. Before Fajr it counts down to Fajr.
+- **Niyyah**: write what the time is for, drag the sun for its length, hold to begin. The hold
+  builds under the finger; holding to end fizzles out.
+- **Tasbih**: clear glass water that rises with each count and leans as you tilt, or the moon
+  waxing to full. 33, 33 and 34, or a free count without end.
+- **Qibla**: a drop of glass among the stars, drawn out to a point towards Makkah, warming as you
+  face it.
+- **Sunnah**: the week as seven rings, then a row for each of today's sunnah prayers, no streaks.
+  Hold a row, or tap ⓘ, for why it matters (Quran and hadith, with sources).
+- **Around the Dynamic Island**: **Detailed** (name and time left in wings, a bar under the
+  island) or **Minimal** (one line of light traced around it).
+- **Settings**: the island, reminders, the Live Activity, and place, method and skyline.
+- **Widgets and Live Activity**: the current prayer on the Home and Lock Screens, the Sunnah tab
+  as a widget, and a Live Activity that shows a running intention in its own words.
 
 Launch arguments for checking: `-HaloTab today|niyyah|tasbih|qibla|sunnah`,
-`-HaloStyle detailed|minimal|tiny`, `-HaloSettings YES`,
-`-HaloTasbih water|frosted|ember|olive|palm|sidr|wheat|moon`, `-HaloDemoTaps N`, `-HaloAutoTap N`
-(counts on, for recording), `-HaloQibla liquid|glass`, `-HaloQiblaTurn <degrees>`,
-`-HaloQiblaSweep <degrees>`, `-HaloNiyyah <minutes elapsed>`, `-HaloArrival YES`.
+`-HaloStyle detailed|minimal`, `-HaloSettings YES`, `-HaloPlaceSheet YES`, `-HaloPlace <city>`, `-HaloHours <ahead>`,
+`-HaloTasbih water|moon`, `-HaloFree YES`, `-HaloDemoTaps N`, `-HaloAutoTap N` (counts on, for
+recording), `-HaloQiblaTurn <degrees>`, `-HaloQiblaSweep <degrees>`,
+`-HaloNiyyah <minutes elapsed>`, `-HaloArrival YES`.
 
 ## Run
 

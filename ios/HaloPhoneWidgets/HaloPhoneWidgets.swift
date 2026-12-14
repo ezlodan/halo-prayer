@@ -444,10 +444,11 @@ struct HaloLiveActivity: Widget {
             } compactLeading: {
                 if s.style == "detailed" {
                     Text(s.intention ?? s.title)
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .lineLimit(1)
+                        // An intention gets two smaller lines, so more of its words are there.
+                        .font(.system(size: s.hasNiyyah ? 11 : 13, weight: .semibold, design: .rounded))
+                        .lineLimit(s.hasNiyyah ? 2 : 1)
                         .foregroundStyle(.white)
-                        .frame(maxWidth: 64)
+                        .frame(maxWidth: 72, alignment: .leading)
                         .padding(.leading, 2)
                 } else {
                     HaloRing(state: s, size: 16)

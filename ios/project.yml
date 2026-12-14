@@ -1,7 +1,7 @@
 # Halo for iPhone: the app with its home screen and lock screen widgets.
 # `cd ios && xcodegen` makes HaloPhone.xcodeproj. It shares the Mac app's prayer maths, palettes,
-# sky, landscape and skylines (../Sources/Shared) and its Sunnah widget views
-# (../Sources/HaloWidget) without changing them.
+# sky, landscape and skylines (../Sources/Shared) and its Sunnah widget's data and tick
+# (../Sources/HaloWidget).
 name: HaloPhone
 options:
   bundleIdPrefix: com.weeklybuild
