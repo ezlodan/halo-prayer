@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2211%22 fill=%22none%22 stroke=%22%23F2A684%22 stroke-width=%224%22/%3E%3C/svg%3E">
 <title>Halo · Prayer, in the corner of your eye</title>
 <meta name="description" content="Halo puts the day's prayers in your MacBook's notch and around your iPhone's Dynamic Island. Try every part of it here, no sign-in.">
 <style>
@@ -402,7 +403,7 @@ body.ios .phoneWrap{padding-bottom:24px}
 @media (min-width:900px){.phoneWrap{grid-template-columns:auto minmax(0,440px);gap:72px;justify-content:center}.pcopy{text-align:left}}
 :is(#heroPhone,.mph){--sf:ui-rounded,"SF Pro Rounded",-apple-system,system-ui;width:393px;height:852px;border-radius:55px;font-family:var(--sf);color:#fff;-webkit-user-select:none;user-select:none;
   box-shadow:0 0 0 1.5px #3a3a3c,0 0 0 11px #0d0d0e,0 0 0 12.5px #2b2b2d,0 50px 140px -30px color-mix(in oklab,var(--skyBot) 55%,transparent)}
-@media (max-width:440px){:is(#heroPhone,.mph){width:100vw;height:min(852px,calc(100svh - 20px));min-height:720px;border-radius:44px;box-shadow:0 0 0 1px #2b2b2d}.phoneWrap{padding:0 0 40px}}
+@media (max-width:440px){:is(#heroPhone,.mph){width:100vw;height:min(852px,calc(100svh - 20px));min-height:720px;border-radius:44px;box-shadow:0 0 0 1px #2b2b2d}.phoneWrap{padding:0 0 40px;width:100vw;margin-inline:calc(50% - 50vw)}.phoneWrap .pcopy{padding:0 20px}}
 :is(#heroPhone,.mph) button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 :is(#heroPhone,.mph) .screens{position:absolute;inset:0}
 :is(#heroPhone,.mph) .scrn{position:absolute;inset:0;overflow:hidden;background:#000;opacity:0;visibility:hidden;transition:opacity .35s var(--ease),visibility 0s .35s}
@@ -2885,7 +2886,7 @@ function make(host,opt={}){
     <div class="mhd"><span class="mloc">${SFI.loc}<span class="pl-name">${PLACE.name}</span><i>${SFI.chev}</i></span><span class="mtg"><button type="button" data-s="prayer">Prayer</button><button type="button" data-s="niyyah">Niyyah</button></span></div>
     <div class="mpr"><div class="mhero"><div class="mrow"><span class="mic"></span><b class="mti"></b><span class="mtr"></span></div><div class="mbar"><i></i><b></b></div></div>
       <div class="mlbl"></div><div class="mcards"></div></div>
-    <div class="mny"><div class="mtop"></div><div class="mstops"></div><div class="mhold" role="button" tabindex="0"><canvas></canvas><div class="mhl"></div></div></div>
+    <div class="mny"><div class="mtop"></div><div class="mstops"></div><div class="mhold" role="button" tabindex="0" aria-label="Hold to begin"><canvas></canvas><div class="mhl"></div></div></div>
     <div class="medge"></div></div>`;
   const mo=$('.mo',host),bg=$('.mbg',mo),gr=$('.mgr',mo),sc=$('.msc',mo),bc=bg.getContext('2d'),gc=gr.getContext('2d'),xc=sc.getContext('2d');
   const st={side:opt.side||'prayer',scrub:null,snapped:null,arrival:null,
