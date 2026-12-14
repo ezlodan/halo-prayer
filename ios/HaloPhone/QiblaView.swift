@@ -11,7 +11,7 @@ final class Compass: NSObject, ObservableObject, CLLocationManagerDelegate {
     override init() {
         super.init()
         manager.delegate = self
-        manager.headingFilter = 1
+        manager.headingFilter = kCLHeadingFilterNone      // the dial needs every degree as it passes
     }
 
     func start() { if CLLocationManager.headingAvailable() { manager.startUpdatingHeading() } }
@@ -25,17 +25,76 @@ final class Compass: NSObject, ObservableObject, CLLocationManagerDelegate {
     nonisolated func locationManagerShouldDisplayHeadingCalibration(_ manager: CLLocationManager) -> Bool { true }
 }
 
-/// The liquid's state between frames: where it leans, how hard, and the haptic pulse's rhythm.
-/// It follows the compass on a spring, so the drop lags, overshoots a touch and settles.
+/// The Qibla's feel: a vault's dial. Every few degrees turned is a click under the thumb, closer
+/// together and a little firmer as you near; landing on the true bearing, the bolt drops home. Then
+/// nothing, until you turn away and it lets go. It answers to where you are, never to the clock.
+struct QiblaDial {
+    enum Event: Equatable { case click(nearness: Double), lock, release }
+
+    private(set) var locked = false
+    /// The mark last clicked past, in degrees from the Qibla.
+    private var mark: Double?
+    private var lastClick = -1.0
+
+    static let lockWithin = 2.0, holdWithin = 4.0
+
+    /// Degrees between marks: coarse far off, fine close to.
+    static func spacing(_ off: Double) -> Double { off <= 10 ? 1 : off <= 30 ? 2 : 5 }
+
+    mutating func turn(to delta: Double, at t: Double) -> Event? {
+        let off = abs(delta)
+        if locked {
+            guard off > Self.holdWithin else { return nil }
+            locked = false
+            (mark, lastClick) = (delta.rounded(), t)
+            return .release
+        }
+        if off <= Self.lockWithin { locked = true; return .lock }
+        let step = Self.spacing(off), here = (delta / step).rounded() * step
+        guard let from = mark else { mark = here; return nil }
+        // A mark is passed only once it's well behind, so a trembling hand doesn't rattle one.
+        var moved = abs(delta - from).truncatingRemainder(dividingBy: 360)
+        if moved > 180 { moved = 360 - moved }
+        guard here != from, moved >= step * 0.7 else { return nil }
+        mark = here
+        // The last mark before the bolt stays quiet, so the clunk lands clean.
+        guard abs(here) > Self.lockWithin else { return nil }
+        guard t - lastClick >= 0.03 else { return nil }      // a fast spin ticks, it doesn't buzz
+        lastClick = t
+        return .click(nearness: 1 - min(off, 90) / 90)
+    }
+}
+
+/// The liquid's state between frames: where it leans and how hard. It follows the compass on a
+/// spring, so the drop lags, overshoots a touch and settles.
 @MainActor
 final class QiblaFluid: ObservableObject {
     private(set) var angle = 0.0          // radians, 0 = straight up the screen
     private(set) var velocity = 0.0
     private(set) var closeness = 0.0      // 0 facing away, 1 facing the Kaaba
-    private(set) var aligned = false
+    /// The dial has seated on the Qibla.
+    @Published private(set) var locked = false
+    private var dial = QiblaDial()
+    private var lockedAt = -10.0
     private var last: Double?
-    private var lastPulse = 0.0
-    var feels = true
+
+    /// The heading moved: feel what the dial does.
+    func turn(to delta: Double) {
+        let t = Date().timeIntervalSinceReferenceDate
+        guard let event = dial.turn(to: delta, at: t) else { return }
+        switch event {
+        case .click(let nearness): Haptics.dialClick(nearness)
+        case .lock: lockedAt = t; Haptics.dialLock()
+        case .release: Haptics.dialRelease()
+        }
+        if locked != dial.locked { locked = dial.locked }
+    }
+
+    /// As the dial seats, the drop gives with it: a small swell that dies away.
+    func settle(at t: Double) -> Double {
+        let s = t - lockedAt
+        return s < 0 || s > 1 ? 0 : 0.11 * exp(-7 * s) * sin(22 * s)
+    }
 
     func step(to t: Double, delta: Double?) {
         let dt = min(1.0 / 20, max(0, t - (last ?? t)))
@@ -49,24 +108,12 @@ final class QiblaFluid: ObservableObject {
         angle += velocity * dt
         let c = 1 - abs(delta) / 180
         closeness += (c - closeness) * min(1, dt * 6)
-
-        guard feels else { return }
-        if abs(delta) <= 3 {
-            if !aligned { aligned = true; lastPulse = t; Haptics.signal(strong: true) }
-            else if t - lastPulse > 1.6 { lastPulse = t; Haptics.qibla(0.55) }   // a slow heartbeat while you hold it
-            return
-        }
-        if abs(delta) > 6 { aligned = false }
-        // As Find My: pulses come quicker and land harder as you turn towards it.
-        let k = pow(closeness, 2.2)
-        let interval = 0.95 - 0.86 * k
-        if t - lastPulse > interval { lastPulse = t; Haptics.qibla(closeness) }
     }
 }
 
-/// Qibla, as Find My finds an item: a drop of clear glass among the stars, drawn out to a point
-/// towards the Kaaba, trailing a little as you turn. Its point warms from blue to amber, and pulses
-/// quicken and strengthen, as you come to face it.
+/// Qibla, as Find My finds an item: a drop of clear glass among the stars, round while you face
+/// away, growing softly towards the Kaaba as you turn to it. That side warms from blue to amber, and the
+/// turn clicks like a vault's dial until it drops into place.
 struct QiblaScreen: View {
     @EnvironmentObject var store: PhoneStore
     @StateObject private var compass = Compass()
@@ -103,10 +150,10 @@ struct QiblaScreen: View {
                     let t = tl.date.timeIntervalSinceReferenceDate
                     let _ = fluid.step(to: t, delta: delta)
                     let c = bearing == nil ? 0 : fluid.closeness
-                    let drop = QiblaDrop(area: dropArea, angle: fluid.angle, closeness: c)
+                    let drop = QiblaDrop(area: dropArea, angle: fluid.angle, closeness: c, settle: fluid.settle(at: t))
                     StarSky(palette: palette, t: t, heading: heading)
                         .layerEffect(ShaderLibrary.qiblaLens(
-                            .float2(drop.centre), .float(drop.R), .float(fluid.angle), .float(drop.tip), .float(drop.reach),
+                            .float2(drop.centre), .float(drop.R), .float(fluid.angle), .float(drop.grow),
                             .float(max(-0.22, min(0.22, -fluid.velocity * 0.09))), .float(t.truncatingRemainder(dividingBy: 3600)),
                             .float(c), .color(QiblaColour.at(c))),
                             maxSampleOffset: CGSize(width: 120, height: 120), isEnabled: dropArea.width > 0)
@@ -145,6 +192,7 @@ struct QiblaScreen: View {
             demo()
         }
         .onDisappear { visible = false; compass.stop() }
+        .onChange(of: delta) { _, d in if visible, let d { fluid.turn(to: d) } }
     }
 
     /// As Find My: a small label and the place as the title.
@@ -168,7 +216,7 @@ struct QiblaScreen: View {
         VStack(alignment: .center, spacing: 4) {
             if let delta {
                 let a = Int(abs(delta).rounded())
-                let facing = abs(delta) <= 3
+                let facing = fluid.locked
                 // Two lines either way, so the drop above never shifts as the words change.
                 VStack(spacing: 0) {
                     Text(facing ? "Ahead" : "\(a)°")
@@ -199,7 +247,7 @@ struct QiblaScreen: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
-        .animation(Motion.standard, value: delta.map { abs($0) <= 3 })
+        .animation(Motion.standard, value: fluid.locked)
         .accessibilityElement(children: .combine)
     }
 
@@ -244,18 +292,17 @@ enum QiblaColour {
     }
 }
 
-/// The drop's measures. It always points: short and full while you face away, drawn out long and
-/// fine as you turn to the Kaaba. Its whole length stays balanced in the middle of the screen.
+/// The drop's measures. Facing away it's a circle; turning to the Kaaba, it grows that way little
+/// by little, and gives up a touch of its size to do it. It stays balanced in the middle.
 struct QiblaDrop {
     let centre: CGPoint
-    let R, tip, reach: CGFloat
+    let R, grow: CGFloat
 
-    init(area: CGRect, angle: Double, closeness c: Double) {
-        let pull = CGFloat(pow(c, 1.8))
-        R = min(area.width, area.height) * (0.215 - 0.02 * pull)
-        tip = R * (0.24 - 0.06 * pull)
-        reach = R * (1.28 + 0.72 * pull)
-        let back = (reach + tip - R) / 2
+    init(area: CGRect, angle: Double, closeness c: Double, settle: Double) {
+        let x = min(1, max(0, (c - 0.3) / 0.7))
+        grow = CGFloat(0.58 * pow(x * x * (3 - 2 * x), 1.35) + settle)
+        R = min(area.width, area.height) * (0.235 - 0.05 * grow)
+        let back = R * grow / 2
         centre = CGPoint(x: area.midX - sin(angle) * back, y: area.midY + cos(angle) * back)
     }
 }

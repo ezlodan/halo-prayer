@@ -13,7 +13,7 @@ static float grain(float2 p) { return (fract(sin(dot(floor(p * 3.0), float2(12.9
 /// Looks through the glass at `pos`. `seen` is where the flat middle looks (already magnified),
 /// `out` the unit normal pointing out of the glass, `depth` how far inside the edge we are (pt).
 static half3 throughGlass(SwiftUI::Layer sky, float2 seen, float2 out, float depth,
-                          float bevel, float bend) {
+                          float bevel, float bend, float glint = 1.0) {
     float x = saturate(1.0 - depth / bevel);
     float k = 1.0 - sqrt(max(0.0, 1.0 - x * x));            // a quarter-round bevel
     float2 push = -out * bend * k;
@@ -23,6 +23,7 @@ static half3 throughGlass(SwiftUI::Layer sky, float2 seen, float2 out, float dep
     const float2 light = normalize(float2(0.5, -0.86));     // over the top right
     float facing = dot(out, light);
     float lit = 0.16 + 0.84 * pow(max(facing, 0.0), 3.0) + 0.42 * pow(max(-facing, 0.0), 4.0);
+    lit *= glint;
     // The glass turns a shade darker before the edge, which is what gives it thickness.
     col *= half(1.0 - 0.22 * x * x * (1.0 - 0.6 * lit));
     // Light carried inside the bevel, then the crisp line at the edge, thicker where it's lit.
@@ -32,53 +33,51 @@ static half3 throughGlass(SwiftUI::Layer sky, float2 seen, float2 out, float dep
     return col + edge * half(line * (0.12 + 0.88 * lit));
 }
 
-/// The Qibla drop's edge: a round body drawn out along +y to one small rounded point, as a drop is
-/// drawn towards a magnet. Distance in points, negative inside. `sway` trails the point behind a turn.
-static float pointer(float2 p, float R, float tip, float reach, float sway, float t) {
-    float along = saturate(p.y / reach);
-    p.x -= sway * reach * along * along;
-    float turn = atan2(p.x, p.y);
-    float ripple = R * (0.014 * sin(3.0 * turn + t * 0.9) + 0.009 * sin(5.0 * turn - t * 1.3)) * (1.0 - along);
-    p.x = abs(p.x);
-    // A slim horn rises out of the round body and the two flow together, so the sides sweep in.
-    float foot = R * 0.90, b = (foot - tip) / reach, a = sqrt(max(0.0, 1.0 - b * b)), k = dot(p, float2(-b, a));
-    float horn = k < 0.0 ? length(p) - foot : k > a * reach ? length(p - float2(0.0, reach)) - tip : dot(p, float2(a, b)) - foot;
-    float body = length(p) - R, melt = R * 0.42, w = saturate(0.5 + 0.5 * (horn - body) / melt);
-    float d = mix(horn, body, w) - melt * w * (1.0 - w);
-    // Drawn in a little along its sides, most halfway to the point.
-    return d + R * 0.028 * sin(M_PI_F * along) * sin(M_PI_F * along) * step(0.0, p.y) - ripple;
+/// The Qibla drop's edge: a circle at rest, which grows a soft rounded lobe along +y as `grow` goes
+/// from 0 towards 0.6. One curve all the way round, so nothing joins or creases. It breathes a
+/// little, and `sway` trails the lobe behind a turn. Distance in points, negative inside.
+static float living(float2 p, float R, float grow, float sway, float t) {
+    float along = saturate(p.y / R);
+    p.x -= sway * grow * 2.0 * R * along * along;
+    float turn = atan2(p.x, p.y), h = 0.5 + 0.5 * cos(turn);
+    // Broad at first, then finer as it reaches.
+    float n = mix(3.0, 12.0, saturate(grow / 0.6)), lobe = pow(max(h, 1e-4), n);
+    float reach = grow * (1.0 + 0.05 * sin(t * 1.5));
+    float still = 0.010 * sin(2.0 * turn + t * 0.7) + 0.007 * sin(3.0 * turn - t * 1.1);
+    float r = R * (1.0 + reach * lobe + still);
+    float slope = -0.5 * n * R * reach * sin(turn) * lobe / max(h, 1e-2) / r;
+    return (length(p) - r) / sqrt(1.0 + slope * slope);
 }
 
-/// The Qibla drop: one lens of clear glass over the stars, pointing at `angle` (0 is up the screen,
-/// clockwise). A soft light gathers in its point as you face the Kaaba.
-[[ stitchable ]] half4 qiblaLens(float2 pos, SwiftUI::Layer layer, float2 centre, float R, float angle, float tip,
-                                 float reach, float sway, float t, float close, half4 light) {
+/// The Qibla drop: one lens of clear glass over the stars, growing towards `angle` (0 is up the
+/// screen, clockwise). A soft light gathers on that side as you face the Kaaba.
+[[ stitchable ]] half4 qiblaLens(float2 pos, SwiftUI::Layer layer, float2 centre, float R, float angle, float grow,
+                                 float sway, float t, float close, half4 light) {
     const float2 to = float2(sin(angle), -cos(angle)), side = float2(-to.y, to.x);
     float2 d = pos - centre, p = float2(dot(d, side), dot(d, to));
-    float depth = -pointer(p, R, tip, reach, sway, t);
+    float depth = -living(p, R, grow, sway, t);
     half3 sky = layer.sample(pos).rgb + half(grain(pos));
     // The light it gives off once you're facing the right way.
     half warm = half(close * close * close);
     sky += light.rgb * warm * 0.30h * half(exp(min(depth, 0.0) / (R * 0.42)));
     if (depth < -1.0) return half4(sky, 1.0h);
 
-    float2 g = float2(pointer(p + float2(0.5, 0), R, tip, reach, sway, t) - pointer(p - float2(0.5, 0), R, tip, reach, sway, t),
-                      pointer(p + float2(0, 0.5), R, tip, reach, sway, t) - pointer(p - float2(0, 0.5), R, tip, reach, sway, t));
+    float2 g = float2(living(p + float2(0.5, 0), R, grow, sway, t) - living(p - float2(0.5, 0), R, grow, sway, t),
+                      living(p + float2(0, 0.5), R, grow, sway, t) - living(p - float2(0, 0.5), R, grow, sway, t));
     float2 out = normalize(g + float2(0.0, 1e-5));
-    // The bevel is never wider than the drop is there, so it closes over the point without a crease.
-    float bevel = min(R * 0.42, mix(R, tip, smoothstep(0.0, 1.0, p.y / reach)) * 0.98);
-    half3 col = throughGlass(layer, centre + d * 0.84, side * out.x + to * out.y, max(depth, 0.0), bevel, bevel * 0.9);
-    float from = length(p - float2(sway * reach, reach)) / (R * 0.95);
+    half3 col = throughGlass(layer, centre + d * 0.84, side * out.x + to * out.y, max(depth, 0.0), R * 0.42, R * 0.38);
+    float from = length(p - float2(sway * grow * 2.0 * R, R * (0.92 + grow))) / (R * 0.95);
     col += light.rgb * (0.24h + 0.5h * warm) * half(exp(-from * from)) + light.rgb * 0.035h;
     return half4(mix(sky, min(col, half3(1.0h)), half(smoothstep(-0.6, 0.6, depth))), 1.0h);
 }
 
-/// The tasbih's water and its falling drops, as one body of clear glass over the stars, tinted by
-/// `near` just under its surface and `deep` at its foot. `heights`
+/// The tasbih's water and its falling drops: the Qibla drop's own glass, filling the screen from
+/// below. The same light gathers under its surface, and glows over it as the count nears its end
+/// (`close`). `heights`
 /// is the surface across the width; `drops` holds x, y, radius for each bead. Beads join the
 /// surface through a smooth neck as they land.
 [[ stitchable ]] half4 tasbihGlass(float2 pos, SwiftUI::Layer layer, float2 size, device const float *heights, int count,
-                                   device const float *drops, int dropCount, half4 near, half4 deep) {
+                                   device const float *drops, int dropCount, float close, half4 light) {
     struct Field {
         static float at(float2 p, float2 size, device const float *h, int n, device const float *d, int m) {
             float f = clamp(p.x / size.x, 0.0, 1.0) * float(n - 1);
@@ -98,7 +97,9 @@ static float pointer(float2 p, float R, float tip, float reach, float sway, floa
         }
     };
     float depth = Field::at(pos, size, heights, count, drops, dropCount);
+    half warm = half(close * close * close);
     half4 behind = half4(layer.sample(pos).rgb + half(grain(pos)), 1.0h);
+    behind.rgb += light.rgb * warm * 0.22h * half(exp(min(depth, 0.0) / 34.0));
     if (depth < -1.0) return behind;
     float2 g = float2(Field::at(pos + float2(1, 0), size, heights, count, drops, dropCount) - Field::at(pos - float2(1, 0), size, heights, count, drops, dropCount),
                       Field::at(pos + float2(0, 1), size, heights, count, drops, dropCount) - Field::at(pos - float2(0, 1), size, heights, count, drops, dropCount)) / 2.0;
@@ -113,10 +114,13 @@ static float pointer(float2 p, float R, float tip, float reach, float sway, floa
         if (r > 0.0 && length(pos - float2(drops[k], drops[k + 1])) < r + 1.0) { bevel = r; bend = r * 1.7; }
     }
     float2 mid = float2(size.x * 0.5, pos.y + 18.0);
-    half3 col = throughGlass(layer, mix(pos, mid, 0.1), out, max(depth, 0.0), bevel, bend);
-    // The water's own colour: light at the surface, sinking into its depth.
-    half sunk = half(exp(-max(depth, 0.0) / 190.0));
-    col += mix(deep.rgb * 0.62h, near.rgb * 0.5h, sunk) + half(grain(pos));
+    // The light catches a surface this wide in one place, and lets go towards the sides.
+    float at = (pos.x / size.x - 0.66) / 0.34, glint = 0.22 + 0.78 * exp(-at * at);
+    half3 col = throughGlass(layer, mix(pos, mid, 0.1), out, max(depth, 0.0), bevel, bend, bevel < 40.0 ? 1.0 : glint);
+    // And its own light pools there, as it does in the drop's near side.
+    float wide = (pos.x / size.x - 0.6) / 0.42, from = depth / 84.0;
+    half pool = half((0.3 + 0.7 * exp(-wide * wide)) * exp(-from * from));
+    col += light.rgb * ((0.24h + 0.28h * warm) * pool + 0.035h) + half(grain(pos));
     return mix(behind, half4(min(col, half3(1.0h)), 1.0h), half(smoothstep(-0.6, 0.6, depth)));
 }
 

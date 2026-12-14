@@ -270,7 +270,7 @@ struct NiyyahScreen: View {
                     .transition(.opacity)
                     if let today = store.today {
                         scene(today, width: g.size.width)
-                            .frame(minHeight: 190, maxHeight: .infinity)
+                            .frame(minHeight: 170, maxHeight: .infinity)
                             .padding(.top, 8)
                     } else {
                         Spacer(minLength: 0)
@@ -294,9 +294,13 @@ struct NiyyahScreen: View {
 
     /// The hour's stars, warming to candlelight as the intention catches.
     private var sky: some View {
-        ZStack {
+        let warm = Palette.niyyah.skyBottom.color
+        return ZStack {
             HaloSky()
-            LinearGradient(colors: [.black.opacity(0), Palette.niyyah.skyBottom.color.opacity(0.5)], startPoint: .top, endPoint: .bottom)
+            // Brightest behind the city, where the candle is, and gone again by the foot of the screen.
+            LinearGradient(stops: [.init(color: warm.opacity(0), location: 0), .init(color: warm.opacity(0.1), location: 0.3),
+                                   .init(color: warm.opacity(0.5), location: 0.7), .init(color: warm.opacity(0.12), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
                 .opacity(niyyah.warmth)
         }
         .ignoresSafeArea()
@@ -389,10 +393,11 @@ struct NiyyahScreen: View {
         }
     }
 
-    /// The candle's arc over the sleeping city, as tall as the screen has room for.
+    /// The candle's arc over the sleeping city, standing low in the room.
     private func scene(_ today: DaySchedule, width: CGFloat) -> some View {
         GeometryReader { geo in
-            let size = CGSize(width: geo.size.width - 24, height: min(geo.size.height, 330))
+            // Today's own proportions: a low arc, wide and calm, with the sky left open above it.
+            let size = CGSize(width: geo.size.width - 24, height: 158)
             let heat = niyyah.heat
             ZStack(alignment: .top) {
                 RadialGradient(colors: [Color(hex: 0xFFC068), Color(hex: 0xFF7A22).opacity(0.55),
@@ -407,7 +412,7 @@ struct NiyyahScreen: View {
                     .allowsHitTesting(false)
                 SceneGround(palette: store.steadyPalette, schedule: today, size: size,
                             orbX: NiyyahArc.point(niyyah.sun(at: store.now), size).x, orbAbove: true,
-                            candle: 1, warmth: niyyah.warmth)
+                            candle: niyyah.warmth, warmth: niyyah.warmth, sleeps: true)
                     .mask {
                         // Wider than the scene: the city runs past both screen edges, so only its foot fades.
                         LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.72),
@@ -495,7 +500,7 @@ private struct HoldToBegin: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HaloCorner.large, style: .continuous)
         ZStack {
-            GlassSurface(shape: shape, tint: Palette.niyyah.accentColor)
+            GlassSurface(shape: shape)
             if niyyah.level > 0 {
                 TimelineView(.animation(paused: !niyyah.isFlowing)) { tl in
                     let time = tl.date.timeIntervalSinceReferenceDate
@@ -530,13 +535,15 @@ private struct HoldToEnd: View {
             .padding(.horizontal, 26)
             .frame(minHeight: 48)
             .background(alignment: .leading) {
-                GeometryReader { g in
-                    Palette.niyyah.accentColor.opacity(0.55)
-                        .frame(width: g.size.width * niyyah.level)
-                        .opacity(ending ? 1 : 0)
-                        .animation(Motion.quick, value: ending)
-                }
-                .clipShape(Capsule())
+                // Embers, with no edge: the light draws back to one side and dies there.
+                let l = niyyah.level, ember = Palette.niyyah.accentColor
+                LinearGradient(stops: [.init(color: ember.opacity(0.6 * min(1, l * 1.6)), location: 0),
+                                       .init(color: ember.opacity(0.42 * l), location: max(0.01, l * 0.7)),
+                                       .init(color: ember.opacity(0), location: min(1, max(0.02, l * 1.25)))],
+                               startPoint: .leading, endPoint: .trailing)
+                    .opacity(ending ? 1 : 0)
+                    .animation(Motion.quick, value: ending)
+                    .clipShape(Capsule())
             }
             .background(GlassCapsule())
             .holds(niyyah, armed: $armed)

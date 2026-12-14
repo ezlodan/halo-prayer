@@ -81,6 +81,8 @@ struct SceneGround: View, Animatable {
     let orbAbove: Bool
     var candle: Double
     var warmth: Double
+    /// The niyyah's city: asleep until an intention wakes its windows.
+    var sleeps = false
 
     nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<Double, Double>> {
         get { AnimatablePair(orbX, AnimatablePair(candle, warmth)) }
@@ -94,7 +96,7 @@ struct SceneGround: View, Animatable {
         Landscape(palette: palette.mix(.niyyah(warmth: warmth), candle),
                   seed: UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400))),
                   horizon: rise, city: store.skylineCity, orbX: orbX + 20, orbAbove: orbAbove, waterfront: true,
-                  wake: warmth, wakeAlpha: candle)
+                  wake: warmth, wakeAlpha: sleeps ? 1 : candle)
             // One skyline fades into another, as on the Mac.
             .id(store.skylineCity?.id)
             .transition(.opacity)

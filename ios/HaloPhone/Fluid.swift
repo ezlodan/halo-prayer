@@ -118,15 +118,6 @@ struct Fluid {
     }
 
     private static let day: [Palette] = [.fajr, .sunrise, .morning, .dhuhr, .asr, .maghrib, .isha]
-
-    /// The water takes the colours of the day as it fills, dawn to night: its light just under the
-    /// surface, and its depth.
-    func colours() -> (near: RGB, deep: RGB) {
-        let x = model.growth(at: t) * Double(Self.day.count - 1)
-        let i = min(Self.day.count - 2, Int(x))
-        let p = Self.day[i].mix(Self.day[i + 1], x - Double(i))
-        return (RGB(0x3FA9D6).mix(p.accent, 0.22), RGB(0x0B4C74).mix(p.skyBottom, 0.18))
-    }
 }
 
 /// The water and its falling drops as one body of clear glass (Glass.metal), bending the stars
@@ -143,8 +134,12 @@ struct FluidLayer: View {
     }
 
     private func glass(_ surface: (CGFloat) -> CGFloat) -> Shader {
-        let t = fluid.t, w = fluid.size.width, c = fluid.colours()
-        let heights = (0...80).map { Float(surface(CGFloat($0) / 80 * w)) }
+        let t = fluid.t, w = fluid.size.width, full = fluid.model.growth(at: t)
+        // Never quite still, like the Qibla drop.
+        let heights = (0...80).map { i in
+            let u = Double(i) / 80
+            return Float(surface(CGFloat(u) * w)) + Float(2.4 * sin(u * 4.2 - t * 0.8) + 1.3 * sin(u * 7.4 + t * 1.1))
+        }
         var beads: [Float] = []
         // A bead stays a moment after it meets the surface, so the two join before it's gone.
         for d in fluid.model.drops.suffix(16) where t >= d.tapped && t < d.lands + 0.1 {
@@ -153,6 +148,6 @@ struct FluidLayer: View {
         }
         if beads.isEmpty { beads = [0, 0, 0] }
         return ShaderLibrary.tasbihGlass(.float2(fluid.size), .floatArray(heights), .floatArray(beads),
-                                         .color(c.near.color), .color(c.deep.color))
+                                         .float(full), .color(QiblaColour.at(full)))
     }
 }

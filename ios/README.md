@@ -10,8 +10,9 @@ and white type in one rounded face.
   builds under the finger; holding to end fizzles out.
 - **Tasbih**: clear glass water that rises with each count and leans as you tilt, or the moon
   waxing to full. 33, 33 and 34, or a free count without end.
-- **Qibla**: a drop of glass among the stars, drawn out to a point towards Makkah, warming as you
-  face it.
+- **Qibla**: a drop of glass among the stars, round facing away and growing towards Makkah, warming as you
+  face it. Turning feels like a vault's dial: a click every 5°, 2° within 30° and 1° within 10°, a heavy
+  clunk as it lands within 2°, silence while you hold it, and a soft release past 4°.
 - **Sunnah**: the week as seven rings, then a row for each of today's sunnah prayers, no streaks.
   Hold a row, or tap ⓘ, for why it matters (Quran and hadith, with sources).
 - **Around the Dynamic Island**: **Detailed** (name and time left in wings, a bar under the
@@ -23,7 +24,7 @@ and white type in one rounded face.
 Launch arguments for checking: `-HaloTab today|niyyah|tasbih|qibla|sunnah`,
 `-HaloStyle detailed|minimal`, `-HaloSettings YES`, `-HaloPlaceSheet YES`, `-HaloPlace <city>`, `-HaloHours <ahead>`,
 `-HaloTasbih water|moon`, `-HaloFree YES`, `-HaloDemoTaps N`, `-HaloAutoTap N` (counts on, for
-recording), `-HaloQiblaTurn <degrees>`, `-HaloQiblaSweep <degrees>`,
+recording), `-HaloQiblaTurn <degrees>`, `-HaloQiblaSweep <degrees>`, `-HaloHapticLog YES`,
 `-HaloNiyyah <minutes elapsed>`, `-HaloArrival YES`.
 
 ## Run

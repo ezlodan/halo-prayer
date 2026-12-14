@@ -20,6 +20,15 @@ enum Dhikr: Int, CaseIterable {
         }
     }
 
+    /// How the Arabic is said, sound by sound.
+    var transliteration: String {
+        switch self {
+        case .subhanallah: "Subḥāna-llāh"
+        case .alhamdulillah: "Al-ḥamdu li-llāh"
+        case .allahuAkbar: "Allāhu akbar"
+        }
+    }
+
     var target: Int { self == .allahuAkbar ? 34 : 33 }
 }
 
@@ -144,6 +153,7 @@ final class TasbihModel: ObservableObject {
 /// under the words as you count, leans and sloshes as you tilt the phone, and every drop sends
 /// real ripples across it. Or the moon waxes.
 struct TasbihScreen: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject var store: PhoneStore
     @EnvironmentObject var model: TasbihModel
     @StateObject private var tilt = Tilt()
@@ -308,10 +318,15 @@ struct TasbihScreen: View {
             if model.mode == .afterSalah {
                 Phrase(id: model.dhikr, alignment: .center) {
                     // Apple's own Arabic, with the room above and below that its marks need.
-                    Text(model.dhikr.arabic)
-                        .font(.fit(34, .medium, design: .default))
-                        .foregroundStyle(.white)
-                        .padding(.vertical, 6)
+                    VStack(spacing: 0) {
+                        Text(model.dhikr.arabic)
+                            .font(.fit(34, .medium, design: .default))
+                            .foregroundStyle(.white)
+                            .padding(.vertical, 6)
+                        Text(model.dhikr.transliteration)
+                            .font(.fit(17, .medium))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
                 }
             }
             Text(model.finished ? "100" : "\(model.count)")
@@ -328,19 +343,22 @@ struct TasbihScreen: View {
                     .contentTransition(.opacity)
                     .padding(.top, -4)
             }
-            Phrase(id: style, alignment: .center) {
-                VStack(spacing: 3) {
-                    Text(style.note.text)
-                        .font(.fit(13, .medium))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(style.note.source)
-                        .font(.fit(12, .regular))
-                        .foregroundStyle(.white.opacity(0.6))
+            // At the largest text sizes the count needs the room.
+            if typeSize < .xxLarge {
+                Phrase(id: style, alignment: .center) {
+                    VStack(spacing: 3) {
+                        Text(style.note.text)
+                            .font(.fit(13, .medium))
+                            .foregroundStyle(.white.opacity(0.7))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(style.note.source)
+                            .font(.fit(12, .regular))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
                 }
+                .padding(.top, 20)
             }
-            .padding(.top, 20)
         }
         .frame(maxWidth: .infinity)
         .shadow(color: .black.opacity(0.3), radius: 6)

@@ -1,4 +1,5 @@
 import CoreHaptics
+import os
 import UIKit
 
 /// Every haptic Halo plays, by the Mac's names. The Mac's trackpad waveforms map onto the
@@ -78,11 +79,19 @@ enum Haptics {
         Engine.shared.play(events)
     }
 
-    /// Finding the Qibla, as Find My finds an item: one pulse, heavier and sharper the closer you face.
-    static func qibla(_ closeness: Double) {
-        let c = Float(max(0, min(1, closeness)))
-        Engine.shared.play([Engine.tap(0, 0.25 + 0.75 * c * c, 0.2 + 0.6 * c)])
+    // The Qibla's dial (QiblaDial says when).
+
+    /// One mark passing: crisp and light, a little firmer the nearer the Qibla.
+    static func dialClick(_ nearness: Double) {
+        let k = Float(max(0, min(1, nearness)))
+        Engine.shared.play([Engine.tap(0, 0.28 + 0.3 * k, 0.95 - 0.1 * k)], "click")
     }
+    /// The bolt dropping home: one heavy, low clunk and the second, shorter thud of it seating.
+    static func dialLock() {
+        Engine.shared.play([Engine.tap(0, 1, 0.25), Engine.tap(0.075, 0.65, 0.12)], "lock")
+    }
+    /// Turned away: it lets go.
+    static func dialRelease() { Engine.shared.play([Engine.tap(0, 0.4, 0.5)], "release") }
 
     /// One drop landing in the tasbih's water: firmer as the round fills.
     static func droplet(progress: Double) {
@@ -163,7 +172,17 @@ private final class Engine {
         holding = nil
     }
 
-    func play(_ events: [CHHapticEvent]) {
+    /// `-HaloHapticLog YES` writes each one to the log, for a simulator that can't be felt.
+    private static let logs = UserDefaults.standard.bool(forKey: "HaloHapticLog")
+    private static let log = Logger(subsystem: "com.weeklybuild.halo.phone", category: "haptics")
+
+    func play(_ events: [CHHapticEvent], _ name: String = "tap") {
+        if Self.logs {
+            let felt = events.map { e in
+                String(format: "%.3f s i%.2f s%.2f", e.relativeTime, e.eventParameters[0].value, e.eventParameters[1].value)
+            }.joined(separator: " + ")
+            Self.log.notice("\(name, privacy: .public): \(felt, privacy: .public)")
+        }
         guard let engine, let pattern = try? CHHapticPattern(events: events, parameters: []) else {
             fallback.impactOccurred(intensity: CGFloat(events.first?.eventParameters.first?.value ?? 0.6))
             return
