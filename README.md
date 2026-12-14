@@ -36,3 +36,7 @@ Calculated on-device with [adhan-swift](https://github.com/batoulapps/adhan-swif
 - **Method:** “Automatic” picks the authority most used in your country (ISNA in North America, Umm al-Qura in Saudi Arabia, Egyptian, Karachi, Diyanet, MUIS, etc.; Muslim World League elsewhere). Any method can be chosen by hand.
 - **High latitudes:** the recommended high-latitude rule is applied automatically.
 - **Location:** Location Services, with a “Choose City…” fallback.
+
+## Licence
+
+Copyright © 2026 iz (ezlodan). All rights reserved. This code is shared for viewing and evaluation only, including buildathon judging. It may not be copied, modified, distributed or used without written permission. See [LICENSE](LICENSE).
