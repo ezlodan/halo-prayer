@@ -339,12 +339,14 @@ struct TasbihScreen: View {
                 Text(style.note.text)
                     .font(.fit(13, .medium))
                     .foregroundStyle(.white.opacity(0.7))
-                    .minimumScaleFactor(0.85)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 8)
                 Text(style.note.source)
                     .font(.fit(12, .regular))
                     .foregroundStyle(.white.opacity(0.6))
             }
-            .lineLimit(1)
             .padding(.top, 6)
         }
         .frame(maxWidth: .infinity)

@@ -111,8 +111,8 @@ struct SunnahSection: View {
                     Text(item.moment)
                         .font(.fit(13, .regular))
                         .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
@@ -121,6 +121,7 @@ struct SunnahSection: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .frame(minHeight: 61)
             .background(accent.opacity(done ? 0.12 : 0))
             .contentShape(Rectangle())
