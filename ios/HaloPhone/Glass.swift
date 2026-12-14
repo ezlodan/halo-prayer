@@ -73,30 +73,8 @@ extension Font {
 }
 
 enum HaloType {
-    static let display = Font.system(size: 23, weight: .bold, design: .rounded)
     static var title: Font { .fit(16, .semibold) }
     static var body: Font { .fit(13, .medium) }
     static let wing = Font.system(size: 11.5, weight: .semibold, design: .rounded)
-    static let label = Font.system(size: 11, weight: .semibold, design: .rounded)
-    static let location = Font.system(size: 11, weight: .medium, design: .rounded)
-    static var caption: Font { .fit(11, .medium) }
-    static let segment = Font.system(size: 10.5, weight: .semibold, design: .rounded)
     static var eyebrow: Font { .fit(12, .semibold) }
-}
-
-/// A section's quiet label on black: uppercased, tracked.
-struct Eyebrow: View {
-    let text: String
-    var trailing: String? = nil
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(text.uppercased()).font(HaloType.eyebrow).tracking(0.8).foregroundStyle(.white.opacity(0.6))
-            Spacer()
-            if let trailing {
-                Text(trailing).font(HaloType.body).monospacedDigit().foregroundStyle(.white.opacity(0.7))
-                    .contentTransition(.numericText())
-            }
-        }
-        .padding(.horizontal, 4)
-    }
 }

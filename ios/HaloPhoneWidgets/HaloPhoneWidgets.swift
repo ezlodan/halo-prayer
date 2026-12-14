@@ -14,7 +14,7 @@ struct HaloPhoneWidgets: WidgetBundle {
 /// Shared settings, or nil until the app has a place.
 private func loadSettings() -> HaloSettings? { HaloShared.defaults.flatMap(HaloSettings.load) }
 
-// MARK: - Sunnah (the Mac widget's own design, at iPhone sizes)
+// MARK: - Sunnah (the Sunnah tab, at widget size)
 
 struct PhoneSunnahWidget: Widget {
     var body: some WidgetConfiguration {
@@ -54,26 +54,118 @@ struct SunnahProvider: TimelineProvider {
     }
 }
 
+/// The same words, rings and rows as the Sunnah tab, under the same stars. A row ticks in place.
 struct SunnahEntryView: View {
     @Environment(\.widgetFamily) private var family
     let entry: SunnahEntry
 
     var body: some View {
         if let data = entry.data {
-            GeometryReader { g in widget(data, g.size) }
-                .containerBackground(for: .widget) { GeometryReader { g in widget(data, g.size).background } }
+            let accent = data.palette.accentColor
+            Group {
+                switch family {
+                case .systemSmall: small(data, accent)
+                case .systemMedium: medium(data, accent)
+                default: large(data, accent)
+                }
+            }
+            .foregroundStyle(.white)
+            .containerBackground(for: .widget) {
+                StarSky(palette: data.palette, count: family == .systemLarge ? 150 : 70)
+            }
         } else {
             EmptyWidget()
         }
     }
 
-    private func widget(_ data: WidgetSnapshot, _ points: CGSize) -> HaloWidget {
-        let size: HaloWidget.Size = switch family {
-        case .systemSmall: .small
-        case .systemMedium: .medium
-        default: .large
+    private func title(_ data: WidgetSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(SunnahWords.progress(data.done, of: data.total))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.7))
+            Text("Today").font(.system(size: 22, weight: .bold, design: .rounded))
         }
-        return HaloWidget(size: size, data: data, points: points)
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+    }
+
+    /// The next ones to pray, in the day's order; when they run out, the last ones prayed.
+    private func next(_ data: WidgetSnapshot, _ n: Int) -> [WidgetSnapshot.Card] {
+        let open = data.cards.indices.filter { !data.cards[$0].done }.prefix(n)
+        let rest = data.cards.indices.filter { data.cards[$0].done }.suffix(n - open.count)
+        return (open + rest).sorted().map { data.cards[$0] }
+    }
+
+    private func rows(_ cards: [WidgetSnapshot.Card], _ data: WidgetSnapshot, _ accent: Color, size: CGFloat, symbols: Bool = true) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(cards.enumerated()), id: \.element.id) { i, c in
+                Toggle(isOn: c.done, intent: ToggleSunnah(item: c.id, day: data.day)) {
+                    Text(SunnahItem(rawValue: c.id)?.title ?? c.detail)
+                }
+                .toggleStyle(SunnahRow(symbol: symbols ? SunnahItem(rawValue: c.id)?.prayerSymbol ?? c.symbol : nil, accent: accent, size: size))
+                if i < cards.count - 1 { Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5) }
+            }
+        }
+    }
+
+    private func small(_ data: WidgetSnapshot, _ accent: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            title(data)
+            // Too narrow for the symbols and the whole of "2 after Maghrib".
+            rows(next(data, 3), data, accent, size: 13, symbols: false)
+        }
+        .padding(16)
+    }
+
+    private func medium(_ data: WidgetSnapshot, _ accent: Color) -> some View {
+        HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 0) {
+                title(data)
+                Spacer(minLength: 4)
+                DayRing(part: Double(data.done) / Double(max(1, data.total)), accent: accent, size: 62, width: 7)
+                    .accessibilityHidden(true)
+            }
+            .frame(width: 112, alignment: .leading)
+            rows(next(data, 4), data, accent, size: 14)
+        }
+        .padding(16)
+    }
+
+    private func large(_ data: WidgetSnapshot, _ accent: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 14) {
+                title(data).fixedSize()
+                WeekRings(days: data.week, accent: accent, font: .system(size: 11, weight: .semibold, design: .rounded), size: 22)
+            }
+            rows(data.cards, data, accent, size: 15)
+        }
+        .padding(16)
+    }
+}
+
+private struct SunnahRow: ToggleStyle {
+    let symbol: String?
+    let accent: Color
+    let size: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        let done = configuration.isOn
+        HStack(spacing: size * 0.6) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: max(11, size - 2), weight: .semibold))
+                    .foregroundStyle(done ? accent : .white.opacity(0.7))
+                    .frame(width: size + 6)
+            }
+            configuration.label
+                .font(.system(size: size, weight: .semibold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 2)
+            Tick(done: done, accent: accent, font: .system(size: size + 5, weight: .regular))
+        }
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
     }
 }
 
@@ -115,6 +207,7 @@ struct NextPrayerEntry: TimelineEntry {
         let city: City?
         let waterfront: Bool
         let times: [Slot]
+        let zone: TimeZone
     }
     struct Slot: Identifiable {
         let kind: PrayerKind
@@ -143,23 +236,17 @@ struct NextPrayerProvider: TimelineProvider {
         guard let s = loadSettings(), let today = s.schedule(for: date) else { return NextPrayerEntry(date: date, info: nil) }
         return NextPrayerEntry(date: date, info: .init(
             palette: Palette.at(date, schedule: today), window: today.window(at: date),
-            place: s.place, city: City.near(latitude: s.latitude, longitude: s.longitude), waterfront: s.waterfront,
-            times: PrayerKind.allCases.map { NextPrayerEntry.Slot(kind: $0, time: today[$0]) }))
+            place: s.place, city: SkylineChoice.city(s.skyline, here: City.near(latitude: s.latitude, longitude: s.longitude)), waterfront: s.waterfront,
+            times: PrayerKind.allCases.map { NextPrayerEntry.Slot(kind: $0, time: today[$0]) }, zone: s.zone))
     }
 }
 
 /// "56m left" or "in 41m", running by itself.
 struct TimeLeft: View {
-    let from: Date
     let window: PrayerWindow
+    let zone: TimeZone
     var body: some View {
-        let range = min(from, window.end)...window.end
-        HStack(spacing: 3) {
-            if window.isWaiting { Text("in") }
-            Text(timerInterval: range, countsDown: true, showsHours: true)
-                .monospacedDigit()
-            if !window.isWaiting { Text("left") }
-        }
+        TimeLeftText(end: window.end, before: window.isWaiting ? "in" : "", after: window.isWaiting ? "" : "left", zone: zone)
     }
 }
 
@@ -167,19 +254,13 @@ struct NextPrayerView: View {
     @Environment(\.widgetFamily) private var family
     let entry: NextPrayerEntry
 
-    private static let time: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = DateFormatter.dateFormat(fromTemplate: "jmm", options: 0, locale: .current)
-        return f
-    }()
-
     var body: some View {
         if let info = entry.info {
             switch family {
             case .accessoryCircular: circular(info)
             case .accessoryRectangular: rectangular(info)
             case .accessoryInline:
-                Text("\(info.window.title) · until \(Self.time.string(from: info.window.end))")
+                Text("\(info.window.title) · \(info.window.isWaiting ? "at" : "until") \(ClockText.string(info.window.end, info.zone))")
                     .containerBackground(for: .widget) { Color.clear }
             case .systemMedium: medium(info)
             default: small(info)
@@ -209,7 +290,7 @@ struct NextPrayerView: View {
                 Image(systemName: i.window.kind.symbol).font(.system(size: 12, weight: .semibold))
                 Text(i.window.title).font(.system(size: 16, weight: .bold, design: .rounded))
             }
-            TimeLeft(from: entry.date, window: i.window)
+            TimeLeft(window: i.window, zone: i.zone)
                 .font(.system(size: 13, weight: .medium, design: .rounded))
             ProgressView(timerInterval: i.window.start...i.window.end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                 .progressViewStyle(.linear)
@@ -227,9 +308,9 @@ struct NextPrayerView: View {
                 Text(i.window.title).font(.system(size: 23, weight: .bold, design: .rounded))
                     .minimumScaleFactor(0.8).lineLimit(1)
             }
-            TimeLeft(from: entry.date, window: i.window)
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.7))
+            TimeLeft(window: i.window, zone: i.zone)
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(0.8))
                 .padding(.top, 2)
             WidgetGlowLine(window: i.window, color: i.palette.light(for: i.window))
                 .padding(.top, 9)
@@ -243,15 +324,15 @@ struct NextPrayerView: View {
 
     private func medium(_ i: NextPrayerEntry.Info) -> some View {
         let accent = i.palette.accentColor
-        let current = i.window.isWaiting ? nil : i.window.kind
+        let current = i.window.kind
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: i.window.kind.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(accent)
                 Text(i.window.title).font(.system(size: 21, weight: .bold, design: .rounded))
                 Spacer(minLength: 6)
-                TimeLeft(from: entry.date, window: i.window)
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.7))
+                TimeLeft(window: i.window, zone: i.zone)
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.8))
             }
             WidgetGlowLine(window: i.window, color: i.palette.light(for: i.window))
                 .padding(.top, 8)
@@ -261,13 +342,12 @@ struct NextPrayerView: View {
                     let on = slot.kind == current
                     VStack(spacing: 2) {
                         Image(systemName: slot.kind.symbol)
-                            .font(.system(size: 8.5, weight: .semibold))
-                            .foregroundStyle(on ? accent : .white.opacity(0.65))
-                        Text(slot.kind.title).font(.system(size: 9, weight: .medium, design: .rounded))
-                            .foregroundStyle(.white.opacity(on ? 1 : 0.75))
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                        Text(Self.short(slot.time)).font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(on ? accent : .white.opacity(0.8))
+                        Text(slot.kind.title).font(.system(size: 11, weight: .medium, design: .rounded))
+                            .lineLimit(1).minimumScaleFactor(0.9)
+                        Text(ClockText.string(slot.time, i.zone, short: true)).font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.9)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
@@ -289,13 +369,6 @@ struct NextPrayerView: View {
         .foregroundStyle(.white)
         .padding(14)
         .containerBackground(for: .widget) { scene(i, horizon: 0.5) }
-    }
-
-    private static func short(_ d: Date) -> String {
-        let f = DateFormatter()
-        let uses12h = (DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
-        f.dateFormat = uses12h ? "h:mm" : "HH:mm"
-        return f.string(from: d)
     }
 
     /// The hour's sky with the city on its horizon, as a still picture.
@@ -328,14 +401,16 @@ struct WidgetGlowLine: View {
 
 // MARK: - Live Activity
 
+private let candle = Color(red: 1, green: 0.5, blue: 0.14), candleGlow = Color(red: 1, green: 0.7, blue: 0.28)
+
 /// The Dynamic Island in the app's island style. Detailed: the prayer's name on the left, the
-/// time left on the right. Minimal: one ring of light, filling. Tiny: a single small capsule
-/// of light beside the island. In every style the island's own edge takes the halo's colour.
+/// time left on the right; while an intention runs, its own words and its time. Minimal: one ring
+/// of light, filling. In both the island's own edge takes the halo's colour.
 struct HaloLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: HaloActivityAttributes.self) { context in
-            LockScreenHalo(state: context.state, stale: context.isStale)
-                .activityBackgroundTint(Color.black.opacity(0.55))
+            LockScreenHalo(state: context.state, stale: context.isStale, settings: loadSettings())
+                .activityBackgroundTint(.black)
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let s = context.state
@@ -353,59 +428,45 @@ struct HaloLiveActivity: Widget {
                     Group {
                         if stale { Text("ended") } else { IslandTimeLeft(state: s) }
                     }
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.7))
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.8))
                     .padding(.trailing, 6)
-                    .padding(.top, 8)
+                    .padding(.top, 7)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
                         HaloLine(start: s.start, end: s.end, color: s.accent, glow: s.halo, height: 3)
-                        if let text = s.niyyahText, let a = s.niyyahStart, let b = s.niyyahEnd {
-                            HStack(spacing: 8) {
-                                Text(text.isEmpty ? "Niyyah" : text).lineLimit(1)
-                                Spacer(minLength: 6)
-                                Text(timerInterval: min(Date(), b)...b, countsDown: true).monospacedDigit()
-                                    .frame(maxWidth: 70, alignment: .trailing)
-                            }
-                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.85))
-                            HaloLine(start: a, end: b, color: Color(red: 1, green: 0.5, blue: 0.14), glow: Color(red: 1, green: 0.7, blue: 0.28),
-                                     height: 2.4)
-                        }
+                        IntentionLine(state: s)
                     }
                     .padding(.horizontal, 8)
                     .padding(.top, 4)
                 }
             } compactLeading: {
-                switch s.style {
-                case "detailed":
-                    Text(s.title).font(.system(size: 13, weight: .semibold, design: .rounded)).lineLimit(1)
-                        .foregroundStyle(.white.opacity(0.92))
+                if s.style == "detailed" {
+                    Text(s.intention ?? s.title)
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .lineLimit(1)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: 64)
                         .padding(.leading, 2)
-                case "tiny":
-                    EmptyView()
-                default:
+                } else {
                     HaloRing(state: s, size: 16)
                 }
             } compactTrailing: {
-                switch s.style {
-                case "detailed":
-                    Text(timerInterval: min(Date(), s.end)...s.end, countsDown: true, showsHours: false)
-                        .monospacedDigit()
+                if s.style == "detailed" {
+                    TimeLeftText(end: s.niyyahEnd ?? s.end, before: s.waiting && !s.hasNiyyah ? "in" : "")
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.92))
+                        .foregroundStyle(s.hasNiyyah ? candleGlow : .white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 46)
-                case "tiny":
-                    HaloCapsule(state: s)
-                default:
-                    if s.hasNiyyah {
-                        Circle().fill(Color(red: 1, green: 0.5, blue: 0.14)).frame(width: 6, height: 6)
-                            .shadow(color: Color(red: 1, green: 0.7, blue: 0.28), radius: 3)
-                    } else {
-                        Circle().fill(s.accent).frame(width: 5, height: 5).shadow(color: s.halo, radius: 3)
-                    }
+                        .frame(maxWidth: 64, alignment: .trailing)
+                } else {
+                    let light = s.hasNiyyah ? candle : s.accent
+                    // Room around the dot, so its glow fades out before the island's edge.
+                    Circle().fill(light).frame(width: 6, height: 6)
+                        .shadow(color: (s.hasNiyyah ? candleGlow : s.halo).opacity(0.8), radius: 2.5)
+                        .padding(8)
                 }
             } minimal: {
                 HaloRing(state: s, size: 16)
@@ -415,22 +476,44 @@ struct HaloLiveActivity: Widget {
     }
 }
 
+private extension HaloActivityAttributes.ContentState {
+    /// What was written for the time that's running; a plain word where nothing was.
+    var intention: String? { hasNiyyah ? (niyyahText.flatMap { $0.isEmpty ? nil : $0 } ?? "Intention") : nil }
+}
+
 /// "56m left" / "in 41m", for the island.
 struct IslandTimeLeft: View {
     let state: HaloActivityAttributes.ContentState
+    var zone: TimeZone = .current
     var body: some View {
-        HStack(spacing: 3) {
-            if state.waiting { Text("in") }
-            Text(timerInterval: min(Date(), state.end)...state.end, countsDown: true)
-                .monospacedDigit()
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 58, alignment: .trailing)
-            if !state.waiting { Text("left") }
+        TimeLeftText(end: state.end, before: state.waiting ? "in" : "", after: state.waiting ? "" : "left", zone: zone)
+            .multilineTextAlignment(.trailing)
+            .lineLimit(1)
+    }
+}
+
+/// The intention in its own words, its time, and its candle burning.
+struct IntentionLine: View {
+    let state: HaloActivityAttributes.ContentState
+    var body: some View {
+        if let text = state.intention, let a = state.niyyahStart, let b = state.niyyahEnd {
+            VStack(spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(text).lineLimit(1)
+                    Spacer(minLength: 6)
+                    // A fixed width: a running time has no size of its own, and asking for it ends the island.
+                    TimeLeftText(end: b, after: "left").foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                        .multilineTextAlignment(.trailing).frame(width: 96, alignment: .trailing)
+                }
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                HaloLine(start: a, end: b, color: candle, glow: candleGlow, height: 3)
+            }
         }
     }
 }
 
-/// A ring of light that fills as the prayer's time passes: Minimal's halo, at island size.
+/// A ring of light that fills as the prayer's time passes: Minimal's halo, at island size. It
+/// keeps room for its glow, which the island would otherwise cut off square.
 struct HaloRing: View {
     let state: HaloActivityAttributes.ContentState
     let size: CGFloat
@@ -439,24 +522,8 @@ struct HaloRing: View {
             .progressViewStyle(.circular)
             .tint(state.accent)
             .frame(width: size, height: size)
-            .shadow(color: state.halo.opacity(0.9), radius: 3)
-    }
-}
-
-/// Tiny's single capsule of light. The island can't draw a live vertical fill, so it glows
-/// in the accent with a small ring for the time.
-struct HaloCapsule: View {
-    let state: HaloActivityAttributes.ContentState
-    var body: some View {
-        HStack(spacing: 4) {
-            Capsule().fill(state.accent).frame(width: 3, height: 14)
-                .shadow(color: state.halo.opacity(0.9), radius: 3)
-                .shadow(color: state.halo.opacity(0.6), radius: 7)
-            if state.hasNiyyah {
-                Capsule().fill(Color(red: 1, green: 0.5, blue: 0.14)).frame(width: 2.4, height: 14)
-                    .shadow(color: Color(red: 1, green: 0.7, blue: 0.28), radius: 3)
-            }
-        }
+            .shadow(color: state.halo.opacity(0.8), radius: 2)
+            .padding(5)
     }
 }
 
@@ -477,12 +544,14 @@ struct HaloLine: View {
     }
 }
 
-/// The Lock Screen: the open notch's hero on black glass.
+/// The Lock Screen: Today's title and line, under the current prayer's own sky.
 struct LockScreenHalo: View {
     let state: HaloActivityAttributes.ContentState
     let stale: Bool
+    let settings: HaloSettings?
 
     var body: some View {
+        let zone = settings?.zone ?? .current
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: state.symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(state.accent)
@@ -491,31 +560,27 @@ struct LockScreenHalo: View {
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 Group {
-                    if stale { Text("\(state.title) has ended") } else { IslandTimeLeft(state: state) }
+                    if stale { Text("ended") } else { IslandTimeLeft(state: state, zone: zone) }
                 }
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.7))
+                .font(.system(size: 17, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(0.9))
             }
             HaloLine(start: state.start, end: state.end, color: state.accent, glow: state.halo)
-            if let text = state.niyyahText, let a = state.niyyahStart, let b = state.niyyahEnd {
-                HStack(spacing: 8) {
-                    Text(text.isEmpty ? "Niyyah" : text).lineLimit(1)
-                    Spacer(minLength: 6)
-                    Text("until \(b.formatted(date: .omitted, time: .shortened))")
-                }
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.85))
-                .padding(.top, 2)
-                HaloLine(start: a, end: b, color: Color(red: 1, green: 0.5, blue: 0.14), glow: Color(red: 1, green: 0.7, blue: 0.28),
-                         height: 2.4)
+            if state.hasNiyyah {
+                IntentionLine(state: state).padding(.top, 2)
             } else {
-                Text(state.waiting ? "Fajr at \(state.end.formatted(date: .omitted, time: .shortened))"
-                                   : "Until \(state.end.formatted(date: .omitted, time: .shortened))")
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.6))
+                Text("\(state.waiting ? "Begins" : "Ends") at \(ClockText.string(state.end, zone))")
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.75))
             }
         }
         .foregroundStyle(.white)
         .padding(16)
+        .background {
+            let now = max(Date(), state.start)
+            let palette = settings?.schedule(for: now).map { Palette.at(now, schedule: $0) } ?? .isha
+            SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: false, highContrast: false, still: true)
+                .overlay(Color.black.opacity(0.28))
+        }
     }
 }

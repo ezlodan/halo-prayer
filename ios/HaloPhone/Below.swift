@@ -24,44 +24,6 @@ final class SunnahStore: ObservableObject {
     }
 }
 
-/// A card's title, as on the Mac widget: a filled symbol in the accent, the name, and a quiet
-/// note or a control on the right.
-struct SectionTitle<Accessory: View>: View {
-    let symbol: String
-    let title: String
-    let trailing: String?
-    let accent: Color
-    @ViewBuilder var accessory: () -> Accessory
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 7) {
-            Image(systemName: symbol)
-                .font(.fit(12.5, .semibold))
-                .foregroundStyle(accent)
-            Text(title)
-                .font(.fit(19, .bold))
-                .foregroundStyle(.white)
-            Spacer(minLength: 8)
-            if let trailing {
-                Text(trailing)
-                    .font(HaloType.body)
-                    .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.7))
-                    .contentTransition(.numericText())
-            }
-            accessory()
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
-extension SectionTitle where Accessory == EmptyView {
-    init(symbol: String, title: String, trailing: String?, accent: Color) {
-        self.init(symbol: symbol, title: title, trailing: trailing, accent: accent) { EmptyView() }
-    }
-}
-
 // MARK: - Sunnah
 
 /// The week as seven rings, as Fitness shows one, then today's sunnah prayers as a list. No
@@ -100,7 +62,7 @@ struct SunnahSection: View {
     private func row(_ item: SunnahItem, done: Bool, tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
             HStack(spacing: 14) {
-                Image(systemName: item.referenceSymbol)
+                Image(systemName: item.prayerSymbol)
                     .font(.fit(16, .semibold))
                     .foregroundStyle(done ? accent : .white.opacity(0.6))
                     .frame(width: 26)
@@ -115,10 +77,7 @@ struct SunnahSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.fit(25, .regular))
-                    .foregroundStyle(done ? accent : .white.opacity(0.35))
-                    .contentTransition(.symbolEffect(.replace))
+                Tick(done: done, accent: accent, font: .fit(24, .regular))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -143,26 +102,8 @@ struct SunnahSection: View {
         let cal = Calendar.current
         let days = (0..<7).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: today) }
         let letters = cal.veryShortStandaloneWeekdaySymbols
-        return HStack(spacing: 0) {
-            ForEach(Array(days.enumerated()), id: \.offset) { i, d in
-                let isToday = i == days.count - 1
-                VStack(spacing: 7) {
-                    Text(letters[cal.component(.weekday, from: d) - 1])
-                        .font(.fit(12, .semibold))
-                        .foregroundStyle(.white.opacity(isToday ? 1 : 0.5))
-                    ZStack {
-                        Circle().stroke(.white.opacity(0.14), lineWidth: 4)
-                        Circle().trim(from: 0, to: sunnah.part(d))
-                            .stroke(accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                    }
-                    .frame(width: 30, height: 30)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("This week")
+        return WeekRings(days: days.map { (letters[cal.component(.weekday, from: $0) - 1], sunnah.part($0)) },
+                         accent: accent, font: .fit(12, .semibold))
     }
 }
 
@@ -189,7 +130,7 @@ struct IslandSection: View {
     var body: some View {
         let palette = store.steadyPalette
         VStack(alignment: .leading, spacing: 14) {
-            SectionTitle(symbol: "circle.dashed", title: "Halo", trailing: nil, accent: palette.accentColor)
+            Text("Around the Dynamic Island").font(HaloType.title).foregroundStyle(.white)
             HStack(spacing: 6) {
                 ForEach(IslandStyle.allCases) { style in
                     let on = store.islandStyle == style
@@ -202,7 +143,7 @@ struct IslandSection: View {
                             IslandPreview(style: style, palette: palette)
                                 .frame(height: 30)
                             Text(style.title)
-                                .font(HaloType.segment)
+                                .font(.fit(13, .semibold))
                                 .foregroundStyle(.white.opacity(on ? 1 : 0.65))
                         }
                         .frame(maxWidth: .infinity)
@@ -215,10 +156,6 @@ struct IslandSection: View {
                     .accessibilityAddTraits(on ? [.isSelected] : [])
                 }
             }
-            Text("The halo sits around the Dynamic Island on every screen, and in the Live Activity while a prayer's time runs.")
-                .font(HaloType.caption)
-                .foregroundStyle(.white.opacity(0.6))
-                .padding(.horizontal, 2)
         }
         .padding(16)
         .card()
@@ -282,7 +219,6 @@ struct IslandPreview: View {
 struct SettingsSection: View {
     @EnvironmentObject var store: PhoneStore
     @EnvironmentObject var reminders: Reminders
-    @Binding var showPlace: Bool
     @AppStorage("liveCountdown") private var live = true
 
     var body: some View {
@@ -298,9 +234,8 @@ struct SettingsSection: View {
                 isOn: Binding(get: { live }, set: { live = $0; NextPrayerActivity.enabled = $0; NextPrayerActivity.refresh(store) }),
                 accent: accent)
             divider
-            Button {
-                Haptics.flip()
-                showPlace = true
+            NavigationLink {
+                PlaceForm()
             } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
@@ -309,7 +244,7 @@ struct SettingsSection: View {
                             .font(HaloType.body).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.fit(11, .semibold)).foregroundStyle(.white.opacity(0.6))
+                    Image(systemName: "chevron.right").font(.fit(13, .semibold)).foregroundStyle(.white.opacity(0.6))
                 }
                 .padding(.vertical, 12)
                 .contentShape(Rectangle())
@@ -347,10 +282,6 @@ struct Footer: View {
             }
             Text(store.hijriLabel)
                 .font(HaloType.body)
-                .foregroundStyle(.white.opacity(0.6))
-            Text("HALO")
-                .font(HaloType.eyebrow)
-                .tracking(2.4)
                 .foregroundStyle(.white.opacity(0.6))
         }
         .padding(.top, 10)

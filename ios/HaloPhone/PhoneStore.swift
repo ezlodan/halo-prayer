@@ -36,6 +36,10 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var madhab: Madhab {
         didSet { defaults.set(madhab.rawValue, forKey: Keys.madhab); recompute() }
     }
+    /// The skyline on the horizon, a `SkylineChoice`: where you are, unless you pick one.
+    @Published var skyline: String = UserDefaults.standard.string(forKey: "skyline") ?? SkylineChoice.automatic {
+        didSet { UserDefaults.standard.set(skyline, forKey: "skyline"); share() }
+    }
     @Published var islandStyle: IslandStyle {
         didSet { defaults.set(islandStyle.rawValue, forKey: Keys.style); NextPrayerActivity.refresh(self) }
     }
@@ -269,7 +273,7 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func share() {
         guard hasLocation else { return }
         HaloSettings(latitude: latitude, longitude: longitude, place: placeName, country: countryCode,
-                     method: method.rawValue, madhab: madhab.rawValue, waterfront: true, skyline: nil,
+                     method: method.rawValue, madhab: madhab.rawValue, waterfront: true, skyline: skyline,
                      timeZone: zone.identifier).save(to: defaults)
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -297,7 +301,10 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
             .filter { $0.time > a && $0.time < b }
     }
 
+    /// The city here, and the one drawn on the horizon.
     var city: City? { hasLocation ? City.near(latitude: latitude, longitude: longitude) : nil }
+    var skylineCity: City? { SkylineChoice.city(skyline, here: city) }
+    var skylineName: String { skyline == SkylineChoice.automatic ? "Automatic" : skylineCity?.name ?? "Default" }
 
     /// Colours for any moment of today.
     func palette(at t: Date) -> Palette { today.map { Palette.at(t, schedule: $0) } ?? .isha }

@@ -11,6 +11,16 @@ struct HaloPhoneApp: App {
     @StateObject private var tasbih = TasbihModel()
     @Environment(\.scenePhase) private var phase
 
+    /// The system's own titles and tab names, in the same rounded face as the rest.
+    init() {
+        func rounded(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
+            let f = UIFont.systemFont(ofSize: size, weight: weight)
+            return f.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? f
+        }
+        UINavigationBar.appearance().titleTextAttributes = [.font: rounded(17, .semibold)]
+        UITabBarItem.appearance().setTitleTextAttributes([.font: rounded(10, .semibold)], for: .normal)
+    }
+
     var body: some Scene {
         WindowGroup {
             RootTabs()

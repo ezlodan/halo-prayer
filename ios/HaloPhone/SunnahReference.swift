@@ -88,9 +88,9 @@ struct SunnahReferenceSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
-        .presentationBackground(.ultraThinMaterial)
+        .tint(accent)
+        .presentationBackground { HaloSky() }
         .presentationDetents([.medium, .large])
-        .presentationCornerRadius(30)
         .environment(\.colorScheme, .dark)
     }
 }
@@ -104,7 +104,7 @@ struct SunnahReasonCard: View {
         let r = item.reason
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
-                Image(systemName: item.referenceSymbol)
+                Image(systemName: item.prayerSymbol)
                     .font(.fit(12, .semibold))
                     .foregroundStyle(accent)
                 Text(item.title)
@@ -121,23 +121,11 @@ struct SunnahReasonCard: View {
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(r.source)
-                .font(HaloType.caption)
+                .font(.fit(12, .medium))
                 .foregroundStyle(.white.opacity(0.6))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .card()
-    }
-}
-
-extension SunnahItem {
-    var referenceSymbol: String {
-        switch self {
-        case .fajrBefore: PrayerKind.fajr.symbol
-        case .duha: PrayerKind.sunrise.symbol
-        case .dhuhrBefore, .dhuhrAfter: PrayerKind.dhuhr.symbol
-        case .maghribAfter: PrayerKind.maghrib.symbol
-        case .ishaAfter, .witr, .taraweeh, .qiyam: PrayerKind.isha.symbol
-        }
     }
 }

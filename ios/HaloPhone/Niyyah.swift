@@ -317,7 +317,7 @@ struct NiyyahScreen: View {
     }
 
     /// The length, as large as Today sets its countdown.
-    private func length(_ big: String, _ small: String) -> some View {
+    private func length(_ big: String, _ small: String, steady: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(big)
                 .font(.system(size: 64, weight: .light, design: .rounded))
@@ -330,8 +330,12 @@ struct NiyyahScreen: View {
                 .font(.fit(20, .regular))
                 .monospacedDigit()
                 .foregroundStyle(.white.opacity(0.6))
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                // Set from the right, so it stays put as the length beside it grows.
+                .frame(maxWidth: .infinity, alignment: steady ? .trailing : .leading)
         }
-        .animation(Motion.quick, value: big)
+        .animation(Motion.quick, value: big + small)
         .accessibilityElement(children: .combine)
     }
 
@@ -341,7 +345,7 @@ struct NiyyahScreen: View {
             IntentionField()
                 .padding(.top, 18)
             length(NiyyahModel.label(niyyah.minutes),
-                   "until \(store.localTimeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))")
+                   "until \(store.localTimeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))", steady: true)
                 .padding(.top, 18)
         }
     }
@@ -574,12 +578,13 @@ struct NiyyahScene: View {
                     let into = p.time.timeIntervalSince(start)
                     let at = NiyyahArc.point(reach * into / length, geo.size)
                     Capsule().fill(.white.opacity(0.9)).frame(width: 1.5, height: 9).position(at)
-                    Text("\(p.kind.title) · \(NiyyahModel.label(Int((into / 60).rounded()))) in")
+                    Text("\(p.kind.title) in \(NiyyahModel.label(Int((into / 60).rounded())))")
                         .font(.fit(12, .semibold))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.3), radius: 1.5)
                         .fixedSize()
-                        .position(x: min(max(at.x, 40), geo.size.width - 40), y: at.y + 14)
+                        // Under the arc, towards its middle, clear of the line.
+                        .position(x: at.x + max(-62, min(62, (geo.size.width / 2 - at.x) * 0.6)), y: at.y + 24)
                 }
                 if running == nil && !dragging && !knowsSun {
                     Text("Drag the sun to set the length")

@@ -16,19 +16,19 @@ struct RootTabs: View {
             ZStack(alignment: .top) {
                 TabView(selection: Binding(get: { tab }, set: { t in if t != tab { Haptics.flip() }; tab = t })) {
                     TodayScreen()
-                        .tabItem { Label("Today", systemImage: "sun.horizon.fill") }
+                        .tabItem { TabLabel("Today", "sun.horizon.fill") }
                         .tag(HaloTab.today)
                     NiyyahScreen()
-                        .tabItem { Label("Niyyah", systemImage: "flame.fill") }
+                        .tabItem { TabLabel("Niyyah", "flame.fill") }
                         .tag(HaloTab.niyyah)
                     TasbihScreen()
-                        .tabItem { Label("Tasbih", systemImage: "drop.fill") }
+                        .tabItem { TabLabel("Tasbih", "circle.hexagonpath.fill") }
                         .tag(HaloTab.tasbih)
                     QiblaScreen()
-                        .tabItem { Label("Qibla", systemImage: "location.north.line.fill") }
+                        .tabItem { TabLabel("Qibla", "location.north.fill") }
                         .tag(HaloTab.qibla)
                     SunnahScreen()
-                        .tabItem { Label("Sunnah", systemImage: "moon.stars.fill") }
+                        .tabItem { TabLabel("Sunnah", "checkmark.circle.fill") }
                         .tag(HaloTab.sunnah)
                 }
                 .tint(store.steadyPalette.accentColor)
@@ -42,6 +42,23 @@ struct RootTabs: View {
         .onAppear {
             // `-HaloTab tasbih|qibla|niyyah|sunnah|today` opens on that tab.
             if let t = UserDefaults.standard.string(forKey: "HaloTab").flatMap(HaloTab.init) { tab = t }
+        }
+    }
+}
+
+/// A tab's name and symbol: every symbol filled, one size and one weight.
+private struct TabLabel: View {
+    let title: String
+    let symbol: String
+    init(_ title: String, _ symbol: String) { self.title = title; self.symbol = symbol }
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            if let image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .medium)) {
+                Image(uiImage: image.withRenderingMode(.alwaysTemplate))
+            }
         }
     }
 }
@@ -131,7 +148,7 @@ struct TodayScreen: View {
         }
         .onAppear { if UserDefaults.standard.bool(forKey: "HaloSettings") { showSettings = true } }   // `-HaloSettings YES`
         .sheet(isPresented: $showPlace) { PlaceSheet().presentationDetents([.medium, .large]) }
-        .sheet(isPresented: $showSettings) { SettingsSheet(showPlace: $showPlace) }
+        .sheet(isPresented: $showSettings) { SettingsSheet() }
     }
 
     private var topBar: some View {
@@ -154,14 +171,14 @@ struct TodayScreen: View {
             Button {
                 Haptics.flip(); showSettings = true
             } label: {
-                Image(systemName: "circle.dashed")
-                    .font(.fit(16, .semibold))
+                Image(systemName: "gearshape.fill")
+                    .font(.fit(16, .medium))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
                     .background(GlassSurface(shape: Circle(), interactive: true))
             }
             .buttonStyle(PressDim())
-            .accessibilityLabel("Halo and settings")
+            .accessibilityLabel("Settings")
         }
     }
 
@@ -297,29 +314,27 @@ struct TodayScreen: View {
 
 /// Halo's settings: the island's style and the quiet things, in a sheet from Today.
 struct SettingsSheet: View {
+    @EnvironmentObject var store: PhoneStore
     @Environment(\.dismiss) private var dismiss
-    @Binding var showPlace: Bool
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
                     IslandSection()
-                    SettingsSection(showPlace: Binding(get: { false }, set: { v in
-                        if v { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showPlace = true } }
-                    }))
-                    Footer()
+                    SettingsSection()
                 }
                 .padding(16)
             }
-            .navigationTitle("Halo")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .tint(store.steadyPalette.accentColor)
         .presentationDetents([.large])
-        .presentationBackground(.black.opacity(0.6))
+        .presentationBackground { HaloSky() }
         .environment(\.colorScheme, .dark)
     }
 }
@@ -354,12 +369,7 @@ struct SunnahScreen: View {
             }
             .padding(.horizontal, 20)
         }
-        .background {
-            RadialGradient(colors: [store.steadyPalette.haloColor.opacity(0.22), .clear], center: .top,
-                           startRadius: 0, endRadius: 420)
-                .ignoresSafeArea()
-        }
-        .background(Color.black.ignoresSafeArea())
+        .background(HaloSky())
         .sheet(isPresented: $showReasons) {
             SunnahReferenceSheet(items: store.sunnahDay.map { SunnahDay.items(on: $0.day) } ?? [])
         }
@@ -396,6 +406,6 @@ struct SunnahScreen: View {
         guard let day = store.sunnahDay?.day else { return "SUNNAH" }
         let counted = SunnahDay.items(on: day).filter(\.counts)
         let n = counted.filter(sunnah.log.done(on: day).contains).count
-        return n == counted.count ? "SUNNAH · ALL DONE" : "SUNNAH · \(n) OF \(counted.count)"
+        return SunnahWords.progress(n, of: counted.count)
     }
 }

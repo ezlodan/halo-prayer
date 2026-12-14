@@ -13,12 +13,15 @@ enum Island {
 
     /// Closed, detailed: the black shape's wings either side of the island, and its chin.
     static let wing: CGFloat = 58, chin: CGFloat = 5
+    /// With an intention to read on the right, both wings are wider.
+    static let wideWing: CGFloat = 106
     static let traceGap: CGFloat = 1.5
 }
 
 /// The halo around the Dynamic Island, in the chosen style.
 struct IslandStyleView: View {
     @EnvironmentObject var store: PhoneStore
+    @EnvironmentObject var niyyah: NiyyahModel
     let island: CGRect
 
     var body: some View {
@@ -34,13 +37,14 @@ struct IslandStyleView: View {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .animation(Motion.slow, value: palette)
+        .animation(Motion.slow, value: niyyah.session == nil)
         .animation(Motion.slow, value: store.isApproaching)
     }
 
     /// Detailed's black shape, a wing either side of the island and a chin under it, and its glow.
     private func wings(_ palette: Palette) -> some View {
         let flare: CGFloat = 7
-        let size = CGSize(width: island.width + Island.wing * 2 + flare * 2, height: island.maxY + Island.chin)
+        let size = CGSize(width: island.width + (niyyah.session == nil ? Island.wing : Island.wideWing) * 2 + flare * 2, height: island.maxY + Island.chin)
         let shape = NotchShape(topRadius: flare, bottomRadius: island.height / 2 + Island.chin)
         return ZStack(alignment: .top) {
             NotchGlow(shape: shape, size: size, color: palette.haloColor, radius: 8, drop: 3,
@@ -126,6 +130,7 @@ struct DetailedClosed: View {
         let name = window?.title ?? "Locating"
         let time = window.map { store.countdown(to: $0.end) } ?? ""
         let left = window?.isWaiting == true ? "in \(time)" : time
+        let reach = niyyah.session == nil ? Island.wing : Island.wideWing
         ZStack(alignment: .topLeading) {
             HStack(spacing: 0) {
                 if let s = niyyah.session {
@@ -146,7 +151,7 @@ struct DetailedClosed: View {
                         drop: 1.5, bloom: 0.85, pulse: store.pulse)
                 if let p = niyyah.progress(at: store.now) { CandleBar(progress: p, height: 1.9, drop: 1.5, pulse: niyyah.pulse) }
             }
-            .frame(width: island.width + Island.wing * 2 - 24)
+            .frame(width: island.width + reach * 2 - 24)
             .position(x: island.midX, y: island.maxY + Island.chin - 2.5)
         }
         .allowsHitTesting(false)
@@ -175,8 +180,8 @@ struct DetailedClosed: View {
         .lineLimit(1)
         .truncationMode(.tail)
         .animation(Motion.standard, value: time)
-        .padding(.leading, 5).padding(.trailing, 4)
-        .frame(width: Island.wing)
+        .padding(.horizontal, 7)
+        .frame(width: Island.wideWing)
     }
 }
 

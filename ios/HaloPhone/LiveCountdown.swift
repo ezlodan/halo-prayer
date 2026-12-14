@@ -35,20 +35,38 @@ enum NextPrayerActivity {
         show(state)
     }
 
+    /// The ones on screen. One that has ended stays in the system's list for a while.
+    private static var live: [Activity<HaloActivityAttributes>] {
+        Activity<HaloActivityAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+    }
+    private static var sending: Task<Void, Never>?
+    private static var latest: HaloActivityAttributes.ContentState?
+
+    /// Sends one state at a time and always ends on the newest. Two updates at once may land in
+    /// either order, and leave the island showing the older.
     private static func show(_ state: HaloActivityAttributes.ContentState) {
-        let content = ActivityContent(state: state, staleDate: state.end)
-        if let current = Activity<HaloActivityAttributes>.activities.first {
-            for extra in Activity<HaloActivityAttributes>.activities.dropFirst() {
-                Task { await extra.end(nil, dismissalPolicy: .immediate) }
+        guard latest != state || live.isEmpty else { return }
+        latest = state
+        guard sending == nil else { return }
+        sending = Task {
+            var sent: HaloActivityAttributes.ContentState?
+            while let next = latest, next != sent {
+                sent = next
+                let content = ActivityContent(state: next, staleDate: next.end)
+                let live = live
+                for extra in live.dropFirst() { await extra.end(nil, dismissalPolicy: .immediate) }
+                if let current = live.first {
+                    if current.content.state != next { await current.update(content) }
+                } else {
+                    _ = try? Activity.request(attributes: HaloActivityAttributes(), content: content)
+                }
             }
-            guard current.content.state != state else { return }
-            Task { await current.update(content) }
-        } else {
-            _ = try? Activity.request(attributes: HaloActivityAttributes(), content: content)
+            sending = nil
         }
     }
 
     static func endAll() {
+        latest = nil
         for a in Activity<HaloActivityAttributes>.activities {
             Task { await a.end(nil, dismissalPolicy: .immediate) }
         }

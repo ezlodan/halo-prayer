@@ -93,10 +93,10 @@ struct SceneGround: View, Animatable {
         let below: CGFloat = 90
         Landscape(palette: palette.mix(.niyyah(warmth: warmth), candle),
                   seed: UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400))),
-                  horizon: rise, city: store.city, orbX: orbX + 20, orbAbove: orbAbove, waterfront: true,
+                  horizon: rise, city: store.skylineCity, orbX: orbX + 20, orbAbove: orbAbove, waterfront: true,
                   wake: warmth, wakeAlpha: candle)
             // One skyline fades into another, as on the Mac.
-            .id(store.city?.id)
+            .id(store.skylineCity?.id)
             .transition(.opacity)
             .frame(width: size.width + 40, height: rise + (size.height - horizonY) + below)
             .mask(LinearGradient(stops: [0, 0.36, 0.46, 0.56].map { .init(color: .white, location: $0) },
@@ -191,14 +191,14 @@ struct EmptyLocationView: View {
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: store.locationDenied ? "location.slash" : "location.circle")
-                .font(.system(size: 22, weight: .light))
+                .font(.fit(22, .light))
                 .foregroundStyle(.white.opacity(0.7))
                 .symbolEffect(.pulse, isActive: !store.locationDenied)
             Text(store.locationDenied ? "Location is off" : "Finding your location…")
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .font(.fit(15, .semibold))
                 .foregroundStyle(.white)
             Text("Tap the location in the top left to pick a city.")
-                .font(.system(size: 11.5, design: .rounded))
+                .font(.fit(13, .regular))
                 .foregroundStyle(.white.opacity(0.6))
         }
         .padding(.bottom, 20)
