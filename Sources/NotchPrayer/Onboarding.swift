@@ -301,7 +301,7 @@ struct OnboardingView: View {
             Color.black
             if let schedule, let day {
                 IntroScene(t: t, time: virtual, now: store.now, schedule: schedule, day: day,
-                           palette: palette, city: store.city, reduceTransparency: reduceTransparency,
+                           palette: palette, city: SkylineChoice.city(UserDefaults.standard.string(forKey: "style.skyline"), here: store.city), reduceTransparency: reduceTransparency,
                            highContrast: contrast == .increased)
             }
             titleBlock(at: t)
@@ -863,7 +863,7 @@ private struct MiniNotch: View {
                         Text(window?.title ?? "Asr")
                             .frame(width: wing)
                         Color.clear.frame(width: notch.width)
-                        Text(window.map { store.countdown(to: $0.end, compact: true) } ?? "1h 20m")
+                        Text(window.map { store.countdown(to: $0.end) } ?? "1h 20m")
                             .monospacedDigit()
                             .frame(width: wing)
                     }

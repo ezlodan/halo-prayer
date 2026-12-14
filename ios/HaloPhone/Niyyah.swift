@@ -316,7 +316,7 @@ struct NiyyahSide: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 Spacer(minLength: 8)
-                Text(ended ? "Complete" : "\(store.countdown(to: s.end, compact: false)) left")
+                Text(ended ? "Complete" : "\(store.countdown(to: s.end)) left")
                     .font(HaloType.body)
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.7))

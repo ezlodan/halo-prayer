@@ -269,7 +269,7 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func share() {
         guard hasLocation else { return }
         HaloSettings(latitude: latitude, longitude: longitude, place: placeName, country: countryCode,
-                     method: method.rawValue, madhab: madhab.rawValue, waterfront: true,
+                     method: method.rawValue, madhab: madhab.rawValue, waterfront: true, skyline: nil,
                      timeZone: zone.identifier).save(to: defaults)
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -310,14 +310,7 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// The sunnah prayer day `now` falls in.
     var sunnahDay: SunnahDay? { today.map { SunnahDay(now: now, schedule: $0) } }
 
-    /// "56m", "2h 40m", "40s".
-    func countdown(to date: Date, compact: Bool = true) -> String {
-        let s = max(0, Int(date.timeIntervalSince(now)))
-        let h = s / 3600, m = (s % 3600) / 60
-        if s < 60 { return compact ? "\(s)s" : "\(s) sec" }
-        if h == 0 { return compact ? "\(m)m" : "\(m) min" }
-        return m == 0 ? "\(h)h" : "\(h)h \(m)m"
-    }
+    func countdown(to date: Date) -> String { TimeSpan.text(date.timeIntervalSince(now)) }
 
     static let timeFormatter: DateFormatter = {
         let f = DateFormatter()

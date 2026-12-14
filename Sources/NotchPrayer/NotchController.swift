@@ -82,6 +82,13 @@ final class NotchState: ObservableObject {
         didSet { UserDefaults.standard.set(waterfront, forKey: "style.waterfront") }
     }
 
+    /// Whose skyline: where you are by default, or one picked in the menu.
+    @Published var skyline = UserDefaults.standard.string(forKey: "style.skyline") ?? SkylineChoice.automatic {
+        didSet { UserDefaults.standard.set(skyline, forKey: "style.skyline") }
+    }
+    /// The one under the pointer in the menu, shown until the pointer leaves.
+    @Published var skylinePreview: String?
+
     @Published var closedStyle = ClosedStyle.load() {
         didSet { closedStyle.save() }
     }
@@ -375,6 +382,21 @@ final class NotchController {
 
     func endPreview() { setPreview(open: false, immediately: true) }
 
+    /// Shows a skyline while the pointer is on its name in the menu; nil goes back to the chosen
+    /// one. Passing over names on the way to another doesn't flash through them.
+    func showSkyline(_ choice: String?) {
+        pendingSkyline?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let state = self?.state, state.skylinePreview != choice else { return }
+                withAnimation(Motion.standard) { state.skylinePreview = choice }
+            }
+        }
+        pendingSkyline = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + (choice == nil ? 0 : 0.12), execute: work)
+    }
+    private var pendingSkyline: DispatchWorkItem?
+
     /// The wings take up Ramadan's words.
     func followFast() {
         guard state.fast != store.fast else { return }
@@ -481,6 +503,15 @@ final class NotchController {
                               y: f.maxY - Self.canvas.height,
                               width: Self.canvas.width, height: Self.canvas.height),
                        display: true)
+    }
+
+    /// Where menus may open, in screen coordinates: to the right of the open notch, so the look
+    /// being changed is never covered. `.zero` (anywhere) on another screen, or with no room.
+    func menuArea(on screen: NSScreen?) -> NSRect {
+        guard let screen, screen.frame == screenFrame else { return .zero }
+        let left = screenFrame.midX + state.expandedSize.width / 2 + 10
+        guard screenFrame.maxX - left >= 320 else { return .zero }
+        return NSRect(x: left, y: screenFrame.minY, width: screenFrame.maxX - left, height: screenFrame.height)
     }
 
     /// Area (screen coordinates) that counts as "on the notch". Closed, it's only the hardware

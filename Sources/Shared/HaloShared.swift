@@ -23,6 +23,8 @@ struct HaloSettings: Codable, Equatable {
     var method: String
     var madhab: Int
     var waterfront: Bool
+    /// A `SkylineChoice`; nil in settings saved before there was one.
+    var skyline: String?
     /// The place's own time zone. Nil (the Mac, and settings saved before it was kept) means this device's.
     var timeZone: String? = nil
 

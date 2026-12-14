@@ -75,11 +75,6 @@ final class NiyyahModel: ObservableObject {
         Haptics.tick()
     }
 
-    static func label(_ minutes: Int) -> String {
-        let h = minutes / 60, m = minutes % 60
-        return h == 0 ? "\(m)m" : m == 0 ? "\(h)h" : "\(h)h \(m)m"
-    }
-
     // MARK: Running
 
     private let defaults = UserDefaults.standard
@@ -149,6 +144,9 @@ final class NiyyahModel: ObservableObject {
         }
         flow()
     }
+
+    /// `--niyyah-minutes <n>`: sets the sun to a length, for checking.
+    func preset(minutes: Int) { step = Self.steps.lastIndex { $0 <= minutes } ?? 0 }
 
     /// `--niyyah <elapsed> <length> <text>`: one already under way, for checking.
     func preview(elapsed: Double, length: Double, text: String) {
@@ -392,22 +390,24 @@ struct NiyyahView: View {
     }
 
     private var setup: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                IntentionField()
-                Text(NiyyahModel.label(niyyah.minutes))
+        // The field stops short of the whole readout, so its line never runs into "until".
+        HStack(alignment: .top, spacing: 14) {
+            IntentionField()
+                .frame(height: 28)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(TimeSpan.text(Double(niyyah.minutes) * 60))
                     .font(.system(size: 23, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .contentTransition(.numericText(value: Double(niyyah.minutes)))
                     .animation(Motion.quick, value: niyyah.minutes)
+                    .frame(height: 28)
+                Text("until \(store.timeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))")
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.65))
             }
-            .frame(height: 28)
-            Text("until \(store.timeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))")
-                .font(.system(size: 11, weight: .medium, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.65))
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            .fixedSize()
         }
     }
 
@@ -421,7 +421,7 @@ struct NiyyahView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 Spacer(minLength: 8)
-                Text(ended ? "Complete" : "\(store.countdown(to: s.end, compact: false)) left")
+                Text(ended ? "Complete" : "\(store.countdown(to: s.end)) left")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.7))
@@ -584,17 +584,7 @@ struct NiyyahScene: View {
                     .shadow(color: amber.opacity(0.8), radius: 4)
                     .opacity(sun > 0.001 ? 1 : 0)
                     .frame(width: geo.size.width, height: geo.size.height)
-                ForEach(reach > 0 ? store.prayers(from: start, to: start.addingTimeInterval(length)) : [], id: \.time) { p in
-                    let into = p.time.timeIntervalSince(start)
-                    let at = NiyyahArc.point(reach * into / length, geo.size)
-                    Capsule().fill(.white.opacity(0.9)).frame(width: 1.5, height: 9).position(at)
-                    Text("\(p.kind.title) · \(NiyyahModel.label(Int((into / 60).rounded()))) in")
-                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.6), radius: 2)
-                        .fixedSize()
-                        .position(x: min(max(at.x, 36), geo.size.width - 36), y: at.y + 14)
-                }
+                PrayerStops(stops: stops(start: start, length: length, reach: reach, size: geo.size), size: geo.size)
                 CelestialOrb(rise: 1, palette: .niyyah(warmth: niyyah.warmth), moonPhase: 0, grabbed: dragging, snapped: false)
                     .modifier(OnNiyyahArc(fraction: sun, size: geo.size))
             }
@@ -611,7 +601,63 @@ struct NiyyahScene: View {
         }
     }
 
+    /// The prayers inside the length, and where each belongs on the arc.
+    private func stops(start: Date, length: Double, reach: Double, size: CGSize) -> [PrayerStops.Stop] {
+        guard reach > 0 else { return [] }
+        return store.prayers(from: start, to: start.addingTimeInterval(length)).map { p in
+            .init(title: p.kind.title, time: store.shortTimeString(p.time),
+                  at: NiyyahArc.point(reach * p.time.timeIntervalSince(start) / length, size))
+        }
+    }
+
     @ViewState private var dragging = false
+}
+
+/// The prayers along the arc: a mark on it for each, and its name and time in one row under the
+/// skyline, clear of the arc, the sun and the city. Names too close together are eased apart,
+/// and a fine line still leads from each to its mark.
+struct PrayerStops: View {
+    struct Stop: Identifiable { let title, time: String; let at: CGPoint; var id: String { title } }
+    let stops: [Stop]
+    let size: CGSize
+    /// Room for "Maghrib", the longest name, with space between neighbours.
+    private static let room: CGFloat = 46
+
+    /// Where each name is centred: over its mark if it can be, never overlapping or cut off.
+    private var centres: [CGFloat] {
+        var x = stops.map { min(max($0.at.x, Self.room / 2), size.width - Self.room / 2) }
+        for i in x.indices.dropFirst() { x[i] = max(x[i], x[i - 1] + Self.room) }
+        // Any that were pushed past the edge push back.
+        if let last = x.indices.last { x[last] = min(x[last], size.width - Self.room / 2) }
+        for i in x.indices.dropLast().reversed() { x[i] = min(x[i], x[i + 1] - Self.room) }
+        return x
+    }
+
+    var body: some View {
+        let centres = centres, row = size.height * SunPath.horizonRatio + 13
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(stops.enumerated()), id: \.element.id) { i, stop in
+                Path { p in
+                    p.move(to: CGPoint(x: stop.at.x, y: stop.at.y + 5))
+                    p.addLine(to: CGPoint(x: stop.at.x, y: max(stop.at.y + 5, row - 8)))
+                    p.addLine(to: CGPoint(x: centres[i], y: row - 1))
+                }
+                .stroke(.white.opacity(0.3), style: StrokeStyle(lineWidth: 0.75, lineJoin: .round))
+                Capsule().fill(.white.opacity(0.95)).frame(width: 1.5, height: 9).position(stop.at)
+                VStack(spacing: 0) {
+                    Text(stop.title).font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    Text(stop.time).font(.system(size: 9.5, weight: .medium, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.75))
+                }
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.5), radius: 2)
+                .fixedSize()
+                .position(x: centres[i], y: row + 12)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
 }
 
 /// From horizon to horizon, up to a fraction of the way across.

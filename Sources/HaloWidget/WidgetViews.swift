@@ -203,7 +203,7 @@ struct HaloWidget: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
-        .padding(.horizontal, 2)
+        .padding(.horizontal, short ? 5 : 2)
         .opacity(c.started || done ? 1 : 0.6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .modifier(CardBody(accent: done ? accent : nil))
@@ -239,7 +239,8 @@ struct HaloWidget: View {
         return ZStack(alignment: .topLeading) {
             SkyBackground(palette: p, notchHeight: 14, reduceTransparency: false, highContrast: false, still: true)
             Landscape(palette: p, seed: 1, horizon: rise, city: data.city, waterfront: data.waterfront, still: true)
-                .frame(width: full.width + 40, height: rise + full.height - horizon)
+                // Beside cards the whole city fits the open part, so its landmark isn't behind them.
+                .frame(width: cityEnd.map { $0 + 20 } ?? full.width + 40, height: rise + full.height - horizon)
                 .mask(alignment: .leading) {
                     if let cityEnd {
                         HStack(spacing: 0) {

@@ -95,6 +95,9 @@ struct SceneGround: View, Animatable {
                   seed: UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400))),
                   horizon: rise, city: store.city, orbX: orbX + 20, orbAbove: orbAbove, waterfront: true,
                   wake: warmth, wakeAlpha: candle)
+            // One skyline fades into another, as on the Mac.
+            .id(store.city?.id)
+            .transition(.opacity)
             .frame(width: size.width + 40, height: rise + (size.height - horizonY) + below)
             .mask(LinearGradient(stops: [0, 0.36, 0.46, 0.56].map { .init(color: .white, location: $0) },
                                  startPoint: .top, endPoint: .bottom))
