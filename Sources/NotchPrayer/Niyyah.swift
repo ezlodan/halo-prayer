@@ -167,9 +167,11 @@ final class NiyyahModel: ObservableObject {
 
     private var timer: Timer?
     private var lastStep: TimeInterval = 0
-    private var nextTap = 0.0
+    /// The hold's taps still to come.
+    private var taps: ArraySlice<Haptics.HoldTap> = []
 
-    private var holdTime: Double { holdBegins ? 3 : 1.5 }
+    nonisolated static let beginTime = 3.0
+    private var holdTime: Double { holdBegins ? Self.beginTime : 1.5 }
     /// The hold lights a new one (rather than ending the one that's running).
     @Published private(set) var holdBegins = true
 
@@ -178,7 +180,9 @@ final class NiyyahModel: ObservableObject {
         isEditing = false
         isHolding = true
         holdBegins = session == nil
-        nextTap = held
+        // Pressed again before the light has settled, it carries on from there.
+        let from = held * holdTime
+        taps = (holdBegins ? Haptics.kindling : Haptics.embers).filter { $0.at > from }[...]
         flow()
     }
 
@@ -206,9 +210,12 @@ final class NiyyahModel: ObservableObject {
             level = min(1, max(0, level + speed * dt))
             // The taps gather and grow with the hold.
             let h = held
-            if h >= nextTap {
-                Haptics.gather(Float(h))
-                nextTap = h + (0.2 - 0.14 * h) / holdTime
+            // Each tap is set for its own moment, not the nearest frame, so the rhythm stays true.
+            while let tap = taps.first, tap.at - h * holdTime < 1.0 / 60 {
+                taps.removeFirst()
+                DispatchQueue.main.asyncAfter(deadline: .now() + max(0, tap.at - h * holdTime)) { [weak self] in
+                    MainActor.assumeIsolated { if self?.isHolding == true { Haptics.play(tap) } }
+                }
             }
             if h >= 1 { complete() }
         } else {
@@ -231,12 +238,12 @@ final class NiyyahModel: ObservableObject {
     private func complete() {
         isHolding = false
         speed = 0
-        Haptics.complete()
         guard holdBegins else {
             // The card is empty and the city asleep again.
             withAnimation(Motion.slow) { session = nil; reset() }
             return
         }
+        Haptics.ignite()
         burstAt = Date()
         isBlessing = true
         withAnimation(Motion.slow) { begin() }
@@ -521,8 +528,7 @@ private struct HoldCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             }
             label(isRunning, .white)
-                .shadow(color: Color(hex: 0x6A2204).opacity(0.85), radius: 2)
-                .shadow(color: .black.opacity(0.35), radius: 5)
+                .shadow(color: Color(hex: 0x6A2204).opacity(0.35), radius: 2.5)
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("canvas")) } action: { niyyah.cardFrame = $0 }
         .contentShape(Rectangle())
@@ -536,11 +542,11 @@ private struct HoldCard: View {
         VStack(spacing: 2) {
             Text(niyyah.isBlessing ? "Bismillah" : isRunning ? "Hold to end" : "Set your intention")
                 .font(.system(size: isRunning ? 13 : 15, weight: .semibold, design: .rounded))
-                .foregroundStyle(color.opacity(isRunning ? 0.85 : 1))
+                .foregroundStyle(color)
             if !isRunning && !niyyah.isBlessing {
                 Text("Hold to begin")
                     .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(color.opacity(0.7))
+                    .foregroundStyle(color.opacity(0.85))
             }
         }
         .contentTransition(.opacity)
@@ -650,7 +656,7 @@ struct PrayerStops: View {
                         .foregroundStyle(.white.opacity(0.75))
                 }
                 .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.5), radius: 2)
+                .shadow(color: .black.opacity(0.3), radius: 1.5)
                 .fixedSize()
                 .position(x: centres[i], y: row + 12)
             }

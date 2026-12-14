@@ -17,6 +17,8 @@ final class TrackpadActuator {
 
     private var actuator: UnsafeMutableRawPointer?
     private var actuate: Actuate?
+    private var connect: (() -> UnsafeMutableRawPointer?)?
+    private var lastConnect: TimeInterval = 0
     /// The intro fires from its own queue, everything else from the main thread.
     private let lock = NSLock()
 
@@ -29,13 +31,16 @@ final class TrackpadActuator {
               let o = dlsym(h, "MTActuatorOpen"),
               let a = dlsym(h, "MTActuatorActuate") else { return }
 
-        guard let device = unsafeBitCast(c, to: CreateDefault.self)() else { return }
-        var id: UInt64 = 0
-        guard unsafeBitCast(g, to: GetDeviceID.self)(device, &id) == 0, id != 0,
-              let act = unsafeBitCast(f, to: CreateFromID.self)(id),
-              unsafeBitCast(o, to: Open.self)(act) == 0 else { return }
-        actuator = act
+        connect = {
+            guard let device = unsafeBitCast(c, to: CreateDefault.self)() else { return nil }
+            var id: UInt64 = 0
+            guard unsafeBitCast(g, to: GetDeviceID.self)(device, &id) == 0, id != 0,
+                  let act = unsafeBitCast(f, to: CreateFromID.self)(id),
+                  unsafeBitCast(o, to: Open.self)(act) == 0 else { return nil }
+            return act
+        }
         actuate = unsafeBitCast(a, to: Actuate.self)
+        actuator = connect?()
     }
 
     var isAvailable: Bool { actuator != nil }
@@ -48,10 +53,19 @@ final class TrackpadActuator {
     /// at full strength).
     @discardableResult
     func fire(_ waveform: Int32, strength: Float = 0, length: Float = 0) -> Bool {
-        guard let actuator, let actuate else { return false }
         lock.lock()
         defer { lock.unlock() }
-        return actuate(actuator, waveform, 0, strength, length) == 0
+        guard let actuate else { return false }
+        if let actuator, actuate(actuator, waveform, 0, strength, length) == 0 { return true }
+        // Hibernation leaves the connection dead while still calling itself open, so a tap that
+        // fails connects afresh: at most once a second, as there may be no trackpad to find.
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastConnect > 1, let fresh = connect?() else { return false }
+        lastConnect = now
+        actuator = fresh
+        let ok = actuate(fresh, waveform, 0, strength, length) == 0
+        HapticLog.note("trackpad", ok ? "reconnected" : "reconnected, but the tap failed")
+        return ok
     }
 }
 
@@ -108,18 +122,48 @@ enum Haptics {
         later(0.11, 4, .alignment)
     }
 
-    /// The press-and-hold's light growing, 0 to 1.
-    static func gather(_ level: Float) {
-        guard !isMuted else { return }
-        TrackpadActuator.shared.fire(level < 0.35 ? 4 : 6, strength: 0.25 + 1.0 * level, length: 1)
+    /// One of a press-and-hold's taps: how many seconds into the hold, and how hard.
+    struct HoldTap { let at: Double; let waveform: Int32; let strength, length: Float }
+
+    /// Holding to begin builds: already felt at the start, the trackpad's hardest tap by the end.
+    /// Slow for a long while, then quickening, 3 a second up to 17 (the fastest that still lands
+    /// as separate taps), with a held breath before it lights.
+    static let kindling: [HoldTap] = {
+        let length = NiyyahModel.beginTime
+        var taps: [HoldTap] = [], t = 0.15
+        while t <= length - 0.08 {
+            let x = t / length
+            taps.append(.init(at: t, waveform: 6, strength: Float(0.8 + 1.2 * x), length: Float(1 + x)))
+            t += 1 / (3 + 14 * x * x)
+        }
+        return taps
+    }()
+
+    /// Holding to end fizzles out: a few firm cracks, then embers, uneven, fainter and further apart.
+    static let embers: [HoldTap] = [
+        .init(at: 0.10, waveform: 6, strength: 1.4, length: 1), .init(at: 0.19, waveform: 6, strength: 1.1, length: 1),
+        .init(at: 0.31, waveform: 6, strength: 1.2, length: 1), .init(at: 0.39, waveform: 6, strength: 0.75, length: 1),
+        .init(at: 0.54, waveform: 6, strength: 0.8, length: 1), .init(at: 0.64, waveform: 4, strength: 0.7, length: 1),
+        .init(at: 0.84, waveform: 4, strength: 0.6, length: 1), .init(at: 0.95, waveform: 4, strength: 0.4, length: 1),
+        .init(at: 1.20, waveform: 4, strength: 0.3, length: 1), .init(at: 1.46, waveform: 3, strength: 0.25, length: 1),
+    ]
+
+    static func play(_ tap: HoldTap) { hold(String(format: "%.2f s", tap.at), tap) }
+
+    /// It lights: a heavy double hit. (Ending has none; its last ember is the end.)
+    static func ignite() {
+        let hit = HoldTap(at: 0, waveform: 6, strength: 2, length: 2)
+        hold("lit", hit, .levelChange)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) {
+            MainActor.assumeIsolated { hold("lit echo", hit, .levelChange) }
+        }
     }
 
-    /// The hold is complete: one full, round hit.
-    static func complete() {
-        HapticLog.note("niyyah", "hold complete")
-        if !TrackpadActuator.shared.fire(6, strength: 2, length: 2) {
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        }
+    private static func hold(_ name: String, _ tap: HoldTap, _ fallback: NSHapticFeedbackManager.FeedbackPattern = .generic) {
+        guard !isMuted else { return }
+        let fired = TrackpadActuator.shared.fire(tap.waveform, strength: tap.strength, length: tap.length)
+        HapticLog.note("niyyah hold", "\(name), " + (fired ? "id \(tap.waveform), strength \(tap.strength)" : "public API fallback"))
+        if !fired { NSHapticFeedbackManager.defaultPerformer.perform(fallback, performanceTime: .now) }
     }
 
     static func flip() { play(4, fallback: .alignment) }
