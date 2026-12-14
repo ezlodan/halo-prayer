@@ -30,13 +30,42 @@ enum Haptics {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { play(0.35, 0.3, minGap: 0) }
     }
 
-    /// The Niyyah's hold: taps that gather and grow with it (id 4 under 35%, id 6 above).
-    static func gather(_ level: Double) {
-        play(Float(min(1, 0.25 + level)), level < 0.35 ? 0.5 : 0.6, minGap: 0.03)
+    /// One of a press-and-hold's taps: how many seconds into the hold, how hard, how crisp.
+    struct HoldTap { let at: Double; let intensity, sharpness: Float }
+
+    /// Holding to begin builds, as on the Mac: felt from the start, full by the end. Slow for a
+    /// long while, then quickening, 3 a second up to 17, with a held breath before it lights.
+    static let kindling: [HoldTap] = {
+        let length = NiyyahModel.beginTime
+        var taps = [HoldTap(at: 0, intensity: 0.5, sharpness: 0.4)], t = 0.3
+        while t <= length - 0.08 {
+            let x = t / length
+            taps.append(.init(at: t, intensity: Float(0.4 + 0.6 * x), sharpness: Float(0.35 + 0.35 * x)))
+            t += 1 / (3 + 14 * x * x)
+        }
+        return taps
+    }()
+
+    /// Holding to end fizzles out: a crackle that comes slower, softer and duller, till there's nothing.
+    static let embers: [HoldTap] = {
+        let taps: [(Double, Float)] = [(0.0, 0.8), (0.10, 0.7), (0.19, 0.55), (0.31, 0.6), (0.39, 0.42), (0.54, 0.44),
+                                       (0.64, 0.34), (0.84, 0.28), (0.95, 0.2), (1.20, 0.16), (1.44, 0.1)]
+        return taps.map { at, strength in HoldTap(at: at, intensity: strength, sharpness: 0.6 - 0.23 * Float(at)) }
+    }()
+
+    /// Plays a hold's taps from `from` seconds in. Rising, a low hum swells beneath them.
+    static func hold(_ taps: [HoldTap], from: Double, rising: Bool) {
+        let left = taps.filter { $0.at >= from }
+        Engine.shared.hold(left.map { Engine.tap($0.at - from, $0.intensity, $0.sharpness) },
+                           hum: rising ? (Float(from / NiyyahModel.beginTime), NiyyahModel.beginTime - from) : nil)
     }
-    /// The hold catching: one full, round hit.
-    static func complete() {
-        Engine.shared.play([Engine.tap(0, 1, 0.45), Engine.tap(0.05, 0.6, 0.2)])
+    /// The finger lifted early: it stops with it.
+    static func letGo() { Engine.shared.letGo() }
+
+    /// It lights: a heavy double hit.
+    static func ignite() {
+        Engine.shared.letGo()
+        Engine.shared.play([Engine.tap(0, 1, 0.5), Engine.tap(0.09, 1, 0.3)])
     }
 
     /// The Halo signal: two taps and a swell, like a heartbeat and a breath.
@@ -69,12 +98,7 @@ enum Haptics {
         Engine.shared.play([Engine.tap(0, 0.15 + 0.4 * k, 0.05), Engine.tap(0.05, 0.1 + 0.2 * k, 0.02)])
     }
     private static var lastSlosh: TimeInterval = 0
-    /// A tree or the wheat growing a little: a soft rustle, two light taps.
-    static func rustle(progress: Double) {
-        Engine.shared.play([Engine.tap(0, Float(0.3 + 0.3 * progress), 0.15),
-                            Engine.tap(0.045, Float(0.18 + 0.2 * progress), 0.2)])
-    }
-    /// The moon waxing a little, or an ember catching: one soft, round tap.
+    /// The moon waxing a little: one soft, round tap.
     static func glow(progress: Double) {
         Engine.shared.play([Engine.tap(0, Float(0.3 + 0.45 * progress), 0.12)])
     }
@@ -111,6 +135,32 @@ private final class Engine {
     static func tap(_ t: TimeInterval, _ i: Float, _ s: Float) -> CHHapticEvent {
         CHHapticEvent(eventType: .hapticTransient, parameters: [
             .init(parameterID: .hapticIntensity, value: i), .init(parameterID: .hapticSharpness, value: s)], relativeTime: t)
+    }
+
+    private var holding: CHHapticPatternPlayer?
+
+    /// A hold's own pattern, which can be stopped, with a hum that swells from `level` to full.
+    func hold(_ taps: [CHHapticEvent], hum: (level: Float, length: Double)?) {
+        letGo()
+        guard let engine else { play(Array(taps.prefix(1))); return }
+        var events = taps, curves: [CHHapticParameterCurve] = []
+        if let hum, hum.length > 0.1 {
+            events.append(CHHapticEvent(eventType: .hapticContinuous, parameters: [
+                .init(parameterID: .hapticIntensity, value: 0.5), .init(parameterID: .hapticSharpness, value: 0.1)],
+                relativeTime: 0, duration: hum.length - 0.08))
+            // The curve scales the whole pattern, so it starts near full and only the hum, soft by itself, is shaped by it.
+            curves.append(CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
+                .init(relativeTime: 0, value: 0.6 + 0.4 * hum.level), .init(relativeTime: hum.length, value: 1)], relativeTime: 0))
+        }
+        guard let pattern = try? CHHapticPattern(events: events, parameterCurves: curves) else { return }
+        try? engine.start()
+        holding = try? engine.makePlayer(with: pattern)
+        try? holding?.start(atTime: CHHapticTimeImmediate)
+    }
+
+    func letGo() {
+        try? holding?.stop(atTime: CHHapticTimeImmediate)
+        holding = nil
     }
 
     func play(_ events: [CHHapticEvent]) {

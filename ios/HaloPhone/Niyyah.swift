@@ -8,6 +8,8 @@ struct NiyyahSession: Codable, Equatable {
     var text: String
 
     var end: Date { start.addingTimeInterval(length) }
+    /// What was written, or a plain word for it where nothing was.
+    var title: String { text.isEmpty ? "Intention" : text }
     func progress(at t: Date) -> Double { min(1, max(0, t.timeIntervalSince(start) / max(1, length))) }
 }
 
@@ -99,8 +101,8 @@ final class NiyyahModel: ObservableObject {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
         guard let s = session, s.end > Date() else { return }
         let content = UNMutableNotificationContent()
-        content.title = s.text.isEmpty ? "Niyyah complete" : s.text
-        content.body = s.text.isEmpty ? "The time you set aside has passed." : "Niyyah complete."
+        content.title = s.title
+        content.body = "The time you gave it is complete."
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, s.end.timeIntervalSinceNow), repeats: false)
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
@@ -175,10 +177,10 @@ final class NiyyahModel: ObservableObject {
 
     private var timer: Timer?
     private var lastStep: TimeInterval = 0
-    private var nextTap = 0.0
     private var speed = 0.0
 
-    private var holdTime: Double { holdBegins ? 3 : 1.5 }
+    nonisolated static let beginTime = 3.0
+    private var holdTime: Double { holdBegins ? Self.beginTime : 1.5 }
     private var held: Double { holdBegins ? level : 1 - level }
 
     func press() {
@@ -186,12 +188,15 @@ final class NiyyahModel: ObservableObject {
         isEditing = false
         isHolding = true
         holdBegins = session == nil
-        nextTap = held
-        Haptics.grab()
+        // Pressed again before the light has settled, it carries on from there.
+        Haptics.hold(holdBegins ? Haptics.kindling : Haptics.embers, from: held * holdTime, rising: holdBegins)
         flow()
     }
 
-    func release() { isHolding = false }
+    func release() {
+        if isHolding { Haptics.letGo() }
+        isHolding = false
+    }
 
     private func flow() {
         guard timer == nil else { return }
@@ -209,12 +214,7 @@ final class NiyyahModel: ObservableObject {
         if isHolding {
             speed = (holdBegins ? 1 : -1) / holdTime
             level = min(1, max(0, level + speed * dt))
-            let h = held
-            if h >= nextTap {
-                Haptics.gather(h)
-                nextTap = h + (0.2 - 0.14 * h) / holdTime
-            }
-            if h >= 1 { complete() }
+            if held >= 1 { complete() }
         } else {
             let rest: Double = session != nil && !isFinishing ? 1 : 0
             let w = 6.0, gap = level - rest, push = (speed + w * gap) * dt, decay = exp(-w * dt)
@@ -233,11 +233,11 @@ final class NiyyahModel: ObservableObject {
     private func complete() {
         isHolding = false
         speed = 0
-        Haptics.complete()
         guard holdBegins else {
             withAnimation(Motion.slow) { session = nil; reset() }
             return
         }
+        Haptics.ignite()
         burstAt = Date()
         isBlessing = true
         withAnimation(Motion.slow) { begin() }
@@ -251,88 +251,170 @@ final class NiyyahModel: ObservableObject {
     }
 }
 
-// MARK: - The Niyyah side
+// MARK: - The Niyyah tab
 
-enum PanelMetrics {
-    static let header: CGFloat = 42, scene: CGFloat = 150, cards: CGFloat = 57
-}
-
-/// Set a length and an intention, hold to begin, and watch it fill.
-struct NiyyahSide: View {
+/// Niyyah: write what this time is for, give it a length, and hold to begin. The city sleeps until
+/// the intention lights it, then the sun crosses it in the time you gave.
+struct NiyyahScreen: View {
     @EnvironmentObject var store: PhoneStore
     @EnvironmentObject var niyyah: NiyyahModel
-    let schedule: DaySchedule
 
     var body: some View {
-        VStack(spacing: 0) {
-            Group {
-                if let s = niyyah.session ?? niyyah.finished { running(s) } else { setup }
+        GeometryReader { g in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Group {
+                        if let s = niyyah.session ?? niyyah.finished { running(s) } else { setup }
+                    }
+                    .padding(.horizontal, 20)
+                    .transition(.opacity)
+                    if let today = store.today {
+                        scene(today, width: g.size.width)
+                            .frame(minHeight: 190, maxHeight: .infinity)
+                            .padding(.top, 8)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+                    controls
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 20)
+                }
+                .padding(.top, 14)
+                .frame(minHeight: g.size.height)
+                .overlay(Embers())
+                .coordinateSpace(name: "panel")
             }
-            .transition(.opacity)
-            .frame(height: PanelMetrics.header, alignment: .top)
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            NiyyahScene()
-                .frame(height: PanelMetrics.scene)
-                .padding(.horizontal, 12)
-                .padding(.top, 4)
-            Group {
-                if niyyah.finished != nil { endCards } else { HoldCard() }
-            }
-            .transition(.opacity)
-            .frame(height: PanelMetrics.cards)
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.immediately)
         }
+        // The field is near the top: the keyboard covers the city and moves nothing.
+        .ignoresSafeArea(.keyboard)
+        .background(sky)
+    }
+
+    /// The hour's stars, warming to candlelight as the intention catches.
+    private var sky: some View {
+        ZStack {
+            HaloSky()
+            LinearGradient(colors: [.black.opacity(0), Palette.niyyah.skyBottom.color.opacity(0.5)], startPoint: .top, endPoint: .bottom)
+                .opacity(niyyah.warmth)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func title(_ small: String, _ large: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(small)
+                .font(.fit(12, .semibold))
+                .foregroundStyle(.white.opacity(0.6))
+            Text(large)
+                .font(.fit(30, .bold))
+                .foregroundStyle(.white)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The length, as large as Today sets its countdown.
+    private func length(_ big: String, _ small: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(big)
+                .font(.system(size: 64, weight: .light, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(small)
+                .font(.fit(20, .regular))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.6))
+        }
+        .animation(Motion.quick, value: big)
+        .accessibilityElement(children: .combine)
     }
 
     private var setup: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                IntentionField()
-                Text(NiyyahModel.label(niyyah.minutes))
-                    .font(HaloType.display)
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText(value: Double(niyyah.minutes)))
-                    .animation(Motion.quick, value: niyyah.minutes)
-            }
-            .frame(height: 26)
-            Text("until \(store.localTimeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))")
-                .font(HaloType.location)
-                .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.65))
-                .frame(maxWidth: .infinity, alignment: .trailing)
+        VStack(alignment: .leading, spacing: 0) {
+            title("NIYYAH", "Set an intention")
+            IntentionField()
+                .padding(.top, 18)
+            length(NiyyahModel.label(niyyah.minutes),
+                   "until \(store.localTimeString(store.now.addingTimeInterval(Double(niyyah.minutes) * 60)))")
+                .padding(.top, 18)
         }
     }
 
     private func running(_ s: NiyyahSession) -> some View {
         let ended = niyyah.finished != nil
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(s.text.isEmpty ? "Niyyah" : s.text)
-                    .font(.system(size: s.text.count > 22 ? 16 : 21, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                Spacer(minLength: 8)
-                Text(ended ? "Complete" : "\(store.countdown(to: s.end)) left")
-                    .font(HaloType.body)
-                    .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.7))
-                    .contentTransition(.numericText(countsDown: true))
-                    .fixedSize()
-            }
-            .frame(height: 28)
-            CandleBar(progress: ended ? 1 : niyyah.progress(at: store.now) ?? 0, height: 2.4, pulse: niyyah.pulse)
+        return VStack(alignment: .leading, spacing: 0) {
+            title(ended ? "COMPLETE" : "NIYYAH", s.title)
+            length(ended ? NiyyahModel.label(Int((s.length / 60).rounded())) : store.countdown(to: s.end), ended ? "kept" : "left")
+                .padding(.top, 14)
+            CandleBar(progress: ended ? 1 : niyyah.progress(at: store.now) ?? 0, height: 3, pulse: niyyah.pulse)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("panel")) } action: { niyyah.barFrame = $0 }
+                .padding(.top, 10)
+            Text("\(ended ? "Ended" : "Ends") at \(store.localTimeString(s.end))")
+                .font(.fit(13, .medium))
+                .foregroundStyle(.white.opacity(0.6))
+                .padding(.top, 10)
         }
     }
 
-    private var endCards: some View {
-        HStack(spacing: 6) {
-            EndButton(title: "Done", tinted: true) { niyyah.done() }
-            EndButton(title: "+15 min", tinted: false) { niyyah.extend() }
+    @ViewBuilder private var controls: some View {
+        if niyyah.finished != nil {
+            HStack(spacing: 10) {
+                EndButton(title: "+15 min", tinted: false) { niyyah.extend() }
+                EndButton(title: "Done", tinted: true) { niyyah.done() }
+            }
+            .transition(.opacity)
+        } else if niyyah.session != nil && !niyyah.isBlessing {
+            HoldToEnd()
+                .frame(maxWidth: .infinity)
+                .transition(.opacity)
+        } else {
+            VStack(spacing: 14) {
+                HoldToBegin()
+                Text("“Actions are only by intentions.”  Bukhari 1")
+                    .font(.fit(13, .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .opacity(niyyah.isBlessing ? 0 : 1)
+            }
+            .transition(.opacity)
+        }
+    }
+
+    /// The candle's arc over the sleeping city, as tall as the screen has room for.
+    private func scene(_ today: DaySchedule, width: CGFloat) -> some View {
+        GeometryReader { geo in
+            let size = CGSize(width: geo.size.width - 24, height: min(geo.size.height, 330))
+            let heat = niyyah.heat
+            ZStack(alignment: .top) {
+                RadialGradient(colors: [Color(hex: 0xFFC068), Color(hex: 0xFF7A22).opacity(0.55),
+                                        Color(hex: 0xD04A14).opacity(0.22), .clear],
+                               center: .center, startRadius: 0, endRadius: 220)
+                    .frame(width: 460, height: 460)
+                    .scaleEffect(x: 1.15, y: 0.5 + 0.25 * heat)
+                    .offset(y: size.height * SunPath.horizonRatio - 230)
+                    .opacity(heat)
+                    .blendMode(.plusLighter)
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .allowsHitTesting(false)
+                SceneGround(palette: store.steadyPalette, schedule: today, size: size,
+                            orbX: NiyyahArc.point(niyyah.sun(at: store.now), size).x, orbAbove: true,
+                            candle: 1, warmth: niyyah.warmth)
+                    .mask {
+                        // Wider than the scene: the city runs past both screen edges, so only its foot fades.
+                        LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.72),
+                                               .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                            .padding(.horizontal, -60)
+                    }
+                NiyyahScene()
+            }
+            .frame(width: size.width, height: size.height)
+            .padding(.horizontal, 12)
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
     }
 }
@@ -345,104 +427,116 @@ private struct EndButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .font(.fit(17, .semibold))
                 .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(NiyyahCard(lit: tinted))
+                .frame(maxWidth: .infinity, minHeight: 60)
+                .background(GlassSurface(shape: RoundedRectangle(cornerRadius: HaloCorner.large, style: .continuous),
+                                         tint: tinted ? Palette.niyyah.accentColor : nil))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressDim())
     }
 }
 
-struct NiyyahCard: View {
-    var lit = false
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous), amber = Palette.niyyah.accentColor
-        ZStack {
-            shape.fill(.black.opacity(0.22))
-            GlassSurface(shape: shape, tint: lit ? amber : nil)
-            shape.strokeBorder(amber.opacity(lit ? 0.6 : 0.3), lineWidth: 1)
-        }
-    }
-}
-
-/// "What is this time for?" One optional line; tap to type.
+/// Where the intention is written: a sheet of glass with room for a few lines. Return, or a tap
+/// outside, puts the keyboard away.
 private struct IntentionField: View {
     @EnvironmentObject var niyyah: NiyyahModel
     @FocusState private var focused: Bool
-    private static let prompt = "What is this time for?"
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            if niyyah.isEditing {
-                TextField("", text: $niyyah.text, prompt: Text(Self.prompt).foregroundColor(.white.opacity(0.4)))
-                    .textFieldStyle(.plain)
-                    .submitLabel(.done)
-                    .focused($focused)
-                    .onAppear { focused = true }
-                    .onSubmit { niyyah.isEditing = false }
-                    .onChange(of: focused) { _, f in if !f { niyyah.isEditing = false } }
-                    .onChange(of: niyyah.text) { _, new in if new.count > 60 { niyyah.text = String(new.prefix(60)) } }
-            } else {
-                Text(niyyah.text.isEmpty ? Self.prompt : niyyah.text)
-                    .foregroundStyle(.white.opacity(niyyah.text.isEmpty ? 0.55 : 1))
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture { niyyah.isEditing = true }
+        let shape = RoundedRectangle(cornerRadius: HaloCorner.large, style: .continuous)
+        TextField("", text: $niyyah.text, prompt: Text("What is this time for?").foregroundColor(.white.opacity(0.5)), axis: .vertical)
+            .font(.fit(20, .medium))
+            .foregroundStyle(.white)
+            .tint(Palette.niyyah.accentColor)
+            .lineLimit(3, reservesSpace: true)
+            .submitLabel(.done)
+            .focused($focused)
+            .padding(18)
+            .background(GlassSurface(shape: shape))
+            .contentShape(shape)
+            .onTapGesture { focused = true }
+            .onChange(of: niyyah.text) { _, new in
+                if new.contains("\n") { niyyah.text = new.replacingOccurrences(of: "\n", with: ""); focused = false }
+                else if new.count > 120 { niyyah.text = String(new.prefix(120)) }
             }
-        }
-        .font(.system(size: 15, weight: .medium, design: .rounded))
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(.white.opacity(niyyah.isEditing ? 0.5 : 0.18)).frame(height: 0.75).offset(y: 3)
-        }
+            .onChange(of: focused) { _, f in if f { Haptics.open() }; niyyah.isEditing = f }
+            .onChange(of: niyyah.isEditing) { _, e in if !e { focused = false } }
+            .accessibilityLabel("Your intention")
     }
 }
 
-/// Press and hold: the card fills with molten light, and at the end it begins (or ends).
-private struct HoldCard: View {
+private extension View {
+    /// Held while a finger is down on it.
+    func holds(_ niyyah: NiyyahModel, armed: Binding<Bool>) -> some View {
+        contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    guard armed.wrappedValue, !niyyah.isHolding else { return }
+                    armed.wrappedValue = false
+                    niyyah.press()
+                }
+                .onEnded { _ in armed.wrappedValue = true; niyyah.release() })
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits([.isButton, .allowsDirectInteraction])
+    }
+}
+
+/// Press and hold: the bar fills with molten light, and full, it begins.
+private struct HoldToBegin: View {
     @EnvironmentObject var niyyah: NiyyahModel
     @State private var armed = true
 
     var body: some View {
-        let isRunning = niyyah.session != nil && !niyyah.isBlessing
+        let shape = RoundedRectangle(cornerRadius: HaloCorner.large, style: .continuous)
         ZStack {
-            NiyyahCard()
+            GlassSurface(shape: shape, tint: Palette.niyyah.accentColor)
             if niyyah.level > 0 {
                 TimelineView(.animation(paused: !niyyah.isFlowing)) { tl in
                     let time = tl.date.timeIntervalSinceReferenceDate
                     Canvas { ctx, size in Molten.draw(&ctx, size, level: niyyah.level, time: time) }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .clipShape(shape)
             }
-            VStack(spacing: 2) {
-                Text(niyyah.isBlessing ? "Bismillah" : isRunning ? "Hold to end" : "Set your intention")
-                    .font(.system(size: isRunning ? 13 : 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(isRunning ? 0.85 : 1))
-                if !isRunning && !niyyah.isBlessing {
-                    Text("Hold to begin")
-                        .font(HaloType.segment)
-                        .foregroundStyle(.white.opacity(0.7))
-                }
-            }
-            .contentTransition(.opacity)
-            .animation(Motion.standard, value: niyyah.isBlessing)
-            .shadow(color: Color(hex: 0x6A2204).opacity(0.85), radius: 2)
-            .shadow(color: .black.opacity(0.35), radius: 5)
+            Text(niyyah.isBlessing ? "Bismillah" : "Hold to begin")
+                .font(.fit(17, .semibold))
+                .foregroundStyle(.white)
+                .contentTransition(.opacity)
+                .animation(Motion.standard, value: niyyah.isBlessing)
+                .shadow(color: Color(hex: 0x6A2204).opacity(0.35), radius: 2.5)
         }
+        .frame(height: 64)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("panel")) } action: { niyyah.cardFrame = $0 }
-        .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0)
-            .onChanged { _ in
-                guard armed, !niyyah.isHolding else { return }
-                armed = false
-                niyyah.press()
+        .holds(niyyah, armed: $armed)
+        .accessibilityHint("Touch and hold to begin")
+    }
+}
+
+/// Ending is the quiet one: a small capsule whose light burns down as it's held, and is out when it ends.
+private struct HoldToEnd: View {
+    @EnvironmentObject var niyyah: NiyyahModel
+    @State private var armed = true
+
+    var body: some View {
+        let ending = niyyah.isFlowing && !niyyah.holdBegins
+        Text("Hold to end")
+            .font(.fit(15, .semibold))
+            .foregroundStyle(.white.opacity(0.8))
+            .padding(.horizontal, 26)
+            .frame(minHeight: 48)
+            .background(alignment: .leading) {
+                GeometryReader { g in
+                    Palette.niyyah.accentColor.opacity(0.55)
+                        .frame(width: g.size.width * niyyah.level)
+                        .opacity(ending ? 1 : 0)
+                        .animation(Motion.quick, value: ending)
+                }
+                .clipShape(Capsule())
             }
-            .onEnded { _ in armed = true; niyyah.release() })
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(isRunning ? "Touch and hold to end" : "Touch and hold to begin")
+            .background(GlassCapsule())
+            .holds(niyyah, armed: $armed)
+            .accessibilityHint("Touch and hold to end")
     }
 }
 
@@ -454,6 +548,8 @@ struct NiyyahScene: View {
     @EnvironmentObject var store: PhoneStore
     @EnvironmentObject var niyyah: NiyyahModel
     @State private var dragging = false
+    /// Said until the sun has been dragged once, ever.
+    @AppStorage("niyyah.knowsSun") private var knowsSun = false
 
     var body: some View {
         let running = niyyah.session ?? niyyah.finished
@@ -479,19 +575,18 @@ struct NiyyahScene: View {
                     let at = NiyyahArc.point(reach * into / length, geo.size)
                     Capsule().fill(.white.opacity(0.9)).frame(width: 1.5, height: 9).position(at)
                     Text("\(p.kind.title) · \(NiyyahModel.label(Int((into / 60).rounded()))) in")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .font(.fit(12, .semibold))
                         .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.6), radius: 2)
+                        .shadow(color: .black.opacity(0.3), radius: 1.5)
                         .fixedSize()
                         .position(x: min(max(at.x, 40), geo.size.width - 40), y: at.y + 14)
                 }
-                if running == nil && !dragging && niyyah.step == 0 {
+                if running == nil && !dragging && !knowsSun {
                     Text("Drag the sun to set the length")
-                        .font(HaloType.caption)
-                        .foregroundStyle(.white.opacity(0.85))
-                        .shadow(color: .black.opacity(0.7), radius: 3)
+                        .font(.fit(13, .medium))
+                        .foregroundStyle(.white.opacity(0.7))
                         .fixedSize()
-                        .position(x: geo.size.width / 2, y: geo.size.height * SunPath.horizonRatio - 34)
+                        .position(x: geo.size.width / 2, y: geo.size.height * SunPath.horizonRatio * 0.55)
                         .transition(.opacity)
                 }
                 CelestialOrb(rise: 1, palette: .niyyah(warmth: niyyah.warmth), moonPhase: 0, grabbed: dragging,
@@ -508,7 +603,7 @@ struct NiyyahScene: View {
                     if !dragging { dragging = true; niyyah.isEditing = false; Haptics.grab() }
                     niyyah.choose(reach: NiyyahArc.fraction(x: g.location.x, geo.size))
                 }
-                .onEnded { _ in dragging = false })
+                .onEnded { _ in dragging = false; if niyyah.step > 0 { withAnimation(Motion.standard) { knowsSun = true } } })
             .accessibilityElement()
             .accessibilityLabel("Length")
             .accessibilityValue(NiyyahModel.label(niyyah.minutes))

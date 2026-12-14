@@ -39,7 +39,7 @@ struct GlassCapsule: View {
 /// and given an accent edge at .6.
 struct CardBody: ViewModifier {
     var accent: Color? = nil
-    var radius: CGFloat = 11
+    var radius: CGFloat = HaloCorner.large
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -51,14 +51,20 @@ struct CardBody: ViewModifier {
 }
 
 extension View {
-    func card(accent: Color? = nil, radius: CGFloat = 11) -> some View { modifier(CardBody(accent: accent, radius: radius)) }
+    func card(accent: Color? = nil, radius: CGFloat = HaloCorner.large) -> some View { modifier(CardBody(accent: accent, radius: radius)) }
+}
+
+/// Two corners, and no others: containers, sheets of glass and full-width controls; and the small
+/// cards inside them.
+enum HaloCorner {
+    static let large: CGFloat = 22, small: CGFloat = 11
 }
 
 /// Type, from the design system's tokens.
 extension Font {
     /// The system font at a size that follows the reader's text size, up to the largest standard
     /// one. Counts and countdowns, already large, keep their own size.
-    static func fit(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+    static func fit(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .rounded) -> Font {
         let asked = UITraitCollection.current.preferredContentSizeCategory
         let cap = UIContentSizeCategory.extraExtraExtraLarge
         let traits = UITraitCollection(preferredContentSizeCategory: asked > cap ? cap : asked)
@@ -68,12 +74,12 @@ extension Font {
 
 enum HaloType {
     static let display = Font.system(size: 23, weight: .bold, design: .rounded)
-    static var title: Font { .fit(16, .semibold, design: .rounded) }
-    static var body: Font { .fit(13, .medium, design: .rounded) }
+    static var title: Font { .fit(16, .semibold) }
+    static var body: Font { .fit(13, .medium) }
     static let wing = Font.system(size: 11.5, weight: .semibold, design: .rounded)
     static let label = Font.system(size: 11, weight: .semibold, design: .rounded)
     static let location = Font.system(size: 11, weight: .medium, design: .rounded)
-    static var caption: Font { .fit(11, .medium, design: .rounded) }
+    static var caption: Font { .fit(11, .medium) }
     static let segment = Font.system(size: 10.5, weight: .semibold, design: .rounded)
     static var eyebrow: Font { .fit(12, .semibold) }
 }

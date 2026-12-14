@@ -184,7 +184,7 @@ struct TodayScreen: View {
                 .font(.fit(12, .semibold))
                 .foregroundStyle(.white.opacity(0.65))
             Text(title)
-                .font(.fit(40, .bold, design: .rounded))
+                .font(.fit(40, .bold))
                 .foregroundStyle(.white)
                 .contentTransition(.opacity)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -194,7 +194,7 @@ struct TodayScreen: View {
                     .foregroundStyle(.white)
                     .contentTransition(.numericText())
                 Text(small)
-                    .font(.fit(22, .regular, design: .rounded))
+                    .font(.fit(22, .regular))
                     .foregroundStyle(.white.opacity(0.6))
             }
             .padding(.top, 2)
@@ -203,7 +203,7 @@ struct TodayScreen: View {
                 .padding(.top, 10)
             if let window {
                 Text(window.isWaiting ? "Begins at \(store.timeString(window.end))" : "Ends at \(store.timeString(window.end))")
-                    .font(.fit(13, .medium, design: .rounded))
+                    .font(.fit(13, .medium))
                     .foregroundStyle(.white.opacity(0.6))
                     .padding(.top, 8)
             }
@@ -259,7 +259,7 @@ struct TodayScreen: View {
                         .foregroundStyle(on ? accent : .white.opacity(0.55))
                         .frame(width: 24)
                     Text(kind.title)
-                        .font(.fit(17, on ? .semibold : .regular, design: .rounded))
+                        .font(.fit(17, on ? .semibold : .regular))
                         .foregroundStyle(.white.opacity(past ? 0.6 : 1))
                     Spacer()
                     if on {
@@ -267,7 +267,7 @@ struct TodayScreen: View {
                             .shadow(color: accent, radius: 4)
                     }
                     Text(store.timeString(day[kind]))
-                        .font(.fit(17, on ? .semibold : .regular, design: .rounded))
+                        .font(.fit(17, on ? .semibold : .regular))
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(past ? 0.6 : 1))
                 }
@@ -290,8 +290,8 @@ struct TodayScreen: View {
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
+        .clipShape(RoundedRectangle(cornerRadius: HaloCorner.large, style: .continuous))
+        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: HaloCorner.large, style: .continuous)))
     }
 }
 
@@ -321,103 +321,6 @@ struct SettingsSheet: View {
         .presentationDetents([.large])
         .presentationBackground(.black.opacity(0.6))
         .environment(\.colorScheme, .dark)
-    }
-}
-
-// MARK: - Niyyah
-
-/// Niyyah: name what you're about to do and hold to begin. The city sleeps until the intention
-/// lights it; the candle burns down across the time you gave it.
-struct NiyyahScreen: View {
-    @EnvironmentObject var store: PhoneStore
-    @EnvironmentObject var niyyah: NiyyahModel
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    var body: some View {
-        let palette = Palette.niyyah(warmth: niyyah.warmth)
-        GeometryReader { g in
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("NIYYAH")
-                            .font(.fit(12, .semibold))
-                            .foregroundStyle(.white.opacity(0.6))
-                        Text(niyyah.session != nil ? "In progress" : niyyah.finished != nil ? "Done" : "Set an intention")
-                            .font(.fit(30, .bold))
-                            .foregroundStyle(.white)
-                            .contentTransition(.opacity)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 14)
-
-                    if let today = store.today {
-                        stage(today, width: g.size.width)
-                            .padding(.top, 26)
-                    }
-
-                    Text("“Actions are only by intentions.” Name what you're about to do, give it time, and hold to begin. Halo keeps it with you, around the island and on the Lock Screen.")
-                        .font(.fit(13, .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 24)
-                    Text("Bukhari 1")
-                        .font(.fit(11, .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .padding(.horizontal, 20)
-                        .padding(.top, 4)
-                        .padding(.bottom, 30)
-                }
-            }
-            .background(alignment: .top) {
-                SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: reduceTransparency,
-                              highContrast: contrast == .increased)
-                    .frame(height: g.size.height * 0.8 + g.safeAreaInsets.top)
-                    .overlay(LinearGradient(stops: [.init(color: .black.opacity(0), location: 0),
-                                                    .init(color: .black.opacity(0), location: 0.30),
-                                                    .init(color: .black.opacity(0.55), location: 0.62),
-                                                    .init(color: .black, location: 0.97)], startPoint: .top, endPoint: .bottom))
-                    .clipped()
-                    .ignoresSafeArea()
-                    .animation(Motion.slow, value: niyyah.warmth)
-            }
-            .background(Color.black.ignoresSafeArea())
-        }
-    }
-
-    /// The candle's arc over the sleeping city, the intention above it and the hold below.
-    private func stage(_ today: DaySchedule, width: CGFloat) -> some View {
-        let scene = CGSize(width: width - 24, height: PanelMetrics.scene)
-        let heat = niyyah.heat
-        return ZStack(alignment: .top) {
-            ZStack(alignment: .top) {
-                RadialGradient(colors: [Color(hex: 0xFFC068), Color(hex: 0xFF7A22).opacity(0.55),
-                                        Color(hex: 0xD04A14).opacity(0.22), .clear],
-                               center: .center, startRadius: 0, endRadius: 220)
-                    .frame(width: 460, height: 460)
-                    .scaleEffect(x: 1.15, y: 0.5 + 0.25 * heat)
-                    .offset(y: scene.height * SunPath.horizonRatio - 230)
-                    .opacity(heat)
-                    .blendMode(.plusLighter)
-                    .frame(width: scene.width, height: scene.height, alignment: .top)
-                    .allowsHitTesting(false)
-                SceneGround(palette: store.steadyPalette, schedule: today, size: scene,
-                            orbX: NiyyahArc.point(niyyah.sun(at: store.now), scene).x, orbAbove: true,
-                            candle: 1, warmth: niyyah.warmth)
-                    .mask {
-                        // Wider than the scene: the city runs past both screen edges, so only its foot fades.
-                        LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.72),
-                                               .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
-                            .padding(.horizontal, -60)
-                    }
-            }
-            .padding(.top, 8 + PanelMetrics.header + 4)
-            .padding(.horizontal, 12)
-            NiyyahSide(schedule: today)
-        }
-        .overlay(Embers())
-        .frame(height: 8 + PanelMetrics.header + 4 + PanelMetrics.scene + 8 + PanelMetrics.cards + 14, alignment: .top)
     }
 }
 

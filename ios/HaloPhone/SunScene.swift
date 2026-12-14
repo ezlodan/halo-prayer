@@ -170,9 +170,9 @@ struct SunLabel: View {
     let visible: Bool
 
     var body: some View {
-        Text(snapped ? text.uppercased() : text)
-            .font(.system(size: 10, weight: snapped ? .semibold : .medium, design: .monospaced))
-            .tracking(snapped ? 0.5 : 0)
+        Text(text)
+            .font(.system(size: 12, weight: snapped ? .semibold : .medium, design: .rounded))
+            .monospacedDigit()
             .foregroundStyle(.white.opacity(snapped ? 1 : 0.85))
             .padding(.horizontal, snapped ? 8 : 0)
             .padding(.vertical, snapped ? 3 : 0)

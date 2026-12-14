@@ -39,7 +39,7 @@ struct SectionTitle<Accessory: View>: View {
                 .font(.fit(12.5, .semibold))
                 .foregroundStyle(accent)
             Text(title)
-                .font(.fit(19, .bold, design: .rounded))
+                .font(.fit(19, .bold))
                 .foregroundStyle(.white)
             Spacer(minLength: 8)
             if let trailing {
@@ -77,7 +77,7 @@ struct SunnahSection: View {
         let done = sunnah.log.done(on: day)
         let counted = items.filter(\.counts)
         let doneCount = counted.filter(done.contains).count
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: HaloCorner.large, style: .continuous)
         VStack(spacing: 18) {
             week(today: day)
             VStack(spacing: 0) {
@@ -207,7 +207,7 @@ struct IslandSection: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .card(accent: on ? palette.accentColor : nil)
+                        .card(accent: on ? palette.accentColor : nil, radius: HaloCorner.small)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressDim())

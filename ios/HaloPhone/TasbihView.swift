@@ -21,24 +21,13 @@ enum Dhikr: Int, CaseIterable {
     }
 
     var target: Int { self == .allahuAkbar ? 34 : 33 }
-
-    var water: RGB {
-        switch self {
-        case .subhanallah: RGB(0x7FD3EA)
-        case .alhamdulillah: RGB(0x9BE3B9)
-        case .allahuAkbar: RGB(0xF4BE8C)
-        }
-    }
 }
 
 /// The count and every drop still in the air or rippling, with the times they land. The view
 /// draws straight from it each frame; nothing here needs to publish per frame.
 @MainActor
 final class TasbihModel: ObservableObject {
-    struct Drop { let id: Int; let x: CGFloat; let y0: CGFloat; let tapped: Double; let lands: Double; let round: Int
-        /// Which of the hundred it is, from 0.
-        let n: Int
-    }
+    struct Drop { let id: Int; let x: CGFloat; let y0: CGFloat; let tapped: Double; let lands: Double; let round: Int }
 
     enum Mode: String { case afterSalah, free }
 
@@ -46,103 +35,114 @@ final class TasbihModel: ObservableObject {
     @Published private(set) var round = 0
     @Published private(set) var finished = false
     @Published var mode: Mode = .afterSalah { didSet { reset() } }
-    /// How each count feels: a drop landing, a tree growing, or the moon brightening.
-    enum Feel { case drop, rustle, glow }
+    /// How each count feels: a drop landing, or the moon brightening.
+    enum Feel { case drop, glow }
     var feel: Feel = .drop
 
     private(set) var drops: [Drop] = []
+    /// Drops settled long ago, by round: only their number matters now, so a free count can run on forever.
+    private var settled: [Int: Int] = [:]
     /// When each round filled, so its water can drain while the next begins.
-    private(set) var filledAt: [Int: Double] = [:]
+    private var filledAt: [Int: Double] = [:]
     private var nextID = 0
+    /// A full round rests a moment, so its last count is seen, before the next phrase fades in.
+    private var resting = false
 
     static let gravity: CGFloat = 2600          // pt/s²
+    private static let rest = 1.1
 
-    var dhikr: Dhikr { mode == .free ? .subhanallah : Dhikr(rawValue: min(round, 2))! }
-    var target: Int { mode == .free ? 100 : dhikr.target }
+    var dhikr: Dhikr { Dhikr(rawValue: min(round, 2))! }
+    var target: Int { dhikr.target }
 
     /// One tap: a drop falls from `x, y0` to the water's surface at `surface`.
     func tap(x: CGFloat, y0: CGFloat, surface: CGFloat, now: Double) {
         if finished { reset(); return }
+        if resting { advance(); if finished { return } }
         let fall = Double(sqrt(2 * max(20, surface - y0) / Self.gravity))
-        drops.append(Drop(id: nextID, x: x, y0: y0, tapped: now, lands: now + fall, round: round, n: counted))
+        drops.append(Drop(id: nextID, x: x, y0: y0, tapped: now, lands: now + fall, round: round))
         nextID += 1
         count += 1
-        let progress = Double(count) / Double(target)
-        let fills = count >= target
-        let r = round
+        let free = mode == .free, r = round
+        let progress = min(1, Double(count) / (free ? 100 : Double(target)))
+        let fills = !free && count >= target
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(fall * 1_000_000_000))
             switch self?.feel ?? .drop {
             case .drop: Haptics.droplet(progress: progress)
-            case .rustle: Haptics.rustle(progress: progress)
             case .glow: Haptics.glow(progress: progress)
             }
-            if fills {
-                self?.filledAt[r] = Date().timeIntervalSinceReferenceDate
-                Haptics.roundDone()
-            }
+            guard fills else { return }
+            self?.filledAt[r] = Date().timeIntervalSinceReferenceDate
+            Haptics.roundDone()
         }
         if fills {
-            if mode == .free || round == 2 {
-                if mode == .free { count = 0; round += 1 } else { finished = true }
-            } else {
-                round += 1
-                count = 0
+            resting = true
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(Self.rest * 1_000_000_000))
+                guard let self, self.resting, self.round == r else { return }
+                self.advance()
             }
         }
-        drops.removeAll { now - $0.lands > 3 && $0.round < round - 1 }
+        for d in drops where now - d.lands > 3 { settled[d.round, default: 0] += 1 }
+        drops.removeAll { now - $0.lands > 3 }
     }
 
-    /// How many of this hundred have been counted.
-    private var counted: Int {
-        mode == .free ? count : count + Dhikr.allCases.prefix(round).reduce(0) { $0 + $1.target }
+    private func advance() {
+        resting = false
+        withAnimation(Motion.slow) {
+            if round == 2 { finished = true } else { round += 1; count = 0 }
+        }
     }
 
     func reset() {
         let now = Date().timeIntervalSinceReferenceDate
         shrinks = (growth(at: now), now)
         let from = level(at: now).shown
-        count = 0; round = 0; finished = false
-        drops = []; filledAt = [:]
+        count = 0; round = 0; finished = false; resting = false
+        drops = []; settled = [:]; filledAt = [:]
         drained = from > 0.001 ? (from, now) : nil
     }
 
     /// The water left when you started again, and when: it drains rather than vanishing.
     private var drained: (Double, Double)?
-    /// How far it had grown when you started again, so what grew draws back rather than vanishing.
-    private(set) var shrinks: (from: Double, at: Double)?
+    /// How far the moon had waxed when you started again, so it draws back rather than vanishing.
+    private var shrinks: (from: Double, at: Double)?
+
+    private func ease(_ x: Double) -> Double { let x = min(1, max(0, x)); return x * x * (3 - 2 * x) }
 
     /// How full the pool is (0…1) at a moment. `level` is the current round alone: each landed
-    /// drop adds its share as it settles. `shown` is what the liquid draws: when a round fills, its
+    /// drop adds its share as it settles. `shown` is what the water draws: when a round fills, its
     /// water finishes rising, rests a breath, then eases down until it meets the next round rising,
-    /// so the surface never jumps. Starting again drains the same way.
+    /// so the surface never jumps. Starting again drains the same way. A free count has no end, so
+    /// its water rises ever more slowly and never fills.
     func level(at t: Double) -> (level: Double, shown: Double) {
-        func settled(_ d: Drop) -> Double {
-            let x = min(1, max(0, (t - d.lands) / 0.45))
-            return x * x * (3 - 2 * x)
+        func fill(_ r: Int) -> Double {
+            let n = drops.filter { $0.round == r }.reduce(Double(settled[r] ?? 0)) { $0 + ease((t - $1.lands) / 0.45) }
+            return mode == .free ? 1 - exp(-n / 90) : min(1, n / Double(Dhikr(rawValue: min(r, 2))!.target))
         }
-        func ease(_ x: Double) -> Double { let x = min(1, max(0, x)); return x * x * (3 - 2 * x) }
-        func fill(_ r: Int, _ target: Int) -> Double {
-            min(1, drops.filter { $0.round == r }.reduce(0) { $0 + settled($1) } / Double(target))
-        }
-        let current = fill(round, target)
+        let current = fill(round)
         var shown = current
         if round > 0 {
-            let prevTarget = mode == .free ? 100 : Dhikr(rawValue: min(round - 1, 2))!.target
-            let prev = fill(round - 1, prevTarget)
             let drain = filledAt[round - 1].map { ease((t - $0 - 0.7) / 1.8) } ?? 0
-            shown = max(shown, prev * (1 - drain))
+            shown = max(shown, fill(round - 1) * (1 - drain))
         }
-        if let (from, at) = drained {
-            shown = max(shown, from * (1 - ease((t - at) / 1.4)))
-        }
+        if let (from, at) = drained { shown = max(shown, from * (1 - ease((t - at) / 1.4))) }
         return (current, shown)
+    }
+
+    /// How far through the hundred, counting drops as they settle: the three rounds make one whole.
+    func growth(at t: Double) -> Double {
+        let level = level(at: t).level
+        let before = Dhikr.allCases.prefix(round).reduce(0) { $0 + $1.target }
+        var g = mode == .free ? level : min(1, (Double(before) + level * Double(target)) / 100)
+        if let s = shrinks { g = max(g, s.from * (1 - ease((t - s.at) / 1.4))) }
+        return g
     }
 }
 
 /// Tasbih, full screen: tap anywhere and a drop falls where you touched. The liquid rises
 /// under the words as you count, leans and sloshes as you tilt the phone, and every drop sends
-/// real ripples across it. Or a tree grows, wheat ripens, the moon waxes.
+/// real ripples across it. Or the moon waxes.
 struct TasbihScreen: View {
     @EnvironmentObject var store: PhoneStore
     @EnvironmentObject var model: TasbihModel
@@ -159,7 +159,6 @@ struct TasbihScreen: View {
             let size = g.size
             let safeTop = insets.top
             ZStack(alignment: .topLeading) {
-                Color.black
                 TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !visible)) { tl in
                     let t = tl.date.timeIntervalSinceReferenceDate
                     art(t: t, size: size)
@@ -171,7 +170,7 @@ struct TasbihScreen: View {
                     .padding(.top, safeTop + 14)
 
                 // A quiet shade under the count, so it reads over the brightest water.
-                if style.isLiquid {
+                if style == .water {
                     LinearGradient(colors: [.black.opacity(0), .black.opacity(0.42)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 300)
                         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -209,28 +208,25 @@ struct TasbihScreen: View {
     }
 
     @ViewBuilder private func art(t: Double, size: CGSize) -> some View {
-        let fluid = Fluid(model: model, sim: sim, t: t, size: size, lean: style.isLiquid ? tilt.angle(at: t) : 0, style: style.fluid)
-        let _ = sim.step(to: t, drops: model.drops, width: size.width)
+        let palette = store.steadyPalette
         switch style {
-        case .water, .frosted, .ember:
-            FluidLayer(fluid: fluid)
-        case .olive, .palm, .sidr:
-            TreeLayer(model: model, style: style, t: t)
-        case .wheat:
-            WheatLayer(model: model, t: t)
+        case .water:
+            let _ = sim.step(to: t, drops: model.drops, width: size.width)
+            FluidLayer(fluid: Fluid(model: model, sim: sim, t: t, size: size, lean: tilt.angle(at: t)), palette: palette)
         case .moon:
-            MoonLayer(model: model, t: t)
+            MoonLayer(model: model, t: t, palette: palette)
         }
     }
 
     private func apply(_ s: TasbihStyle) {
-        tilt.haptics = s.isLiquid
-        model.feel = s.isLiquid ? .drop : s == .moon ? .glow : .rustle
+        tilt.haptics = s == .water
+        model.feel = s == .water ? .drop : .glow
     }
 
     /// `-HaloDemoTaps 21` on launch pours that many drops in (for screenshots).
     private func demo(_ size: CGSize) {
         if let s = UserDefaults.standard.string(forKey: "HaloTasbih").flatMap(TasbihStyle.init) { style = s }
+        if UserDefaults.standard.bool(forKey: "HaloFree") { model.mode = .free }
         let n = UserDefaults.standard.integer(forKey: "HaloDemoTaps")
         guard n > 0, model.count == 0, model.round == 0 else { return }
         for i in 0..<n {
@@ -259,41 +255,31 @@ struct TasbihScreen: View {
         }
     }
 
-    /// As Find My: a small label, the phrase as the title, and the style control in glass.
+    /// A small label, the phrase as the title, and the style control in glass.
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.mode == .free ? "TASBIH" : "TASBIH · ROUND \(min(3, model.round + 1)) OF 3")
+                Text(model.mode == .free ? "TASBIH" : "TASBIH · \(min(3, model.round + 1)) OF 3")
                     .font(.fit(12, .semibold))
                     .foregroundStyle(.white.opacity(0.6))
                     .contentTransition(.numericText())
-                Text(model.finished ? "Complete" : model.dhikr.latin)
-                    .font(.fit(30, .bold))
-                    .foregroundStyle(.white)
-                    .contentTransition(.opacity)
+                Phrase(id: title, alignment: .leading) {
+                    Text(title).font(.fit(30, .bold)).foregroundStyle(.white)
+                }
             }
             Spacer()
             controls
         }
-        .shadow(color: .black.opacity(0.4), radius: 6)
-        .animation(Motion.standard, value: model.dhikr)
-        .animation(Motion.standard, value: model.finished)
     }
+
+    private var title: String { model.mode == .free ? "Free count" : model.finished ? "Complete" : model.dhikr.latin }
 
     private var controls: some View {
         Menu {
             Picker("Style", selection: Binding(get: { style }, set: { s in
                 Haptics.flip(); withAnimation(Motion.standard) { style = s }
             })) {
-                Section("Light that fills") {
-                    ForEach([TasbihStyle.water, .frosted, .ember]) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                }
-                Section("Things that grow") {
-                    ForEach([TasbihStyle.olive, .palm, .sidr, .wheat]) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                }
-                Section("The night") {
-                    Label(TasbihStyle.moon.title, systemImage: TasbihStyle.moon.symbol).tag(TasbihStyle.moon)
-                }
+                ForEach(TasbihStyle.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
             }
             Picker("Count", selection: Binding(get: { model.mode }, set: { m in
                 Haptics.flip(); withAnimation(Motion.standard) { model.mode = m }
@@ -315,43 +301,62 @@ struct TasbihScreen: View {
         .accessibilityLabel("Tasbih style")
     }
 
-    /// As on Qibla: the count large and centred, what it's out of beneath, then the words. Every
-    /// line keeps its height, so nothing above or below moves as they change.
+    /// The phrase, the count large beneath it, and what it's out of. A free count is only its number.
+    /// Every line keeps its height, so nothing moves as they change.
     private var counter: some View {
         VStack(spacing: 0) {
+            if model.mode == .afterSalah {
+                Phrase(id: model.dhikr, alignment: .center) {
+                    // Apple's own Arabic, with the room above and below that its marks need.
+                    Text(model.dhikr.arabic)
+                        .font(.fit(34, .medium, design: .default))
+                        .foregroundStyle(.white)
+                        .padding(.vertical, 6)
+                }
+            }
             Text(model.finished ? "100" : "\(model.count)")
-                .font(.system(size: 76, weight: .regular))
+                .font(.system(size: 76, weight: .regular, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.white)
                 .contentTransition(.numericText(value: Double(model.count)))
-            Text(model.finished ? "complete" : "of \(model.target)")
-                .font(.fit(22, .regular))
-                .foregroundStyle(.white.opacity(0.6))
-                .contentTransition(.opacity)
-            Text(model.finished ? "ٱلْحَمْدُ لِلَّٰهِ" : model.dhikr.arabic)
-                .font(.fit(32, .regular))
-                .foregroundStyle(.white.opacity(0.95))
-                .frame(minHeight: 48)
-                .id(model.dhikr)
-                .transition(.opacity)
-                .padding(.top, 6)
-            VStack(spacing: 2) {
-                Text(style.note.text)
-                    .font(.fit(13, .medium))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(style.note.source)
-                    .font(.fit(12, .regular))
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+            if model.mode == .afterSalah {
+                Text(model.finished ? "complete" : "of \(model.target)")
+                    .font(.fit(20, .regular))
                     .foregroundStyle(.white.opacity(0.6))
+                    .contentTransition(.opacity)
+                    .padding(.top, -4)
             }
-            .padding(.top, 6)
+            Phrase(id: style, alignment: .center) {
+                VStack(spacing: 3) {
+                    Text(style.note.text)
+                        .font(.fit(13, .medium))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(style.note.source)
+                        .font(.fit(12, .regular))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .padding(.top, 20)
         }
         .frame(maxWidth: .infinity)
-        .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
-        .shadow(color: .black.opacity(0.3), radius: 12)
-        .animation(Motion.standard, value: model.dhikr)
-        .animation(Motion.standard, value: style)
+        .shadow(color: .black.opacity(0.3), radius: 6)
+        .animation(Motion.standard, value: model.mode)
+    }
+}
+
+/// Words that give way to others in place: the old fade as the new come up, and the space between
+/// never moves.
+private struct Phrase<ID: Hashable, Content: View>: View {
+    let id: ID
+    let alignment: Alignment
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ZStack(alignment: alignment) { content().id(id).transition(.blurReplace) }
+            .animation(Motion.slow, value: id)
     }
 }

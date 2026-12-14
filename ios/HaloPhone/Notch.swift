@@ -131,7 +131,7 @@ struct DetailedClosed: View {
                 if let s = niyyah.session {
                     pair(name, left)
                     Color.clear.frame(width: island.width)
-                    pair(s.text.isEmpty ? "Niyyah" : s.text, store.countdown(to: s.end))
+                    pair(s.title, store.countdown(to: s.end))
                 } else {
                     wing(name)
                     Color.clear.frame(width: island.width)
