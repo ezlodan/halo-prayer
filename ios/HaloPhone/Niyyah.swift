@@ -482,7 +482,7 @@ struct NiyyahScene: View {
                     let at = NiyyahArc.point(reach * into / length, geo.size)
                     Capsule().fill(.white.opacity(0.9)).frame(width: 1.5, height: 9).position(at)
                     Text("\(p.kind.title) · \(NiyyahModel.label(Int((into / 60).rounded()))) in")
-                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 2)
                         .fixedSize()

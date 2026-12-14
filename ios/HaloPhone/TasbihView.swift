@@ -35,7 +35,10 @@ enum Dhikr: Int, CaseIterable {
 /// draws straight from it each frame; nothing here needs to publish per frame.
 @MainActor
 final class TasbihModel: ObservableObject {
-    struct Drop { let id: Int; let x: CGFloat; let y0: CGFloat; let tapped: Double; let lands: Double; let round: Int }
+    struct Drop { let id: Int; let x: CGFloat; let y0: CGFloat; let tapped: Double; let lands: Double; let round: Int
+        /// Which of the hundred it is, from 0.
+        let n: Int
+    }
 
     enum Mode: String { case afterSalah, free }
 
@@ -61,7 +64,7 @@ final class TasbihModel: ObservableObject {
     func tap(x: CGFloat, y0: CGFloat, surface: CGFloat, now: Double) {
         if finished { reset(); return }
         let fall = Double(sqrt(2 * max(20, surface - y0) / Self.gravity))
-        drops.append(Drop(id: nextID, x: x, y0: y0, tapped: now, lands: now + fall, round: round))
+        drops.append(Drop(id: nextID, x: x, y0: y0, tapped: now, lands: now + fall, round: round, n: counted))
         nextID += 1
         count += 1
         let progress = Double(count) / Double(target)
@@ -90,8 +93,14 @@ final class TasbihModel: ObservableObject {
         drops.removeAll { now - $0.lands > 3 && $0.round < round - 1 }
     }
 
+    /// How many of this hundred have been counted.
+    private var counted: Int {
+        mode == .free ? count : count + Dhikr.allCases.prefix(round).reduce(0) { $0 + $1.target }
+    }
+
     func reset() {
         let now = Date().timeIntervalSinceReferenceDate
+        shrinks = (growth(at: now), now)
         let from = level(at: now).shown
         count = 0; round = 0; finished = false
         drops = []; filledAt = [:]
@@ -100,6 +109,8 @@ final class TasbihModel: ObservableObject {
 
     /// The water left when you started again, and when: it drains rather than vanishing.
     private var drained: (Double, Double)?
+    /// How far it had grown when you started again, so what grew draws back rather than vanishing.
+    private(set) var shrinks: (from: Double, at: Double)?
 
     /// How full the pool is (0…1) at a moment. `level` is the current round alone: each landed
     /// drop adds its share as it settles. `shown` is what the liquid draws: when a round fills, its
@@ -200,14 +211,13 @@ struct TasbihScreen: View {
     @ViewBuilder private func art(t: Double, size: CGSize) -> some View {
         let fluid = Fluid(model: model, sim: sim, t: t, size: size, lean: style.isLiquid ? tilt.angle(at: t) : 0, style: style.fluid)
         let _ = sim.step(to: t, drops: model.drops, width: size.width)
-        let c = fluid.colours()
         switch style {
         case .water, .frosted, .ember:
             FluidLayer(fluid: fluid)
         case .olive, .palm, .sidr:
-            TreeLayer(model: model, style: style, t: t, colour: c.surface, glow: c.glow)
+            TreeLayer(model: model, style: style, t: t)
         case .wheat:
-            WheatLayer(model: model, t: t, colour: c.surface, glow: c.glow)
+            WheatLayer(model: model, t: t)
         case .moon:
             MoonLayer(model: model, t: t)
         }
@@ -254,11 +264,11 @@ struct TasbihScreen: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.mode == .free ? "TASBIH" : "TASBIH · ROUND \(min(3, model.round + 1)) OF 3")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.fit(12, .semibold))
                     .foregroundStyle(.white.opacity(0.6))
                     .contentTransition(.numericText())
                 Text(model.finished ? "Complete" : model.dhikr.latin)
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.fit(30, .bold))
                     .foregroundStyle(.white)
                     .contentTransition(.opacity)
             }
@@ -296,7 +306,7 @@ struct TasbihScreen: View {
             }
         } label: {
             Image(systemName: style.symbol)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.fit(17, .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 48, height: 48)
                 .background(GlassSurface(shape: Circle(), interactive: true))
@@ -315,24 +325,24 @@ struct TasbihScreen: View {
                 .foregroundStyle(.white)
                 .contentTransition(.numericText(value: Double(model.count)))
             Text(model.finished ? "complete" : "of \(model.target)")
-                .font(.system(size: 22, weight: .regular))
+                .font(.fit(22, .regular))
                 .foregroundStyle(.white.opacity(0.6))
                 .contentTransition(.opacity)
             Text(model.finished ? "ٱلْحَمْدُ لِلَّٰهِ" : model.dhikr.arabic)
-                .font(.system(size: 32, weight: .regular))
+                .font(.fit(32, .regular))
                 .foregroundStyle(.white.opacity(0.95))
-                .frame(height: 48)
+                .frame(minHeight: 48)
                 .id(model.dhikr)
                 .transition(.opacity)
                 .padding(.top, 6)
             VStack(spacing: 2) {
                 Text(style.note.text)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.fit(13, .medium))
                     .foregroundStyle(.white.opacity(0.7))
                     .minimumScaleFactor(0.85)
                 Text(style.note.source)
-                    .font(.system(size: 12, weight: .regular))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .font(.fit(12, .regular))
+                    .foregroundStyle(.white.opacity(0.6))
             }
             .lineLimit(1)
             .padding(.top, 6)

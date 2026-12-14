@@ -56,20 +56,20 @@ struct SunnahReferenceSheet: View {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("“My servant keeps drawing near to Me with voluntary deeds until I love him.”")
-                            .font(.system(size: 19, weight: .semibold, design: .rounded))
+                            .font(.fit(19, .semibold, design: .rounded))
                             .foregroundStyle(.white)
                             .fixedSize(horizontal: false, vertical: true)
                         Text("Hadith qudsi · Sahih al-Bukhari 6502")
                             .font(HaloType.body)
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(.white.opacity(0.6))
                         Text("Whoever keeps twelve rakʿahs in a day and night, a house is built for him in Paradise: four before Dhuhr and two after, two after Maghrib, two after ʿIsha, and two before Fajr.")
-                            .font(.system(size: 14, weight: .regular, design: .rounded))
+                            .font(.fit(14, .regular, design: .rounded))
                             .foregroundStyle(.white.opacity(0.8))
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 6)
                         Text("Sahih Muslim 728 · Jamiʿ at-Tirmidhi 415")
                             .font(HaloType.body)
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(.white.opacity(0.6))
                     }
                     .padding(.horizontal, 4)
 
@@ -105,7 +105,7 @@ struct SunnahReasonCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
                 Image(systemName: item.referenceSymbol)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.fit(12, .semibold))
                     .foregroundStyle(accent)
                 Text(item.title)
                     .font(HaloType.title)
@@ -116,13 +116,13 @@ struct SunnahReasonCard: View {
                 .foregroundStyle(.white.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
             Text(r.text)
-                .font(.system(size: 15, weight: .regular, design: .rounded))
+                .font(.fit(15, .regular, design: .rounded))
                 .foregroundStyle(.white.opacity(0.92))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(r.source)
                 .font(HaloType.caption)
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(.white.opacity(0.6))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)

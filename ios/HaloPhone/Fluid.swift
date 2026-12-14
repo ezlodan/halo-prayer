@@ -185,86 +185,46 @@ struct FluidLayer: View {
         let t = fluid.t
         let top = Fluid.surfaceY(level: level, height: fluid.size.height) / max(1, fluid.size.height)
         ZStack {
-            if fluid.style == .frosted {
-                NightSky(t: t, heading: t * 0.25, warmth: 0.35)
-                aurora(t: t, top: top)
-                glass(shape)
-                iridescence(shape, t: t, top: top)
+            if fluid.style == .water || reduceTransparency {
+                Canvas { ctx, size in draw(&ctx, size: size, surface: surface, colours: c) }
             } else {
-                if fluid.style == .ember {
-                    // Its warmth in the air above: one soft glow, with the surface at its heart.
-                    let g = fluid.model.growth(at: t)
-                    EllipticalGradient(colors: [Color(hex: 0xFF8A2E).opacity(0.34 + 0.22 * g), Color(hex: 0xD8480F).opacity(0.14 + 0.1 * g), .clear],
-                                       center: .center)
-                        .frame(width: fluid.size.width * 2.1, height: 420 + 160 * g)
-                        .scaleEffect(1 + 0.02 * sin(t * 0.9))
-                        .position(x: fluid.size.width / 2, y: top * fluid.size.height)
+                ZStack {
+                    Color.black
+                    if fluid.style == .frosted {
+                        NightSky(t: t, heading: t * 0.25, warmth: 0.35)
+                    } else {
+                        // Its warmth in the air above: one soft glow, with the surface at its heart.
+                        let g = fluid.model.growth(at: t)
+                        EllipticalGradient(colors: [Color(hex: 0xFF8A2E).opacity(0.34 + 0.22 * g), Color(hex: 0xD8480F).opacity(0.14 + 0.1 * g), .clear],
+                                           center: .center)
+                            .frame(width: fluid.size.width * 2.1, height: 420 + 160 * g)
+                            .scaleEffect(1 + 0.02 * sin(t * 0.9))
+                            .position(x: fluid.size.width / 2, y: top * fluid.size.height)
+                    }
                 }
+                .layerEffect(glass(surface), maxSampleOffset: CGSize(width: 120, height: 120))
             }
-            Canvas { ctx, size in draw(&ctx, size: size, surface: surface, colours: c) }
-            if fluid.style == .frosted { glassDrops(surface) }
         }
         .allowsHitTesting(false)
     }
 
-    private static let iris: [Color] = [Color(hex: 0x8FE9FF), Color(hex: 0xA6A8FF), Color(hex: 0xFFA9E0), Color(hex: 0xFFD3A0), Color(hex: 0x9CF5D2)]
-
-    /// Slow pools of colour low in the sky, for the glass to bend.
-    private func aurora(t: Double, top: CGFloat) -> some View {
-        let w = fluid.size.width, h = fluid.size.height
-        return Canvas { ctx, _ in
-            ctx.blendMode = .plusLighter
-            for (i, hue) in Self.iris.enumerated() {
-                let f = Double(i)
-                let c = CGPoint(x: w * CGFloat(0.5 + 0.42 * sin(t * 0.13 + f * 1.9)), y: h * CGFloat(0.5 + 0.12 * f + 0.07 * cos(t * 0.17 + f * 2.3)))
-                let r = w * 0.62
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                         with: .radialGradient(Gradient(colors: [hue.opacity(0.26), hue.opacity(0)]), center: c, startRadius: 0, endRadius: r))
-            }
-        }
-        .mask(LinearGradient(stops: [.init(color: .clear, location: max(0, top - 0.06)), .init(color: .white, location: min(1, top + 0.12))],
-                             startPoint: .top, endPoint: .bottom))
-    }
-
-    @ViewBuilder private func glass(_ shape: FluidBody) -> some View {
-        if reduceTransparency {
-            shape.fill(Color(hex: 0x1B2033))
-        } else if #available(iOS 26.0, *) {
-            Color.clear.glassEffect(Glass.clear, in: shape)
-        } else {
-            shape.fill(.ultraThinMaterial).opacity(0.6)
-        }
-    }
-
-    /// The colours glass throws at its edge: a band of pearl under the surface, fading with depth.
-    private func iridescence(_ shape: FluidBody, t: Double, top: CGFloat) -> some View {
-        let a = t * 0.16
-        return shape.fill(LinearGradient(colors: Self.iris + [Self.iris[0]],
-                                         startPoint: UnitPoint(x: -0.2 + 0.25 * sin(a), y: top), endPoint: UnitPoint(x: 1.2 + 0.25 * sin(a), y: top + 0.3)))
-            .mask(LinearGradient(stops: [.init(color: .white.opacity(0.5), location: top), .init(color: .white.opacity(0.2), location: min(1, top + 0.14)),
-                                         .init(color: .white.opacity(0.07), location: 1)], startPoint: .top, endPoint: .bottom))
-            .blendMode(.plusLighter)
-    }
-
-    /// Each drop in the air, as a bead of the same glass.
-    private func glassDrops(_ surface: (CGFloat) -> CGFloat) -> some View {
-        let t = fluid.t
-        let falling = fluid.model.drops.filter { t >= $0.tapped && t < $0.lands }
-        return ForEach(falling, id: \.id) { d in
+    /// The liquid and its drops as one body of clear glass (Glass.metal), bending the night behind it.
+    private func glass(_ surface: (CGFloat) -> CGFloat) -> Shader {
+        let t = fluid.t, w = fluid.size.width, ember = fluid.style == .ember
+        let heights = (0...80).map { Float(surface(CGFloat($0) / 80 * w)) }
+        var beads: [Float] = []
+        // A bead stays a moment after it meets the surface, so the two join before it's gone.
+        for d in fluid.model.drops.suffix(16) where t >= d.tapped && t < d.lands + 0.1 {
             let a = CGFloat(t - d.tapped)
-            let stretch = min(10, TasbihModel.gravity * a / 170)
-            let bead = Capsule()
-            Group {
-                if #available(iOS 26.0, *), !reduceTransparency { Color.clear.glassEffect(Glass.clear, in: bead) }
-                else { bead.fill(.white.opacity(0.25)) }
-            }
-            .overlay(bead.fill(LinearGradient(colors: [.white.opacity(0.55), Self.iris[1].opacity(0.25), Self.iris[2].opacity(0.4)],
-                                              startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .overlay(bead.strokeBorder(.white.opacity(0.7), lineWidth: 0.75))
-            .frame(width: 20 - stretch * 0.3, height: 20 + stretch)
-            .shadow(color: Self.iris[1].opacity(0.6), radius: 8)
-            .position(x: d.x, y: d.y0 + 0.5 * TasbihModel.gravity * a * a)
+            let swell = min(1, a / 0.12)
+            beads += [Float(d.x), Float(d.y0 + 0.5 * TasbihModel.gravity * a * a), Float(11 * swell)]
         }
+        if beads.isEmpty { beads = [0, 0, 0] }
+        let hues: [UInt32] = ember ? [0xFF7A1F, 0xFFC56E, 0xE0480F] : [0x6BC7FF, 0xB899FF, 0xFF9EC7]
+        return ShaderLibrary.tasbihGlass(
+            .float2(fluid.size), .floatArray(heights), .floatArray(beads), .float(t.truncatingRemainder(dividingBy: 3600)),
+            .color(Color(hex: hues[0])), .color(Color(hex: hues[1])), .color(Color(hex: hues[2])),
+            .color(ember ? Color(hex: 0xFF7A1C).opacity(0.62) : .clear), .float(ember ? 0 : 0.1), .float(ember ? 0.4 : 0.46))
     }
 
     private func draw(_ ctx: inout GraphicsContext, size: CGSize, surface: @escaping (CGFloat) -> CGFloat,

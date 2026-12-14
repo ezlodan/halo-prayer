@@ -36,10 +36,10 @@ struct SectionTitle<Accessory: View>: View {
     var body: some View {
         HStack(alignment: .center, spacing: 7) {
             Image(systemName: symbol)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.fit(12.5, .semibold))
                 .foregroundStyle(accent)
             Text(title)
-                .font(.system(size: 19, weight: .bold, design: .rounded))
+                .font(.fit(19, .bold, design: .rounded))
                 .foregroundStyle(.white)
             Spacer(minLength: 8)
             if let trailing {
@@ -82,7 +82,7 @@ struct SunnahSection: View {
             week(today: day)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element) { i, item in
-                    row(item, done: done.contains(item), started: moment.hasStarted(item)) {
+                    row(item, done: done.contains(item)) {
                         let was = done.contains(item)
                         withAnimation(Motion.standard) { sunnah.toggle(item, on: day) }
                         if !was && item.counts && doneCount + 1 == counted.count { Haptics.confirm() } else { Haptics.tick() }
@@ -97,32 +97,31 @@ struct SunnahSection: View {
         }
     }
 
-    private func row(_ item: SunnahItem, done: Bool, started: Bool, tap: @escaping () -> Void) -> some View {
+    private func row(_ item: SunnahItem, done: Bool, tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
             HStack(spacing: 14) {
                 Image(systemName: item.referenceSymbol)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.fit(16, .semibold))
                     .foregroundStyle(done ? accent : .white.opacity(0.6))
                     .frame(width: 26)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.fit(17, .semibold))
                         .foregroundStyle(.white)
                     Text(item.moment)
-                        .font(.system(size: 13, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .font(.fit(13, .regular))
+                        .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 25, weight: .regular))
+                    .font(.fit(25, .regular))
                     .foregroundStyle(done ? accent : .white.opacity(0.35))
                     .contentTransition(.symbolEffect(.replace))
             }
-            .opacity(started || done ? 1 : 0.5)
             .padding(.horizontal, 16)
-            .frame(height: 61)
+            .frame(minHeight: 61)
             .background(accent.opacity(done ? 0.12 : 0))
             .contentShape(Rectangle())
         }
@@ -148,7 +147,7 @@ struct SunnahSection: View {
                 let isToday = i == days.count - 1
                 VStack(spacing: 7) {
                     Text(letters[cal.component(.weekday, from: d) - 1])
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.fit(12, .semibold))
                         .foregroundStyle(.white.opacity(isToday ? 1 : 0.5))
                     ZStack {
                         Circle().stroke(.white.opacity(0.14), lineWidth: 4)
@@ -175,7 +174,7 @@ private extension SunnahItem {
         case .dhuhrAfter, .maghribAfter, .ishaAfter: "After the obligatory prayer"
         case .witr: "An odd number, to close the night"
         case .taraweeh: "The night prayer of Ramadan"
-        case .qiyam: "An extra, best in the last third of the night"
+        case .qiyam: "Best in the last third of the night"
         }
     }
 }
@@ -218,7 +217,7 @@ struct IslandSection: View {
             }
             Text("The halo sits around the Dynamic Island on every screen, and in the Live Activity while a prayer's time runs.")
                 .font(HaloType.caption)
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(.white.opacity(0.6))
                 .padding(.horizontal, 2)
         }
         .padding(16)
@@ -320,7 +319,7 @@ struct SettingsSection: View {
                             .font(HaloType.body).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
+                    Image(systemName: "chevron.right").font(.fit(11, .semibold)).foregroundStyle(.white.opacity(0.6))
                 }
                 .padding(.vertical, 12)
                 .contentShape(Rectangle())
@@ -353,11 +352,11 @@ struct Footer: View {
         VStack(spacing: 4) {
             Text(store.hijriLabel)
                 .font(HaloType.body)
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.white.opacity(0.6))
             Text("HALO")
                 .font(HaloType.eyebrow)
                 .tracking(2.4)
-                .foregroundStyle(.white.opacity(0.3))
+                .foregroundStyle(.white.opacity(0.6))
         }
         .padding(.top, 10)
     }

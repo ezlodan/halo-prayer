@@ -55,16 +55,27 @@ extension View {
 }
 
 /// Type, from the design system's tokens.
+extension Font {
+    /// The system font at a size that follows the reader's text size, up to the largest standard
+    /// one. Counts and countdowns, already large, keep their own size.
+    static func fit(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+        let asked = UITraitCollection.current.preferredContentSizeCategory
+        let cap = UIContentSizeCategory.extraExtraExtraLarge
+        let traits = UITraitCollection(preferredContentSizeCategory: asked > cap ? cap : asked)
+        return .system(size: UIFontMetrics(forTextStyle: .body).scaledValue(for: size, compatibleWith: traits), weight: weight, design: design)
+    }
+}
+
 enum HaloType {
     static let display = Font.system(size: 23, weight: .bold, design: .rounded)
-    static let title = Font.system(size: 14, weight: .semibold, design: .rounded)
-    static let body = Font.system(size: 12, weight: .medium, design: .rounded)
+    static var title: Font { .fit(16, .semibold, design: .rounded) }
+    static var body: Font { .fit(13, .medium, design: .rounded) }
     static let wing = Font.system(size: 11.5, weight: .semibold, design: .rounded)
     static let label = Font.system(size: 11, weight: .semibold, design: .rounded)
     static let location = Font.system(size: 11, weight: .medium, design: .rounded)
-    static let caption = Font.system(size: 9.5, weight: .medium, design: .rounded)
+    static var caption: Font { .fit(11, .medium, design: .rounded) }
     static let segment = Font.system(size: 10.5, weight: .semibold, design: .rounded)
-    static let eyebrow = Font.system(size: 10, weight: .semibold)
+    static var eyebrow: Font { .fit(12, .semibold) }
 }
 
 /// A section's quiet label on black: uppercased, tracked.
@@ -73,7 +84,7 @@ struct Eyebrow: View {
     var trailing: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(text.uppercased()).font(HaloType.eyebrow).tracking(0.8).foregroundStyle(.white.opacity(0.5))
+            Text(text.uppercased()).font(HaloType.eyebrow).tracking(0.8).foregroundStyle(.white.opacity(0.6))
             Spacer()
             if let trailing {
                 Text(trailing).font(HaloType.body).monospacedDigit().foregroundStyle(.white.opacity(0.7))

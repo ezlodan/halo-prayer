@@ -235,9 +235,9 @@ struct DetailedClosed: View {
 
     private func pair(_ title: String, _ time: String) -> some View {
         VStack(spacing: 0) {
-            Text(title).font(.system(size: 9.5, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.95))
+            Text(title).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.95))
                 .minimumScaleFactor(0.85)
-            Text(time).font(.system(size: 9, weight: .medium, design: .rounded)).monospacedDigit()
+            Text(time).font(.system(size: 11, weight: .medium, design: .rounded)).monospacedDigit()
                 .foregroundStyle(.white.opacity(0.7)).contentTransition(.numericText(countsDown: true))
         }
         .lineLimit(1)

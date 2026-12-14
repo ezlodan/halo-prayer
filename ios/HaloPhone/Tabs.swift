@@ -6,6 +6,7 @@ struct RootTabs: View {
     @EnvironmentObject var store: PhoneStore
     @EnvironmentObject var niyyah: NiyyahModel
     @AppStorage("tab") private var tab: HaloTab = .today
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     enum HaloTab: String { case today, niyyah, tasbih, qibla, sunnah }
 
@@ -31,6 +32,7 @@ struct RootTabs: View {
                         .tag(HaloTab.sunnah)
                 }
                 .tint(store.steadyPalette.accentColor)
+                .id(typeSize)      // redrawn when the reader changes their text size
 
                 IslandHalo(top: top) { withAnimation(Motion.standard) { tab = .today } }
             }
@@ -138,23 +140,24 @@ struct TodayScreen: View {
                 Haptics.flip(); showPlace = true
             } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: "location.fill").font(.system(size: 11, weight: .semibold))
-                    Text(store.placeName).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Image(systemName: "location.fill").font(.fit(11, .semibold))
+                    Text(store.placeName).font(.fit(15, .semibold)).lineLimit(1)
                 }
                 .foregroundStyle(.white.opacity(0.85))
                 .padding(.horizontal, 14)
-                .frame(height: 38)
+                .frame(height: 44)
                 .background(GlassCapsule(interactive: true))
             }
             .buttonStyle(PressDim())
+            .accessibilityLabel("Place: \(store.placeName)")
             Spacer()
             Button {
                 Haptics.flip(); showSettings = true
             } label: {
                 Image(systemName: "circle.dashed")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.fit(16, .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .background(GlassSurface(shape: Circle(), interactive: true))
             }
             .buttonStyle(PressDim())
@@ -175,10 +178,10 @@ struct TodayScreen: View {
         let (big, small) = remaining(t, window: window)
         return VStack(alignment: .leading, spacing: 2) {
             Text(store.arrival.map { "\($0.title) has begun".uppercased() } ?? "NOW")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.fit(12, .semibold))
                 .foregroundStyle(.white.opacity(0.65))
             Text(title)
-                .font(.system(size: 40, weight: .bold, design: .rounded))
+                .font(.fit(40, .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .contentTransition(.opacity)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -188,7 +191,7 @@ struct TodayScreen: View {
                     .foregroundStyle(.white)
                     .contentTransition(.numericText())
                 Text(small)
-                    .font(.system(size: 22, weight: .regular, design: .rounded))
+                    .font(.fit(22, .regular, design: .rounded))
                     .foregroundStyle(.white.opacity(0.6))
             }
             .padding(.top, 2)
@@ -197,7 +200,7 @@ struct TodayScreen: View {
                 .padding(.top, 10)
             if let window {
                 Text(window.isWaiting ? "Begins at \(store.timeString(window.end))" : "Ends at \(store.timeString(window.end))")
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .font(.fit(13, .medium, design: .rounded))
                     .foregroundStyle(.white.opacity(0.6))
                     .padding(.top, 8)
             }
@@ -218,7 +221,7 @@ struct TodayScreen: View {
 
     /// The sun's path over today's city, full width. Touch and drag to hold the sun.
     private func stage(_ today: DaySchedule, palette: Palette, width: CGFloat) -> some View {
-        let height: CGFloat = 172
+        let height: CGFloat = 158
         let scene = CGSize(width: width - 24, height: height)
         let path = SunPath(size: scene, schedule: today)
         let sun = path.point(scrub.time ?? store.now)
@@ -247,30 +250,32 @@ struct TodayScreen: View {
                 let past = today[kind] < store.now && !on
                 HStack(spacing: 14) {
                     Image(systemName: kind.symbol)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.fit(15, .semibold))
                         .foregroundStyle(on ? accent : .white.opacity(0.55))
                         .frame(width: 24)
                     Text(kind.title)
-                        .font(.system(size: 17, weight: on ? .semibold : .regular, design: .rounded))
-                        .foregroundStyle(.white.opacity(past ? 0.5 : 1))
+                        .font(.fit(17, on ? .semibold : .regular, design: .rounded))
+                        .foregroundStyle(.white.opacity(past ? 0.6 : 1))
                     Spacer()
                     if on {
                         Circle().fill(accent).frame(width: 6, height: 6)
                             .shadow(color: accent, radius: 4)
                     }
                     Text(store.timeString(today[kind]))
-                        .font(.system(size: 17, weight: on ? .semibold : .regular, design: .rounded))
+                        .font(.fit(17, on ? .semibold : .regular, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(.white.opacity(past ? 0.5 : 1))
+                        .foregroundStyle(.white.opacity(past ? 0.6 : 1))
                 }
                 .padding(.horizontal, 16)
-                .frame(height: 45)
+                .frame(minHeight: 45)
                 .background {
                     if on {
                         LinearGradient(colors: [accent.opacity(0.22), accent.opacity(0.04)], startPoint: .leading, endPoint: .trailing)
                     }
                 }
                 .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(on ? .isSelected : [])
                 .onLongPressGesture(minimumDuration: 0.12, maximumDistance: 24) {
                 } onPressingChanged: { down in
                     if down { scrub.pin(.prayer(kind), store: store) } else { scrub.release() }
@@ -331,10 +336,10 @@ struct NiyyahScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("NIYYAH")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.fit(12, .semibold))
                             .foregroundStyle(.white.opacity(0.6))
                         Text(niyyah.session != nil ? "In progress" : niyyah.finished != nil ? "Done" : "Set an intention")
-                            .font(.system(size: 30, weight: .bold))
+                            .font(.fit(30, .bold))
                             .foregroundStyle(.white)
                             .contentTransition(.opacity)
                     }
@@ -347,14 +352,14 @@ struct NiyyahScreen: View {
                     }
 
                     Text("“Actions are only by intentions.” Name what you're about to do, give it time, and hold to begin. Halo keeps it with you, around the island and on the Lock Screen.")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .font(.fit(13, .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.6))
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 20)
                         .padding(.top, 24)
                     Text("Bukhari 1")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .font(.fit(11, .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.6))
                         .padding(.horizontal, 20)
                         .padding(.top, 4)
                         .padding(.bottom, 30)
@@ -430,8 +435,8 @@ struct SunnahScreen: View {
                     SunnahSection(moment: moment, accent: accent)
                         .padding(.top, 18)
                     Text("Touch and hold a prayer for why it matters.")
-                        .font(.system(size: 13, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .font(.fit(13, .regular))
+                        .foregroundStyle(.white.opacity(0.6))
                         .frame(maxWidth: .infinity)
                         .padding(.top, 14)
                         .padding(.bottom, 24)
@@ -456,11 +461,11 @@ struct SunnahScreen: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(progress)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.fit(12, .semibold))
                     .foregroundStyle(.white.opacity(0.6))
                     .contentTransition(.numericText())
                 Text("Today")
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.fit(30, .bold))
                     .foregroundStyle(.white)
             }
             .accessibilityElement(children: .combine)
@@ -469,7 +474,7 @@ struct SunnahScreen: View {
                 Haptics.flip(); showReasons = true
             } label: {
                 Image(systemName: "info")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.fit(17, .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 48, height: 48)
                     .background(GlassSurface(shape: Circle(), interactive: true))

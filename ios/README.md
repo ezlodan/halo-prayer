@@ -14,10 +14,10 @@ glass; the hour's sky is the only colour.
 - **Sunnah**: the week as seven rings, then a full-width row for each of today's sunnah prayers, no
   streaks. ⓘ opens why each matters (Quran and hadith, with sources); hold a row for its own.
 - **Tasbih**: Water that takes the colours of the day, iridescent Liquid Glass under a night sky,
-  Ember as one warm glow, one large olive, lote or date palm rising from the foot of the screen
-  that lets a leaf fall with each count, a stalk of wheat that ripens a grain at a time
+  Ember as molten glass, one large olive, lote or date palm in white silhouette whose leaves come
+  off the branch with each count while it grows fuller, a stalk of wheat that fills a grain at a time
   (Quran 48:29), or the moon waxing to full. The liquid leans and sloshes as you tilt.
-- **Qibla**: a drop of liquid, or Liquid Glass, that stretches towards Makkah and warms as you face it.
+- **Qibla**: a drop of liquid, or a lens of clear glass (Glass.metal), that stretches towards Makkah and warms as you face it.
 - **Reminders**: Halo's soft signal 10 and 5 minutes before a prayer's time ends; optionally a
   note when a prayer begins.
 - **Widgets and Live Activity**: the current prayer on the home and Lock Screen, the Mac's Sunnah
@@ -30,6 +30,9 @@ Launch arguments for checking: `-HaloTab today|niyyah|tasbih|qibla|sunnah`,
 `-HaloQiblaSweep <degrees>`, `-HaloNiyyah <minutes elapsed>`, `-HaloArrival YES`.
 
 ## Run
+
+The glass is a Metal shader, so Xcode needs Apple's Metal Toolchain once:
+`xcodebuild -downloadComponent MetalToolchain`.
 
 ```sh
 brew install xcodegen   # once

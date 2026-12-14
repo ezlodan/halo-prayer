@@ -117,11 +117,14 @@ struct QiblaScreen: View {
                         let c = bearing == nil ? 0 : fluid.closeness
                         let R = min(dropArea.width, dropArea.height) * 0.24
                         let centre = FerroShape.centre(in: dropArea.size, R: R, angle: fluid.angle, closeness: c)
-                        QiblaBackdrop(t: t, heading: heading, warmth: c,
-                                      focus: CGPoint(x: dropArea.minX + dropArea.width / 2, y: dropArea.minY + dropArea.height / 2))
+                        let col = QiblaColour.at(c)
+                        // The folds of light behind it are the shader's too, so they bend at full detail.
+                        NightSky(t: t, heading: heading, warmth: c)
                             .layerEffect(ShaderLibrary.qiblaLens(
                                 .float2(dropArea.minX + centre.x, dropArea.minY + centre.y), .float(R), .float(fluid.angle),
-                                .float(FerroShape.stretch(c)), .float(1 - 0.6 * c * c), .float(t)),
+                                .float(FerroShape.stretch(c)), .float(1 - 0.6 * c * c), .float(t.truncatingRemainder(dividingBy: 3600)),
+                                .float2(dropArea.midX, dropArea.midY),
+                                .color(col.glow.color), .color(col.light.mix(col.glow, 0.35).color), .color(col.mid.color)),
                                 maxSampleOffset: CGSize(width: 160, height: 160), isEnabled: dropArea.width > 0)
                     } else {
                         NightSky(t: t, heading: heading, warmth: fluid.closeness)
@@ -175,10 +178,10 @@ struct QiblaScreen: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("QIBLA")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.fit(12, .semibold))
                     .foregroundStyle(.white.opacity(0.6))
                 Text("Makkah")
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.fit(30, .bold))
                     .foregroundStyle(.white)
             }
             .accessibilityElement(children: .combine)
@@ -191,7 +194,7 @@ struct QiblaScreen: View {
                 }
             } label: {
                 Image(systemName: style.symbol)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.fit(17, .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 48, height: 48)
                     .background(GlassSurface(shape: Circle(), interactive: true))
@@ -215,23 +218,23 @@ struct QiblaScreen: View {
                         .foregroundStyle(.white)
                         .contentTransition(.numericText(value: facing ? 0 : Double(a)))
                     Text(facing ? "facing the Qibla" : delta > 0 ? "to your right" : "to your left")
-                        .font(.system(size: 22, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .font(.fit(22, .regular))
+                        .foregroundStyle(.white.opacity(0.6))
                         .contentTransition(.opacity)
                 }
                 Text("\(distance()) to the Kaaba")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.fit(15, .medium))
                     .foregroundStyle(.white.opacity(0.6))
                     .padding(.top, 6)
                 if compass.heading == nil {
                     Text("No compass here. Drag to turn.")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .font(.fit(12, .medium))
+                        .foregroundStyle(.white.opacity(0.6))
                         .padding(.top, 2)
                 }
             } else {
                 Text("Set your city to find the Qibla.")
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.fit(17, .medium))
                     .foregroundStyle(.white.opacity(0.7))
             }
         }
@@ -436,45 +439,6 @@ struct FerroShape: Shape {
         }
         path.closeSubpath()
         return path
-    }
-}
-
-/// What the glass drop bends: the night sky, with a few broad ribbons of soft light sweeping
-/// slowly through where the drop sits, cool facing away and warming as you turn to Makkah.
-struct QiblaBackdrop: View {
-    let t: Double
-    let heading: Double
-    let warmth: Double
-    let focus: CGPoint
-
-    var body: some View {
-        ZStack {
-            NightSky(t: t, heading: heading, warmth: warmth)
-            Canvas { ctx, size in
-                let col = QiblaColour.at(warmth)
-                let colours = [col.glow, col.light, col.mid, col.glow]
-                ctx.addFilter(.blur(radius: 10))
-                ctx.blendMode = .plusLighter
-                for i in 0..<4 {
-                    let k = Double(i)
-                    let phase = t * (0.05 + 0.015 * k) + k * 1.7
-                    let width = CGFloat(26 + 18 * k)
-                    let off = CGFloat(-90 + 60 * k) + CGFloat(sin(phase) * 24)
-                    var band = Path()
-                    // A long S-curve from lower left to upper right through the drop.
-                    let a = CGPoint(x: -40, y: focus.y + 260 + off)
-                    let b = CGPoint(x: size.width + 40, y: focus.y - 260 + off)
-                    band.move(to: a)
-                    band.addCurve(to: b,
-                                  control1: CGPoint(x: size.width * 0.35, y: focus.y + 120 + off + CGFloat(cos(phase) * 40)),
-                                  control2: CGPoint(x: size.width * 0.6, y: focus.y - 160 + off - CGFloat(sin(phase * 1.3) * 40)))
-                    ctx.opacity = 0.16 + 0.05 * k
-                    ctx.stroke(band, with: .linearGradient(
-                        Gradient(colors: [colours[i].color.opacity(0), colours[i].color, colours[(i + 1) % 4].color.opacity(0)]),
-                        startPoint: a, endPoint: b), lineWidth: width)
-                }
-            }
-        }
     }
 }
 
