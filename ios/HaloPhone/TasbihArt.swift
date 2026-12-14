@@ -252,14 +252,25 @@ struct TreeLayer: View {
         let end = CGPoint(x: p.x + dir.x * length, y: p.y + dir.y * length + droop)
         let ctrl = CGPoint(x: p.x + dir.x * length * 0.5, y: p.y + dir.y * length * 0.6 - length * 0.1)
         var shape = Path(), rib = Path()
-        let n = 15
+        // Leaflets sit at even distances along the rib: by the curve's own parameter they'd bunch
+        // at the tip, where a steep frond turns over.
+        let n = 15, steps = 40
+        var along: [CGFloat] = [0], last = p
+        for k in 1...steps {
+            let u = CGFloat(k) / CGFloat(steps), v = 1 - u
+            let q = CGPoint(x: v * v * p.x + 2 * v * u * ctrl.x + u * u * end.x, y: v * v * p.y + 2 * v * u * ctrl.y + u * u * end.y)
+            along.append(along[k - 1] + hypot(q.x - last.x, q.y - last.y)); last = q
+        }
+        var k = 1
         for i in 1...n {
-            let u = CGFloat(i) / CGFloat(n), v = 1 - u
+            let f = CGFloat(i) / CGFloat(n), want = along[steps] * f
+            while k < steps, along[k] < want { k += 1 }
+            let u = min(1, (CGFloat(k - 1) + (want - along[k - 1]) / max(0.001, along[k] - along[k - 1])) / CGFloat(steps)), v = 1 - u
             let q = CGPoint(x: v * v * p.x + 2 * v * u * ctrl.x + u * u * end.x, y: v * v * p.y + 2 * v * u * ctrl.y + u * u * end.y)
             let h = atan2(Double(2 * v * (ctrl.x - p.x) + 2 * u * (end.x - ctrl.x)), Double(-2 * v * (ctrl.y - p.y) - 2 * u * (end.y - ctrl.y)))
-            let len = length * 0.33 * CGFloat(sin(Double(u) * 2.36 + 0.65))
+            let len = length * 0.33 * CGFloat(sin(Double(f) * 2.36 + 0.65))
             for side in [-1.0, 1.0] {
-                let a = h + side * (0.95 - 0.6 * Double(u))
+                let a = h + side * (0.95 - 0.6 * Double(f))
                 let e = CGPoint(x: q.x + CGFloat(sin(a)) * len, y: q.y - CGFloat(cos(a)) * len + len * 0.16)
                 let k = length * 0.026, nx = CGFloat(cos(a)) * k, ny = CGFloat(sin(a)) * k
                 let m = CGPoint(x: q.x + (e.x - q.x) * 0.4, y: q.y + (e.y - q.y) * 0.4)

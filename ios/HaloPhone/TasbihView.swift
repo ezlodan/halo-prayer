@@ -342,7 +342,6 @@ struct TasbihScreen: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 8)
                 Text(style.note.source)
                     .font(.fit(12, .regular))
                     .foregroundStyle(.white.opacity(0.6))
