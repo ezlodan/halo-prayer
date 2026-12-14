@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:title" content="Halo · Prayer, in the corner of your eye">
+<meta property="og:description" content="Prayer times in your MacBook's notch and around your iPhone's Dynamic Island. Try it live in the browser.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raw.githubusercontent.com/ezlodan/halo-prayer/main/site/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/ezlodan/halo-prayer/main/site/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2211%22 fill=%22none%22 stroke=%22%23F2A684%22 stroke-width=%224%22/%3E%3C/svg%3E">
 <title>Halo · Prayer, in the corner of your eye</title>
 <meta name="description" content="Halo puts the day's prayers in your MacBook's notch and around your iPhone's Dynamic Island. Try every part of it here, no sign-in.">
 <style>
@@ -402,7 +410,7 @@ body.ios .phoneWrap{padding-bottom:24px}
 @media (min-width:900px){.phoneWrap{grid-template-columns:auto minmax(0,440px);gap:72px;justify-content:center}.pcopy{text-align:left}}
 :is(#heroPhone,.mph){--sf:ui-rounded,"SF Pro Rounded",-apple-system,system-ui;width:393px;height:852px;border-radius:55px;font-family:var(--sf);color:#fff;-webkit-user-select:none;user-select:none;
   box-shadow:0 0 0 1.5px #3a3a3c,0 0 0 11px #0d0d0e,0 0 0 12.5px #2b2b2d,0 50px 140px -30px color-mix(in oklab,var(--skyBot) 55%,transparent)}
-@media (max-width:440px){:is(#heroPhone,.mph){width:100vw;height:min(852px,calc(100svh - 20px));min-height:720px;border-radius:44px;box-shadow:0 0 0 1px #2b2b2d}.phoneWrap{padding:0 0 40px}}
+@media (max-width:440px){:is(#heroPhone,.mph){width:100vw;height:min(852px,calc(100svh - 20px));min-height:720px;border-radius:44px;box-shadow:0 0 0 1px #2b2b2d}.phoneWrap{padding:0 0 40px;width:100vw;margin-inline:calc(50% - 50vw)}.phoneWrap .pcopy{padding:0 20px}}
 :is(#heroPhone,.mph) button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 :is(#heroPhone,.mph) .screens{position:absolute;inset:0}
 :is(#heroPhone,.mph) .scrn{position:absolute;inset:0;overflow:hidden;background:#000;opacity:0;visibility:hidden;transition:opacity .35s var(--ease),visibility 0s .35s}
@@ -796,6 +804,12 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 :is(#heroPhone,.mph) .p-tas .cnt .n{font:300 72px/86px var(--sf);font-variant-numeric:tabular-nums}
 :is(#heroPhone,.mph) .p-tas .cnt .of{font:400 20px/24px var(--sf);color:var(--qt);margin-top:-4px}
 :is(#heroPhone,.mph) .p-tas .cnt .nt{padding-top:20px;display:flex;flex-direction:column;gap:3px;font:400 13px/16px var(--sf);color:var(--qt);max-width:353px;text-wrap:balance}
+.tsc{position:absolute;inset:0;overflow:hidden;background:#000}
+.tsc-ph.mph{position:absolute;left:0;top:0;transform-origin:0 0;border-radius:0;box-shadow:none}
+.tsc .p-tas .ph{top:22px}
+.tsc .p-tas .cnt{bottom:34px}
+.tsc .p-tas .shade{height:200px}
+.tsc .gearb{display:none!important}
 :is(#heroPhone,.mph) .p-tas.free .cnt .ar,:is(#heroPhone,.mph) .p-tas.free .cnt .tr,:is(#heroPhone,.mph) .p-tas.free .cnt .of{display:none}
 :is(#heroPhone,.mph) .menu{position:absolute;z-index:9;right:20px;top:128px;width:max-content;min-width:250px;border-radius:22px;padding:6px 0;background:#2c2c2ef2;-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);box-shadow:0 18px 50px #0009,inset 0 0 0 .5px #ffffff1f;
   transform-origin:85% 0;opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .2s,transform .25s var(--ease)}
@@ -1016,7 +1030,7 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 .isc .isc-ph.mph .ph{position:absolute;left:20px;right:20px;top:73px}
 
 /* the top bar gets a backing once the page scrolls, so headings never run under it */
-.bar::before{content:"";position:absolute;inset:0 0 -14px;z-index:-1;pointer-events:none;background:linear-gradient(#000000e0 0,#000000b8 70%,#0000);
+.bar::before{content:"";position:absolute;inset:0 0 -14px;z-index:-1;pointer-events:none;background:#000;
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);-webkit-mask:linear-gradient(#000 72%,#0000);mask:linear-gradient(#000 72%,#0000);opacity:0;transition:opacity .3s var(--ease)}
 body.scrolled .bar::before{opacity:1}
 html{scroll-padding-top:76px}
@@ -1266,7 +1280,7 @@ html{scroll-padding-top:76px}
   <div class="wrap">
     <div class="sec-h">
       <span class="kick">What it does</span>
-      <h2>Eight things Halo does.</h2>
+      <h2>Nine things Halo does.</h2>
       <p>Live, with today’s times for <span class="pl-name">New York</span>.</p>
     </div>
     <div class="tiles sq">
@@ -1289,6 +1303,10 @@ html{scroll-padding-top:76px}
       <div class="slot"><article class="tile glass live" data-k="qib">
         <div class="th"><span class="kick">Qibla · iPhone</span><h3>A drop of glass that leans to Makkah.</h3><p class="sub">Drag to turn. The drop stretches toward the Kaaba and locks in.</p></div>
         <div class="inst" id="qibInst"></div>
+      </article></div>
+      <div class="slot"><article class="tile glass live" data-k="tas">
+        <div class="th"><span class="kick">Tasbih · iPhone</span><h3>Each tap drops light into the water.</h3><p class="sub">Tap to count 33, 33 and 34 after prayer. The drop button switches to the moon.</p></div>
+        <div class="inst" id="tasInst"></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="snn">
         <div class="th"><span class="kick">Sunnah · iPhone and Mac widget</span><h3>Seven rings for the week. No streaks.</h3><p class="sub">Tap a circle when a prayer is prayed, and today’s ring fills.</p></div>
@@ -1939,6 +1957,11 @@ void main(){
 const QSTARS=(()=>{const r=rng(41);return Array.from({length:520},()=>{const big=r();return{a:r()*6.2832,far:Math.sqrt(r()),size:.8+1.5*Math.pow(big,5),light:.2+.75*big*big,speed:.5+1.4*r(),ph:r()*6.3}})})();
 function qiblaColour(c){const S=[[0,0x6E9BFF],[.6,0xA487FF],[.85,0xFF9A8E],[1,0xFFB65C]];c=clamp(c);let i=0;while(i<2&&c>S[i+1][0])i++;
   const f=smooth((c-S[i][0])/(S[i+1][0]-S[i][0])),A=S[i][1],B=S[i+1][1];return [16,8,0].map(b=>(((A>>b)&255)+(((B>>b)&255)-((A>>b)&255))*f)/255)}
+/* Tasbih: the phone's own Tasbih screen, at the card's shape */
+function tasbihCard(host){host.innerHTML=`<div class="tsc"><div class="tsc-ph mph"><section class="scrn p-tas on" aria-label="Tasbih"></section></div></div>`;
+  const ph=$('.tsc-ph',host),sec=$('section',host),H=580;
+  const fit=()=>{const r=host.getBoundingClientRect();if(!r.width)return;const k=r.height/H;ph.style.width=(r.width/k)+'px';ph.style.height=H+'px';ph.style.transform=`scale(${k})`};
+  new ResizeObserver(fit).observe(host);fit();PV.tasbihScreen(sec,()=>vis.has(host)&&!document.hidden)}
 function qiblaCard(host){
   host.innerHTML=`<div class="qa"><canvas class="qgl"></canvas><div class="qa-h"><small>QIBLA</small><b>Face Makkah</b></div>
     <div class="qa-r" aria-live="polite"><b class="tab">70°</b><span>to your right</span><p></p><small>Drag to turn.</small></div></div>`;
@@ -2139,7 +2162,7 @@ function openTile(tile){
   tile.classList.add('focus');place(tile,target());scrim.classList.add('on');document.body.classList.add('locked');
   tile.setAttribute('aria-expanded','true');tile.setAttribute('role','dialog');tile.setAttribute('aria-modal','true');tile.removeAttribute('tabindex');
   $('.knob',tile).setAttribute('aria-label','Close');
-  setTimeout(()=>{if(focused===tile){glassify(tile);const f=$('input,.hold,.go,.tick,.qib',tile);(f&&f.tabIndex>=0?f:$('.knob',tile)).focus({preventScroll:true});if(tile.dataset.k==='arr'&&ARR.st.phase==='idle')ARR.run()}},620);
+  setTimeout(()=>{if(focused===tile){glassify(tile);const f=$('input,.hold,.go,.tick,.qib',tile);(f&&f.tabIndex>=0?f:$('.knob',tile)).focus({preventScroll:true});}},620);
 }
 function closeTile(){
   const tile=focused;if(!tile)return;focused=null;const slot=tile._slot,ph=tile._ph,r=ph.getBoundingClientRect();
@@ -2156,7 +2179,6 @@ addEventListener('resize',()=>{if(focused)place(focused,target())});
 
 /* only animate what's on screen */
 const vis=new Set();let arrSeen=false,niySeen=false;const io=new IntersectionObserver(es=>es.forEach(e=>{e.isIntersecting?vis.add(e.target):vis.delete(e.target);
-  if(e.isIntersecting&&e.target.id==='arrInst'&&!arrSeen){arrSeen=true;setTimeout(()=>vis.has(e.target)&&ARR.st.phase==='idle'&&ARR.run(),700)}
   if(e.isIntersecting&&e.target.id==='niyInst'&&!niySeen){niySeen=true;setTimeout(()=>e.target._auto&&e.target._auto(),900)}}),{threshold:.55});
 
 /* =========================================================
@@ -2425,7 +2447,7 @@ function sunnahScreen(sec){
 const DH=[{ar:'سُبْحَانَ ٱللَّٰهِ',tr:'Subḥāna-llāh',n:33},{ar:'ٱلْحَمْدُ لِلَّٰهِ',tr:'Al-ḥamdu li-llāh',n:33},{ar:'ٱللَّٰهُ أَكْبَرُ',tr:'Allāhu akbar',n:34}];
 const NOTE={water:['Sins forgiven, though they be like the foam of the sea.','Muslim 597'],moon:['And the moon, We have determined for it phases.','Quran 36:39']};
 const G=2600,ease=x=>{x=clamp(x);return x*x*(3-2*x)};
-const TM={count:0,round:0,finished:false,mode:'after',drops:[],settled:{},filledAt:{},nextID:0,resting:false,drained:null,shrinks:null,
+const TM0={count:0,round:0,finished:false,mode:'after',drops:[],settled:{},filledAt:{},nextID:0,resting:false,drained:null,shrinks:null,
   target(){return DH[Math.min(this.round,2)].n},
   tap(x,y0,surface,now){if(this.finished){this.reset(now);return}
     if(this.resting){this.advance();if(this.finished)return}
@@ -2433,7 +2455,7 @@ const TM={count:0,round:0,finished:false,mode:'after',drops:[],settled:{},filled
     const free=this.mode==='free',r=this.round,fills=!free&&this.count>=this.target();
     if(fills){setTimeout(()=>{this.filledAt[r]=performance.now()/1000},fall*1000);this.resting=true;setTimeout(()=>{if(this.resting&&this.round===r)this.advance()},(fall+1.1)*1000)}
     for(const d of this.drops)if(now-d.lands>3)this.settled[d.round]=(this.settled[d.round]||0)+1;this.drops=this.drops.filter(d=>now-d.lands<=3)},
-  advance(){this.resting=false;if(this.round===2)this.finished=true;else{this.round++;this.count=0}TAS&&TAS.words()},
+  advance(){this.resting=false;if(this.round===2)this.finished=true;else{this.round++;this.count=0}this.onAdvance&&this.onAdvance()},
   reset(now){this.shrinks={from:this.growth(now),at:now};const from=this.level(now).shown;this.count=0;this.round=0;this.finished=false;this.resting=false;this.drops=[];this.settled={};this.filledAt={};this.drained=from>.001?{from,at:now}:null},
   level(t){const fill=r=>{const n=this.drops.filter(d=>d.round===r).reduce((a,d)=>a+ease((t-d.lands)/.45),this.settled[r]||0);
       return this.mode==='free'?1-Math.exp(-n/90):Math.min(1,n/DH[Math.min(r,2)].n)};
@@ -2442,7 +2464,7 @@ const TM={count:0,round:0,finished:false,mode:'after',drops:[],settled:{},filled
     if(this.drained)shown=Math.max(shown,this.drained.from*(1-ease((t-this.drained.at)/1.4)));return{level:cur,shown}},
   growth(t){const lv=this.level(t).level,before=DH.slice(0,this.round).reduce((a,d)=>a+d.n,0);
     let g=this.mode==='free'?lv:Math.min(1,(before+lv*this.target())/100);if(this.shrinks)g=Math.max(g,this.shrinks.from*(1-ease((t-this.shrinks.at)/1.4)));return g}};
-const WS={n:80,h:new Float64Array(80),v:new Float64Array(80),last:null,felt:new Set(),
+const WS0={n:80,h:new Float64Array(80),v:new Float64Array(80),last:null,felt:new Set(),
   step(t,drops,width){if(this.last==null){this.last=t;return}const dt=Math.min(.05,Math.max(0,t-this.last));this.last=t;
     for(const d of drops)if(d.lands<=t&&!this.felt.has(d.id)){this.felt.add(d.id);if(t-d.lands<.2)this.impulse(d.x/Math.max(1,width),1)}
     const n=this.n,sub=4,s=dt/sub,h=this.h,v=this.v;
@@ -2451,7 +2473,9 @@ const WS={n:80,h:new Float64Array(80),v:new Float64Array(80),last:null,felt:new 
   at(x,w){const f=clamp(x/Math.max(1,w))*(this.n-1),i=Math.floor(f),j=Math.min(this.n-1,i+1),u=f-i;return this.h[i]*(1-u)+this.h[j]*u}};
 const surfaceY=(level,h)=>h-40-level*h*.62;
 let TAS=null;
-function tasbihScreen(sec){
+function tasbihScreen(sec,live){live=live||(()=>phoneOn&&sec.classList.contains('on'));
+  const TM=Object.assign(Object.create(TM0),{count:0,round:0,finished:false,mode:'after',drops:[],settled:{},filledAt:{},nextID:0,resting:false,drained:null,shrinks:null});
+  const WS=Object.assign(Object.create(WS0),{h:new Float64Array(80),v:new Float64Array(80),last:null,felt:new Set()});
   sec.innerHTML=`<canvas class="gl3" aria-label="Tasbih: tap anywhere to count" role="button" tabindex="0"></canvas><div class="shade"></div>
     ${head('Tasbih','After prayer',`<button class="hb gl styb" type="button" aria-label="Style and count" aria-haspopup="menu"></button>`)}
     <div class="cnt"><div class="ar" lang="ar"></div><div class="tr"></div><b class="n">0</b><span class="of"></span><div class="nt"><span class="q"></span><span class="s"></span></div></div>
@@ -2482,7 +2506,7 @@ function tasbihScreen(sec){
   let poured=false;
   // -HaloDemoTaps: the round two-thirds poured, so the water is seen as it stands mid-count
   function pour(n){const now=performance.now()/1000;for(let i=0;i<n;i++)TM.tap(w*(.2+.6*((i*37)%10)/10),h*.3,h*.8,now-.6+i*.05-3.2);TM.drops.forEach(dr=>{dr.lands-=0});words()}
-  TICKS.push(t0=>{if(!phoneOn||!sec.classList.contains('on')||!w)return;
+  TICKS.push(t0=>{if(!live()||!w)return;
     if(!poured){poured=true;pour(30)}
     const t=performance.now()/1000;sky.width=sky.width;starSky(sx,w,h,d,t);
     if(style==='water'&&T1){const{gl,U}=T1;WS.step(t,TM.drops,w);
@@ -2506,7 +2530,7 @@ function tasbihScreen(sec){
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,T2.mp);
     const R=Math.min(w*.39,h*.2),lit=.03+.97*TM.growth(t);
     gl.uniform1i(U.sky,0);gl.uniform1i(U.map,1);gl.uniform2f(U.size,w,h);gl.uniform1f(U.dpr,d);gl.uniform2f(U.centre,w/2,h*.385);gl.uniform1f(U.R,R);gl.uniform1f(U.lit,T2.loaded?lit:0);gl.drawArrays(gl.TRIANGLES,0,3)}
-  const api={words,setStyle:v=>{style=v;words()}};TAS=api;
+  const api={words,setStyle:v=>{style=v;words()}};TM.onAdvance=()=>api.words();if(!TAS)TAS=api;
   const _w=words;api.words=()=>{_w();if(mc)mc.style.display=style==='moon'?'':'none'};
   words();return api;
 }
@@ -2869,7 +2893,7 @@ function make(host,opt={}){
     <div class="mhd"><span class="mloc">${SFI.loc}<span class="pl-name">${PLACE.name}</span><i>${SFI.chev}</i></span><span class="mtg"><button type="button" data-s="prayer">Prayer</button><button type="button" data-s="niyyah">Niyyah</button></span></div>
     <div class="mpr"><div class="mhero"><div class="mrow"><span class="mic"></span><b class="mti"></b><span class="mtr"></span></div><div class="mbar"><i></i><b></b></div></div>
       <div class="mlbl"></div><div class="mcards"></div></div>
-    <div class="mny"><div class="mtop"></div><div class="mstops"></div><div class="mhold" role="button" tabindex="0"><canvas></canvas><div class="mhl"></div></div></div>
+    <div class="mny"><div class="mtop"></div><div class="mstops"></div><div class="mhold" role="button" tabindex="0" aria-label="Hold to begin"><canvas></canvas><div class="mhl"></div></div></div>
     <div class="medge"></div></div>`;
   const mo=$('.mo',host),bg=$('.mbg',mo),gr=$('.mgr',mo),sc=$('.msc',mo),bc=bg.getContext('2d'),gc=gr.getContext('2d'),xc=sc.getContext('2d');
   const st={side:opt.side||'prayer',scrub:null,snapped:null,arrival:null,
@@ -2912,8 +2936,8 @@ function make(host,opt={}){
     const sr=P.at(T.sunrise);c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=1.4;c.beginPath();c.moveTo(sr[0],HZ-3.5);c.lineTo(sr[0],HZ+3.5);c.stroke();
     const rise=ss(-5,5,HZ-sy);
     if(rise<1){const g=c.createLinearGradient(0,HZ,0,sy);g.addColorStop(0,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,.05)');c.globalAlpha=1-rise;c.fillStyle=g;c.fillRect(sx-.5,HZ,1,Math.max(0,sy-HZ));c.globalAlpha=1}
-    orb(c,sx,sy,rise,k,moonPhase(t),!!st.scrub,!!st.snapped);
-    const lb=$('.mlbl',mo);if(st.scrub){lb.textContent=(st.snapped?st.snapped+' · ':'')+tfmt(new Date(t));lb.classList.toggle('snap',!!st.snapped);lb.style.left=(12+clamp(sx,lb.offsetWidth/2+2,SW-lb.offsetWidth/2-2))+'px';lb.style.top=(86+Math.max(9,sy-19))+'px';lb.style.opacity=1}else lb.style.opacity=0}
+    orb(c,sx,sy,rise,k,moonPhase(t),st.goal!=null,!!st.snapped);
+    const lb=$('.mlbl',mo);if(st.goal!=null&&st.scrub!=null){lb.textContent=(st.snapped?st.snapped+' · ':'')+tfmt(new Date(t));lb.classList.toggle('snap',!!st.snapped);lb.style.left=(12+clamp(sx,lb.offsetWidth/2+2,SW-lb.offsetWidth/2-2))+'px';lb.style.top=(86+Math.max(9,sy-19))+'px';lb.style.opacity=1}else lb.style.opacity=0}
   /* CelestialOrb: a glowing sun by day, today's moon by night, handing over at the horizon */
   function orb(c,x,y,rise,k,phase,grab,snap){const s=snap?1.22:grab?1.12:1,sun=Math.min(1,rise*2),moon=Math.min(1,(1-rise)*2);
     if(moon>0){c.save();c.globalAlpha=moon;c.shadowColor='rgba(221,228,255,.55)';c.shadowBlur=grab?10:7;c.fillStyle='#2A2E44';c.beginPath();c.arc(x,y,7*s,0,7);c.fill();c.shadowBlur=0;
@@ -2939,13 +2963,13 @@ function make(host,opt={}){
   /* ---- the Prayer side's words and cards ---- */
   function prayerText(){const{t,s}=view(),k=pal(),acc=k.accent,cur=s.cur;
     const title=st.snapped==='Last third'?'Last third':cur.k==='last'?'Isha':cur.k==='sunrise'?'Duha':cur.n;
-    let tr;if(st.scrub!=null){const d=Math.round((t-now())/1000),a=Math.abs(d);tr=a<60?'now':d>0?'in '+span(a*1000):span(a*1000)+' ago'}
-      else if(st.arrival)tr=st.arrival+' has begun';else tr=span(s.end-now())+' left';
+    let tr;if(st.goal!=null){const d=Math.round((t-now())/1000),a=Math.abs(d);tr=a<60?'now':d>0?'in '+span(a*1000):span(a*1000)+' ago'}
+      else if(st.arrival)tr=st.arrival+' has begun';else tr=span(Math.max(0,(s.end>now()?s:nowState(new Date(now()))).end-now()))+' left';
     $('.mic',mo).innerHTML=sym(st.snapped==='Last third'?'last':cur.k==='last'?'isha':cur.k);$('.mic',mo).style.color=acc;$('.mti',mo).textContent=title;$('.mtr',mo).textContent=tr;
     const bar=$('.mbar',mo);bar.style.setProperty('--p',(s.p*100).toFixed(2)+'%');bar.style.setProperty('--c',acc);
     const cards=$('.mcards',mo);if(!cards.children.length){cards.innerHTML=EV.map(e=>`<span class="mc" data-k="${e.k}"><i>${sym(e.k)}</i><span>${e.k==='last'?'Last ⅓':e.n}</span><b></b></span>`).join('');
-      $$('.mc',cards).forEach(el=>{el.onpointerenter=()=>{const e=EV.find(q=>q.k===el.dataset.k);st.scrub=+(e.k==='last'&&Date.now()>=T.isha?T.nLast:e.t);st.snapped=e.k==='last'?'Last third':e.n;st.hov=el.dataset.k;render()};
-        el.onpointerleave=()=>{if(st.hov===el.dataset.k){st.scrub=null;st.snapped=null;st.hov=null;render()}}})}
+      $$('.mc',cards).forEach(el=>{el.onpointerenter=()=>{const e=EV.find(q=>q.k===el.dataset.k);st.grab=false;st.goal=+(e.k==='last'&&Date.now()>=T.isha?T.nLast:e.t);st.snapped=e.k==='last'?'Last third':e.n;st.hov=el.dataset.k;render()};
+        el.onpointerleave=()=>{if(st.hov===el.dataset.k){st.goal=null;st.snapped=null;st.hov=null;render()}}})}
     const nw=now(),cs=nowState(new Date(nw)),curK=cs.cur.k==='last'?(nw<T.fajr?'last':null):(nw<cs.end?cs.cur.k:null);
     $$('.mc',cards).forEach(el=>{const e=EV.find(q=>q.k===el.dataset.k);$('b',el).textContent=sfmt(e.k==='last'&&nw>=T.isha?T.nLast:e.t);el.classList.toggle('on',el.dataset.k===curK);el.classList.toggle('hov',el.dataset.k===st.hov);el.style.setProperty('--c',acc)})}
   /* ---- the Niyyah side ---- */
@@ -2979,7 +3003,7 @@ function make(host,opt={}){
   sc.addEventListener('pointermove',e=>{if(N.dragging)choose(e)});sc.addEventListener('pointerup',()=>{N.dragging=false;render()});
   /* Prayer | Niyyah */
   $$('.mtg button',mo).forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();setSide(b.dataset.s)}));
-  function setSide(v){st.side=v;st.scrub=null;st.snapped=null;mo.dataset.side=v;gkey='';render()}
+  function setSide(v){st.side=v;st.scrub=null;st.goal=null;st.grab=false;st.snapped=null;mo.dataset.side=v;gkey='';render()}
   /* the held card's molten light (Molten.draw) */
   function drawMolten(time){const cv=$('canvas',hold),w=OW-24,h=57,c=size(cv,w,h),L=N.level;if(L<=.001)return;
     const line=[];for(let x=0;x<=w+4;x+=4){const xx=Math.min(x,w);line.push([xx,molten(xx,w,h,L,time)])}
@@ -2990,8 +3014,28 @@ function make(host,opt={}){
     c.strokeStyle='rgba(255,227,176,.7)';c.lineWidth=1;c.beginPath();line.forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.stroke()}
   function render(){if(st.side==='niyyah')niyText();else prayerText();gkey='';drawSky(performance.now()/1000);drawGround();drawScene();
     const hx=st.side==='niyyah'?heat():0,hz=$('.mheat',mo);hz.style.opacity=hx.toFixed(3);hz.style.setProperty('--hy',(.5+.25*hx).toFixed(3))}
+  /* ScrubModel (NotchController.swift): point at the sun or its path and it follows, snapping to the day's
+     markers; let go and it glides home. A card under the pointer pins the sun to its time. */
+  st.goal=null;st.grab=false;st.vel=0;
+  const DAY=864e5,dateAt=f=>+T.dhuhr+(f-.5)*DAY;
+  function markers(){return[['Last third',T.last],['Fajr',T.fajr],['Sunrise',T.sunrise],['Dhuhr',T.dhuhr],['Asr',T.asr],['Maghrib',T.maghrib],['Isha',T.isha],['Midnight',T.nFajr?new Date(+T.maghrib+(T.nFajr-T.maghrib)/2):null]].filter(m=>m[1])}
+  mo.addEventListener('pointermove',e=>{if(st.side!=='prayer'||e.pointerType==='touch'||st.hov)return;const r=mo.getBoundingClientRect(),k=r.width/OW,x=(e.clientX-r.left)/k-12,y=(e.clientY-r.top)/k-86,P=sunPath();
+    if(!st.grab){const fx=clamp(x/SW,.001,.999),onArc=Math.abs(P.pt(fx)[1]-y)<=9,[sx,sy]=P.at(st.scrub??now()),onSun=Math.hypot(x-sx,y-sy)<=14;
+      if((onArc||onSun)&&x>=-4&&x<=SW+4&&y>=-6&&y<=SCN+6){st.grab=true}}
+    else if(x<-10||x>SW+10||y<-14||y>SCN+14){st.grab=false;st.goal=null;st.snapped=null;return}
+    if(!st.grab)return;let f=clamp(x/SW,.001,.999),best=.011,snap=null;
+    for(const[n,t]of markers()){const mf=P.frac(+t);if(Math.abs(mf-f)<best){best=Math.abs(mf-f);snap=n;f=mf}}
+    st.goal=dateAt(f);st.snapped=snap});
+  mo.addEventListener('pointerleave',()=>{if(st.grab){st.grab=false;st.goal=null;st.snapped=null}});
+  let lastGlide=performance.now()/1000;
+  function glide(){const t=performance.now()/1000,dt=Math.min(.05,Math.max(.001,t-lastGlide));lastGlide=t;
+    if(st.goal==null&&st.scrub==null){st.vel=0;return false}
+    const goal=st.goal??now(),from=st.scrub??now(),over=st.grab?(st.snapped?.04:.06):(st.goal!=null?.14:.2),w=2/over,decay=Math.exp(-w*dt);
+    const gap=(from-goal)/1000,push=(st.vel+w*gap)*dt;st.vel=(st.vel-w*push)*decay;const next=goal+(gap+push)*decay*1000;
+    if(st.goal==null&&Math.abs(next-goal)<120e3){st.scrub=null;st.vel=0}else st.scrub=next;return true}
   let lastT=performance.now()/1000,lastSlow=0;
   TICKS.push(()=>{const open=opt.isOpen?opt.isOpen():true;if(!open||!host.isConnected||document.hidden)return;const time=performance.now()/1000,dt=Math.min(.05,time-lastT);lastT=time;
+    if(st.side==='prayer'&&glide()){prayerText();drawGround();drawScene()}
     if(N.holding){const ht=N.begins?3:1.5;N.speed=(N.begins?1:-1)/ht;N.level=clamp(N.level+N.speed*dt);if((N.begins?N.level:1-N.level)>=1)complete()}
     else if(N.level>0||N.speed){const rest=N.session?1:0,wv=6,gap=N.level-rest,push=(N.speed+wv*gap)*dt,decay=Math.exp(-wv*dt);N.speed=(N.speed-wv*push)*decay;N.level=clamp(rest+(gap+push)*decay);
       if(Math.abs(N.level-rest)<.004&&Math.abs(N.speed)<.05){N.level=rest;N.speed=0;N.begins=true}}
@@ -3002,7 +3046,7 @@ function make(host,opt={}){
     if(moving||time-lastSlow>1){lastSlow=time;if(st.side==='niyyah')niyText();else prayerText();drawGround();drawScene();const hx=st.side==='niyyah'?heat():0,hz=$('.mheat',mo);hz.style.opacity=hx.toFixed(3);hz.style.setProperty('--hy',(.5+.25*hx).toFixed(3))}
     if(st.side==='niyyah')drawMolten(time)});
   mo.dataset.side=st.side;render();
-  return{st,N,render,setSide,arrive(name,t){st.arrival=name;st.fake=name?+t:null;st.scrub=null;st.snapped=null;if(st.side!=='prayer')setSide('prayer');else render()},
+  return{st,N,render,setSide,arrive(name,t){st.arrival=name;st.fake=name?+t:null;st.scrub=null;st.goal=null;st.grab=false;st.snapped=null;if(st.side!=='prayer')setSide('prayer');else render()},
     progress:()=>N.session?sunF():null,niyText:()=>(N.session&&(N.session.text||'Niyyah')),niyLeft:()=>N.session?span(N.session.start+N.session.len-Date.now()):''}}
 return{make,sunPath,tfmt,sfmt,palAt,SPECKS};
 })();
@@ -3239,7 +3283,7 @@ drawTrace();
 setTimeout(()=>notch.style.setProperty('--wingsOn',1),1450);
 scale();drawTrace();placeThumb();addEventListener('resize',()=>{scale();placeThumb();drawTrace();clearTimeout(glassAll.t);glassAll.t=setTimeout(glassAll,200)});
 starfield($('#stars'));starfield($('#sky1'),2400,1.2);starfield($('#sky2'),2400,1.2);
-DAY=PV.dayCard($('#sunInst'));ISL=islandStyles($('#islInst'));PV.niyCard($('#niyInst'));ARR=arrival($('#arrInst'));qiblaCard($('#qibInst'));SNN=sunnah($('#snnInst'));PV.WID.card($('#wmacInst'),'mac');PV.WID.card($('#wiosInst'),'ios');
+DAY=PV.dayCard($('#sunInst'));ISL=islandStyles($('#islInst'));PV.niyCard($('#niyInst'));ARR=arrival($('#arrInst'));qiblaCard($('#qibInst'));SNN=sunnah($('#snnInst'));PV.WID.card($('#wmacInst'),'mac');tasbihCard($('#tasInst'));PV.WID.card($('#wiosInst'),'ios');
 $$('.inst').forEach(i=>io.observe(i));
 requestAnimationFrame(loop);
 tick();setInterval(tick,15000);setInterval(()=>{compute();if(preview==null)renderHero();ISL&&ISL.update()},30000);
