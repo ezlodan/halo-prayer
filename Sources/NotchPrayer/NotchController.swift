@@ -233,7 +233,9 @@ final class NotchPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = false
         level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        // On every desktop, but never over a fullscreen app: with `.fullScreenAuxiliary` the panel
+        // sat on top of fullscreen spaces and kept them from being truly fullscreen.
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         isMovable = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
@@ -478,7 +480,7 @@ final class NotchController {
     private func arrivalChanged(_ on: Bool) {
         withAnimation(on ? Motion.open : Motion.close) { state.isArrival = on }
         syncMouseEvents()
-        if on { Haptics.arrive() }
+        if on, isOnScreen { Haptics.arrive() }
     }
 
     /// The built-in display with a notch, otherwise the main display (where we draw a notch-sized pill).
@@ -533,7 +535,23 @@ final class NotchController {
                       height: n.height + 1)
     }
 
+    /// False while a fullscreen app has the screen: the panel stays off those spaces.
+    private var isOnScreen: Bool { panel?.isOnActiveSpace ?? false }
+
     private func trackPointer() {
+        // A fullscreen app is in front: the notch is away, so the pointer at the top of the
+        // screen (reaching for that app's menu bar) mustn't open it or tap the trackpad.
+        guard isOnScreen else {
+            openWork?.cancel(); openWork = nil
+            closeWork?.cancel(); closeWork = nil
+            if state.isHovering {
+                state.isHovering = false
+                syncMouseEvents()
+            }
+            if pointer.location != nil { pointer.location = nil }
+            setPollRate(fast: false)
+            return
+        }
         let mouse = NSEvent.mouseLocation
         let hot = hotRect()
         let inside = hot.contains(mouse)
