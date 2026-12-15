@@ -682,9 +682,11 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 .tiles.sq .th .kick{font-size:10.5px;line-height:1.25}
 .tiles.sq .th h3{font-size:15px;line-height:1.2;letter-spacing:-.01em}
 .tiles.sq .th .sub{font-size:12px;line-height:1.35}
-.tiles.sq .ibox{display:block;position:relative;flex:none;margin-top:auto;aspect-ratio:6/5;overflow:hidden;border-radius:16px}
+.tiles.sq .ibox{display:block;position:relative;flex:none;margin-top:auto;aspect-ratio:7/5;overflow:hidden;border-radius:16px}
+/* phones say less: titles stay, the longer lines go */
+.tiles.sq .th .sub,.tiles.sq .ctl .msg,.feats button span,#judges .panel>ul,#get>p:first-of-type,.style-cap{display:none}
 .tiles.sq .slot:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
-.tiles.sq .ibox>.inst{position:absolute;left:0;top:0;width:var(--dw);height:calc(var(--dw)*5/6);flex:none;transform:scale(var(--k,.5));transform-origin:0 0}
+.tiles.sq .ibox>.inst{position:absolute;left:0;top:0;width:var(--dw);height:calc(var(--dw)*5/7);flex:none;transform:scale(var(--k,.5));transform-origin:0 0}
 }
 
 /* the light runs round the edge only, and gently */
@@ -848,7 +850,9 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 :is(#heroPhone,.mph) .sl button{display:flex;align-items:center;gap:14px;width:100%;min-height:61px;padding:8px 16px;text-align:left;position:relative;transition:background .3s,opacity .15s}
 :is(#heroPhone,.mph) .sl button+button::before{content:"";position:absolute;left:56px;right:0;top:0;height:.5px;background:#ffffff14}
 :is(#heroPhone,.mph) .sl button{transition:background-color .35s var(--ease)}
-:is(#heroPhone,.mph) .sl button.on{background:color-mix(in oklab,var(--accent) 12%,transparent)}
+/* lists: one even glass panel (a backdrop blur over the sky drew patches), ticked rows shown by the tick and icon only */
+:is(#heroPhone,.mph) :is(.sl,.tl).gl{background:#1d1f2fcc;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 0 0 .75px #ffffff1f;isolation:isolate}
+:is(#heroPhone,.mph) .sl button.on{background:none}
 :is(#heroPhone,.mph) .sl .ic{transition:color .35s var(--ease)}
 :is(#heroPhone,.mph) .sl .ic{width:26px;display:grid;place-items:center;color:var(--qt);flex:none}
 :is(#heroPhone,.mph) .sl .ic svg{width:19px;height:19px}
