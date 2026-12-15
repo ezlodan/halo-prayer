@@ -672,7 +672,20 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 .tiles.sq .th .sub{font-size:14px;line-height:1.4;color:var(--ink3)}
 .tiles.sq .inst{flex:1;min-height:0;height:auto}
 @media (max-width:1060px){.tiles.sq{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:660px){.tiles.sq{grid-template-columns:1fr}.tiles.sq .tile.live{aspect-ratio:auto}.tiles.sq .inst{flex:none;height:400px}}
+.ibox{display:contents;--dw:240px}
+.tile[data-k=arr] .ibox,.tile[data-k=isl] .ibox,.tile[data-k=wmac] .ibox,.tile[data-k=wios] .ibox,.tile[data-k=snn] .ibox{--dw:300px}
+/* phones: two cards a row. Each demo is laid out at its desktop size, then scaled to fit, so it looks the same */
+@media (max-width:660px){
+.tiles.sq{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tiles.sq .tile.live{aspect-ratio:auto;padding:6px;border-radius:22px}
+.tiles.sq .th{gap:4px;padding:8px 6px 10px}
+.tiles.sq .th .kick{font-size:10.5px;line-height:1.25}
+.tiles.sq .th h3{font-size:15px;line-height:1.2;letter-spacing:-.01em}
+.tiles.sq .th .sub{font-size:12px;line-height:1.35}
+.tiles.sq .ibox{display:block;position:relative;flex:none;margin-top:auto;aspect-ratio:6/5;overflow:hidden;border-radius:16px}
+.tiles.sq .slot:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
+.tiles.sq .ibox>.inst{position:absolute;left:0;top:0;width:var(--dw);height:calc(var(--dw)*5/6);flex:none;transform:scale(var(--k,.5));transform-origin:0 0}
+}
 
 /* the light runs round the edge only, and gently */
 .glass::after{display:none}
@@ -1286,39 +1299,39 @@ html{scroll-padding-top:76px}
     <div class="tiles sq">
       <div class="slot"><article class="tile glass live" data-k="sun">
         <div class="th"><span class="kick">Mac · The open notch</span><h3>Every hour has its own sky.</h3><p class="sub">The open notch, one day in twenty seconds. Hover a time to see its sky.</p></div>
-        <div class="inst" id="sunInst"></div>
+        <div class="ibox"><div class="inst" id="sunInst"></div></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="arr">
         <div class="th"><span class="kick">Mac · The notch</span><h3>Three ways to sit in the notch.</h3><p class="sub">Pick a style. When a prayer begins, the notch opens by itself for a moment.</p></div>
-        <div class="inst" id="arrInst"></div>
+        <div class="ibox"><div class="inst" id="arrInst"></div></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="isl">
         <div class="th"><span class="kick">iPhone · The Dynamic Island</span><h3>The same light, around the island.</h3><p class="sub">Pick a style: Detailed, Minimal or Rings.</p></div>
-        <div class="inst" id="islInst"></div>
+        <div class="ibox"><div class="inst" id="islInst"></div></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="niy">
         <div class="th"><span class="kick">Niyyah · Mac and iPhone</span><h3>Write what it’s for. Hold to begin.</h3><p class="sub">Hold the button. It fills with light, and the sun starts to cross.</p></div>
-        <div class="inst" id="niyInst"></div>
+        <div class="ibox"><div class="inst" id="niyInst"></div></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="qib">
         <div class="th"><span class="kick">Qibla · iPhone</span><h3>A drop of glass that leans to Makkah.</h3><p class="sub">Drag to turn. The drop stretches toward the Kaaba and locks in.</p></div>
-        <div class="inst" id="qibInst"></div>
+        <div class="ibox"><div class="inst" id="qibInst"></div></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="tas">
         <div class="th"><span class="kick">Tasbih · iPhone</span><h3>Each tap drops light into the water.</h3><p class="sub">Tap to count 33, 33 and 34 after prayer. The drop button switches to the moon.</p></div>
-        <div class="inst" id="tasInst"></div>
+        <div class="ibox"><div class="inst" id="tasInst"></div></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="snn">
         <div class="th"><span class="kick">Sunnah · iPhone and Mac widget</span><h3>Seven rings for the week. No streaks.</h3><p class="sub">Tap a circle when a prayer is prayed, and today’s ring fills.</p></div>
-        <div class="inst" id="snnInst"></div>
+        <div class="ibox"><div class="inst" id="snnInst"></div></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="wmac">
         <div class="th"><span class="kick">Mac · Widgets</span><h3>The sunnah, on the desktop.</h3><p class="sub">Pick a size. Click a card when it’s prayed.</p></div>
-        <div class="inst" id="wmacInst"></div>
+        <div class="ibox"><div class="inst" id="wmacInst"></div></div>
       </article></div>
       <div class="slot"><article class="tile glass live" data-k="wios">
         <div class="th"><span class="kick">iPhone · Widgets</span><h3>On the Home and Lock Screen.</h3><p class="sub">Pick a size. The prayer and its time left, and the sunnah to tick off.</p></div>
-        <div class="inst" id="wiosInst"></div>
+        <div class="ibox"><div class="inst" id="wiosInst"></div></div>
       </article></div>
     </div>
   </div>
@@ -1960,7 +1973,7 @@ function qiblaColour(c){const S=[[0,0x6E9BFF],[.6,0xA487FF],[.85,0xFF9A8E],[1,0x
 /* Tasbih: the phone's own Tasbih screen, at the card's shape */
 function tasbihCard(host){host.innerHTML=`<div class="tsc"><div class="tsc-ph mph"><section class="scrn p-tas on" aria-label="Tasbih"></section></div></div>`;
   const ph=$('.tsc-ph',host),sec=$('section',host),H=580;
-  const fit=()=>{const r=host.getBoundingClientRect();if(!r.width)return;const k=r.height/H;ph.style.width=(r.width/k)+'px';ph.style.height=H+'px';ph.style.transform=`scale(${k})`};
+  const fit=()=>{const r={width:host.clientWidth,height:host.clientHeight};if(!r.width)return;const k=r.height/H;ph.style.width=(r.width/k)+'px';ph.style.height=H+'px';ph.style.transform=`scale(${k})`};
   new ResizeObserver(fit).observe(host);fit();PV.tasbihScreen(sec,()=>vis.has(host)&&!document.hidden)}
 function qiblaCard(host){
   host.innerHTML=`<div class="qa"><canvas class="qgl"></canvas><div class="qa-h"><small>QIBLA</small><b>Face Makkah</b></div>
@@ -3183,7 +3196,7 @@ function card(host,platform){const mac=platform==='mac',opts=mac?[['small','Smal
     $$('[data-k]',set).forEach(b=>b.onclick=e=>{e.stopPropagation();toggle(b.dataset.k)});
     if(chips){const L=SIZES[v]||[];chips.hidden=!L.length;chips.innerHTML=L.map(x=>`<button type="button" aria-pressed="${x===sz}" data-s="${x}">${x[0].toUpperCase()+x.slice(1)}</button>`).join('');
       $$('button',chips).forEach(b=>b.onclick=e=>{e.stopPropagation();sz=b.dataset.s;build()})}}
-  function fit(){const r=stage.getBoundingClientRect();if(!r.width||!W)return;const room=chips&&!chips.hidden?44:0,k=Math.min((r.width-28)/W,(r.height-28-room)/H,1.25);set._k=k;set.style.transform=`translate(-50%,calc(-50% - ${room/2}px)) scale(${k.toFixed(3)})`;thumb()}
+  function fit(){const r={width:stage.clientWidth,height:stage.clientHeight};if(!r.width||!W)return;const room=chips&&!chips.hidden?44:0,k=Math.min((r.width-28)/W,(r.height-28-room)/H,1.25);set._k=k;set.style.transform=`translate(-50%,calc(-50% - ${room/2}px)) scale(${k.toFixed(3)})`;thumb()}
   const pick=x=>{v=x;if(!mac&&!(SIZES[x]||[]).includes(sz))sz='small';$$('button',seg).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===x));thumb();root.dataset.v=x;msg.innerHTML=CAP[x];build()};
   $$('button',seg).forEach(b=>b.onclick=e=>{e.stopPropagation();pick(b.dataset.v)});
   let lastK=0;new ResizeObserver(()=>{fit();const k=set._k||1;if(Math.abs(k-lastK)>.15){lastK=k;build()}}).observe(host);
@@ -3299,6 +3312,9 @@ if(Q.has('ios'))setTimeout(()=>$('#iphone').scrollIntoView(),300);
 setStyle((()=>{try{return localStorage.getItem('halo.web.style2')}catch(e){}})()||Q.get('style')||'minimal');
 if(Q.get('tab'))setTab(Q.get('tab'));
 if(Q.has('tile'))setTimeout(()=>{const t=$(`.tile[data-k="${Q.get('tile')}"]`);t&&t.scrollIntoView({block:'center'})},400);
+
+/* phones: scale each card's demo to its box */
+(()=>{const fit=b=>b.style.setProperty('--k',(b.clientWidth/parseFloat(getComputedStyle(b).getPropertyValue('--dw'))).toFixed(4));const ro=new ResizeObserver(es=>es.forEach(e=>fit(e.target)));document.querySelectorAll('.ibox').forEach(b=>{fit(b);ro.observe(b)})})();
 </script>
 </body>
 </html>
