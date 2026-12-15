@@ -668,6 +668,8 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 .tiles.sq .arr .ctl .seg button{padding:7px 11px;font-size:12px}
 .tiles.sq .arr .ctl .go{font-size:12.5px;padding:8px 12px}
 .tiles.sq .isc .ctl .msg{flex-basis:100%;font-size:12.5px}
+/* the chips say it: no caption under them */
+.tiles.sq .ctl .msg{display:none}
 .tiles.sq .th h3{font-size:20px;line-height:1.15}
 .tiles.sq .th .sub{font-size:14px;line-height:1.4;color:var(--ink3)}
 .tiles.sq .inst{flex:1;min-height:0;height:auto}
@@ -740,7 +742,7 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 :is(#heroPhone,.mph) .pv{position:absolute;inset:0;overflow:hidden}
 :is(#heroPhone,.mph) .pv>canvas.sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 :is(#heroPhone,.mph) .sheet canvas.sky{z-index:0}
-:is(#heroPhone,.mph) .pscroll{position:absolute;inset:0;overflow:hidden;padding:59px 0 87px}
+:is(#heroPhone,.mph) .pscroll{position:absolute;inset:0;overflow:hidden auto;scrollbar-width:none;overscroll-behavior:contain;padding:59px 0 87px}
 :is(#heroPhone,.mph) .pscroll::-webkit-scrollbar{display:none}
 :is(#heroPhone,.mph) .pcol{display:flex;flex-direction:column;min-height:100%}
 :is(#heroPhone,.mph) .mx{padding-left:20px;padding-right:20px}
@@ -786,7 +788,7 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 :is(#heroPhone,.mph) .tl .r.on{font-weight:600;background:linear-gradient(90deg,color-mix(in oklab,var(--accent) 22%,transparent),color-mix(in oklab,var(--accent) 4%,transparent))}
 :is(#heroPhone,.mph) .tl .r.on .ic{color:var(--accent)}
 :is(#heroPhone,.mph) .tl .r .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 4px var(--accent)}
-:is(#heroPhone,.mph) .foot2{text-align:center;padding:28px 0 30px}
+:is(#heroPhone,.mph) .foot2{text-align:center;padding:16px 0 0;transition:opacity .2s var(--ease)}
 /* Niyyah */
 :is(#heroPhone,.mph) .p-niy .warm2{position:absolute;inset:0;pointer-events:none;opacity:var(--warm,0);
   background:linear-gradient(180deg,#98431A00 0,#98431A1a 30%,#98431A80 70%,#98431A1f 100%)}
@@ -999,8 +1001,9 @@ body.open .copy .styles{opacity:0!important;transition:opacity .3s var(--ease)}
 .mo .mc span{font-weight:500;font-size:9.5px;line-height:1.15;color:#ffffffbf;white-space:nowrap}
 .mo .mc.on span{color:#fff}
 .mo .mc b{font-weight:600;font-size:11px;line-height:1.15;font-variant-numeric:tabular-nums}
-.mo .mlbl{position:absolute;transform:translate(-50%,-50%);font-weight:500;font-size:10px;line-height:1;color:#ffffffcc;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s}
-.mo .mlbl.snap{font-weight:600;color:#fff;padding:3px 8px;border-radius:99px;background:#ffffff1f;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 .5px #ffffff2e}
+.mo .mlbl{position:absolute;transform:translate(-50%,-50%);font-weight:500;font-size:10px;line-height:1;color:#ffffffcc;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s,color .2s;padding:3px 8px;border-radius:99px;background:#ffffff1f;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 .5px #ffffff2e;font-variant-numeric:tabular-nums}
+/* one pill whether the sun is free or snapped to a prayer; snapping only brightens it */
+.mo .mlbl.snap{font-weight:600;color:#fff}
 .mo .mset{display:flex;align-items:flex-start;gap:14px}
 .mo .mfield{flex:1;min-width:0;height:28px;position:relative;display:block}
 .mo .mfield::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:.75px;background:#ffffff2e;transition:background .2s}
@@ -1574,7 +1577,7 @@ function wingsText(){if(!S)return;const a=$('.wings .a',notch),r=$('.wings .left
   const pair=(el,t,b)=>{el.classList.add('pair');el.replaceChildren(Object.assign(document.createElement('b'),{textContent:t}),Object.assign(document.createElement('i'),{textContent:b}))};
   if(s){pair(a,S.cur.k==='sunrise'?'Duha':S.cur.n,S.wing);pair(r,s.text||'Niyyah',HMAC.niyLeft())}
   else{a.classList.remove('pair');r.classList.remove('pair');a.textContent=S.fast?S.fast.label:S.cur.k==='sunrise'?'Duha':S.cur.n;r.textContent=S.wing}}
-const setOpen=o=>{document.body.classList.toggle('open',o);notch.classList.toggle('is-open',o);notch.setAttribute('aria-expanded',o);if(!o&&preview!=null){preview=null;renderHero()}};
+const setOpen=o=>{if(!o&&window.HMAC&&HMAC.st&&(HMAC.st.hov||HMAC.st.goal!=null)){const t=HMAC.st;t.goal=null;t.snapped=null;t.hov=null;t.grab=false}document.body.classList.toggle('open',o);notch.classList.toggle('is-open',o);notch.setAttribute('aria-expanded',o);if(!o&&preview!=null){preview=null;renderHero()}};
 notch.addEventListener('mouseenter',()=>{clearTimeout(hold);setOpen(true);document.body.classList.add('tried')});
 notch.addEventListener('mouseleave',()=>{hold=setTimeout(function shut(){if(window.HMAC&&(HMAC.N.editing||HMAC.N.holding)){hold=setTimeout(shut,400);return}setOpen(false)},250)});
 notch.addEventListener('click',e=>{e.stopPropagation();clearTimeout(hold);setOpen(true);document.body.classList.add('tried')});
@@ -2986,7 +2989,9 @@ function make(host,opt={}){
     const bar=$('.mbar',mo);bar.style.setProperty('--p',(s.p*100).toFixed(2)+'%');bar.style.setProperty('--c',acc);
     const cards=$('.mcards',mo);if(!cards.children.length){cards.innerHTML=EV.map(e=>`<span class="mc" data-k="${e.k}"><i>${sym(e.k)}</i><span>${e.k==='last'?'Last ⅓':e.n}</span><b></b></span>`).join('');
       $$('.mc',cards).forEach(el=>{el.onpointerenter=()=>{const e=EV.find(q=>q.k===el.dataset.k);st.grab=false;st.goal=+(e.k==='last'&&Date.now()>=T.isha?T.nLast:e.t);st.snapped=e.k==='last'?'Last third':e.n;st.hov=el.dataset.k;render()};
-        el.onpointerleave=()=>{if(st.hov===el.dataset.k){st.goal=null;st.snapped=null;st.hov=null;render()}}})}
+        el.onpointerleave=()=>{if(st.hov===el.dataset.k){st.goal=null;st.snapped=null;st.hov=null;render()}}});
+      /* a missed leave (cards redrawn, notch closed under the pointer) must never park the sun on a prayer */
+      document.addEventListener('pointermove',e=>{if(st.hov&&!(e.target.closest&&e.target.closest(`.mc[data-k="${st.hov}"]`))){st.goal=null;st.snapped=null;st.hov=null;render()}},{passive:true})}
     const nw=now(),cs=nowState(new Date(nw)),curK=cs.cur.k==='last'?(nw<T.fajr?'last':null):(nw<cs.end?cs.cur.k:null);
     $$('.mc',cards).forEach(el=>{const e=EV.find(q=>q.k===el.dataset.k);$('b',el).textContent=sfmt(e.k==='last'&&nw>=T.isha?T.nLast:e.t);el.classList.toggle('on',el.dataset.k===curK);el.classList.toggle('hov',el.dataset.k===st.hov);el.style.setProperty('--c',acc)})}
   /* ---- the Niyyah side ---- */
@@ -3049,7 +3054,10 @@ function make(host,opt={}){
     if(st.goal==null&&st.scrub==null){st.vel=0;return false}
     const goal=st.goal??now(),from=st.scrub??now(),over=st.grab?(st.snapped?.04:.06):(st.goal!=null?.14:.2),w=2/over,decay=Math.exp(-w*dt);
     const gap=(from-goal)/1000,push=(st.vel+w*gap)*dt;st.vel=(st.vel-w*push)*decay;const next=goal+(gap+push)*decay*1000;
-    if(st.goal==null&&Math.abs(next-goal)<120e3){st.scrub=null;st.vel=0}else st.scrub=next;return true}
+    if(st.goal==null&&Math.abs(next-goal)<120e3){st.scrub=null;st.vel=0}
+    /* a glide only nears its target; land on it exactly, or a pinned prayer reads a minute early (Asr · 2:11 under a 2:12 card) and the title still shows the prayer before */
+    else if(st.goal!=null&&Math.abs(next-goal)<30e3&&Math.abs(st.vel)<600){st.scrub=goal;st.vel=0}
+    else st.scrub=next;return true}
   let lastT=performance.now()/1000,lastSlow=0;
   TICKS.push(()=>{const open=opt.isOpen?opt.isOpen():true;if(!open||!host.isConnected||document.hidden)return;const time=performance.now()/1000,dt=Math.min(.05,time-lastT);lastT=time;
     if(st.side==='prayer'&&glide()){prayerText();drawGround();drawScene()}
