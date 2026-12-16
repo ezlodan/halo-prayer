@@ -410,7 +410,9 @@ body.ios .phoneWrap{padding-bottom:24px}
 @media (min-width:900px){.phoneWrap{grid-template-columns:auto minmax(0,440px);gap:72px;justify-content:center}.pcopy{text-align:left}}
 :is(#heroPhone,.mph){--sf:ui-rounded,"SF Pro Rounded",-apple-system,system-ui;width:393px;height:852px;border-radius:55px;font-family:var(--sf);color:#fff;-webkit-user-select:none;user-select:none;
   box-shadow:0 0 0 1.5px #3a3a3c,0 0 0 11px #0d0d0e,0 0 0 12.5px #2b2b2d,0 50px 140px -30px color-mix(in oklab,var(--skyBot) 55%,transparent)}
-@media (max-width:440px){:is(#heroPhone,.mph){width:100vw;height:min(852px,calc(100svh - 20px));min-height:720px;border-radius:44px;box-shadow:0 0 0 1px #2b2b2d}.phoneWrap{padding:0 0 40px;width:100vw;margin-inline:calc(50% - 50vw)}.phoneWrap .pcopy{padding:0 20px}}
+@media (max-width:440px){.mph{width:100vw;height:min(852px,calc(100svh - 20px));min-height:720px;border-radius:44px;box-shadow:0 0 0 1px #2b2b2d}}
+:root{--fnd-phone:.45}
+@media (max-width:640px){#heroPhone{zoom:calc(.33 + .4*var(--fnd-phone))}#heroPhone .pscroll{overscroll-behavior:auto}.iphone .phoneWrap{gap:28px;padding:8px 20px 40px}}
 :is(#heroPhone,.mph) button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 :is(#heroPhone,.mph) .screens{position:absolute;inset:0}
 :is(#heroPhone,.mph) .scrn{position:absolute;inset:0;overflow:hidden;background:#000;opacity:0;visibility:hidden;transition:opacity .35s var(--ease),visibility 0s .35s}
@@ -3327,6 +3329,74 @@ if(Q.has('tile'))setTimeout(()=>{const t=$(`.tile[data-k="${Q.get('tile')}"]`);t
 
 /* phones: scale each card's demo to its box */
 (()=>{const fit=b=>b.style.setProperty('--k',(b.clientWidth/parseFloat(getComputedStyle(b).getPropertyValue('--dw'))).toFixed(4));const ro=new ResizeObserver(es=>es.forEach(e=>fit(e.target)));document.querySelectorAll('.ibox').forEach(b=>{fit(b);ro.observe(b)})})();
+</script>
+<!-- ===== Mobile layer: everything below is gated to max-width 640px ===== -->
+<style id="m-layer">
+:root{--fnd-card:.5;--fnd-air:.4}
+@media (max-width:640px){
+  :root{--g:20px;--sec:48px;--cw:calc(240px + 100px*var(--fnd-card))}
+  body{overflow-x:clip}
+  /* hero: the menu bar items the notch covers go */
+  .menubar .l span{display:none}
+  .stage{min-height:0;padding-bottom:var(--sec)}
+  .mac{height:calc(500px + 80px*var(--fnd-air))}
+  .copy{padding:0 var(--g);top:calc(200px + 60px*var(--fnd-air))}
+  .copy h1{font-size:min(30px,7.7vw);line-height:1.06;letter-spacing:-.02em;white-space:nowrap}
+  .copy p{max-width:min(29ch,100%);margin:12px auto 0;font-size:15px;line-height:1.47;text-wrap:balance}
+  .hint{margin-top:20px;font-size:13px}
+  .hint .hv{display:none}.hint .tp{display:inline}
+  .styles{margin-top:12px}
+  .styles .seg button{min-height:44px;padding:0 18px;font-size:14px}
+  .place{margin-top:12px;color:var(--ink3)}
+  .place button{display:inline-block;padding:14px 4px;margin:-14px -4px}
+  /* sections */
+  .sec{padding:var(--sec) var(--g)}
+  .sec-h{gap:12px;margin-bottom:24px}
+  .sec-h h2,.pcopy h2{font-size:30px;line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+  .sec-h p,.pcopy p{font-size:15px;line-height:1.5;max-width:31ch}
+  /* iPhone demo: no scrolling inside it, the page scrolls */
+  .iphone.sec{padding-top:0}
+  .iphone .phoneWrap{gap:28px;padding:0}
+  .pcopy h2{margin-top:12px}
+  .feats{display:none}
+  .phint{margin-top:16px;min-height:0}
+  #heroPhone .pscroll{overflow:hidden!important;touch-action:pan-y}
+  #heroPhone{touch-action:pan-y}
+  /* nine tiles: a horizontal carousel, desktop tile shape scaled up */
+  .tiles.sq{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:var(--cw);gap:12px;
+    overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:var(--g);
+    margin-inline:calc(-1*var(--g));padding:4px var(--g) 8px;scrollbar-width:none}
+  .tiles.sq::-webkit-scrollbar{display:none}
+  .tiles.sq .slot,.tiles.sq .slot:last-child:nth-child(odd){scroll-snap-align:start;grid-column:auto;width:auto;justify-self:stretch}
+  .tiles.sq .slot{display:flex}
+  .tiles.sq .tile.live{aspect-ratio:auto;height:auto;flex:1;padding:12px;border-radius:30px}
+  .tiles.sq .th{flex:1}
+  .tiles.sq .th{gap:6px;padding:8px 8px 12px}
+  .tiles.sq .th .kick{font-size:12.5px;line-height:1.25}
+  .tiles.sq .th h3{font-size:20px;line-height:1.15;letter-spacing:-.01em}
+  .tiles.sq .th .sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.4}
+  .tiles.sq .ibox{border-radius:20px}
+  .tdots{display:flex;justify-content:center;align-items:center;gap:0;margin-top:8px}
+  .tdots button{width:22px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+  .tdots button i{display:block;width:6px;height:6px;border-radius:3px;background:#ffffff40;transition:width .25s var(--ease),background .25s}
+  .tdots button[aria-current=true] i{width:18px;background:#fff}
+  /* Get Halo: the facts table goes */
+  #get .facts{display:none}
+  .qs{gap:16px}
+  .panel{padding:24px;border-radius:28px}
+  .panel .acts .btn{min-height:44px}
+  footer{padding-left:var(--g);padding-right:var(--g)}
+}
+@media (min-width:641px){.tdots{display:none}}
+</style>
+<script>
+(()=>{const row=document.querySelector('.tiles.sq');if(!row)return;const slots=[...row.children];
+const nav=document.createElement('nav');nav.className='tdots';nav.setAttribute('aria-label','Features');
+slots.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`Feature ${i+1} of ${slots.length}`);b.innerHTML='<i></i>';
+  b.onclick=()=>row.scrollTo({left:s.offsetLeft-row.offsetLeft-parseFloat(getComputedStyle(row).scrollPaddingInlineStart||0),behavior:'smooth'});nav.appendChild(b)});
+row.after(nav);const bs=[...nav.children];
+const upd=()=>{const x=row.scrollLeft,w=slots[0].offsetWidth+12;const i=Math.max(0,Math.min(slots.length-1,Math.round(x/w)));bs.forEach((b,j)=>b.setAttribute('aria-current',j===i))};
+row.addEventListener('scroll',()=>requestAnimationFrame(upd),{passive:true});upd()})();
 </script>
 </body>
 </html>
