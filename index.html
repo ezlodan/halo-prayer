@@ -96,6 +96,12 @@ body:not(.open) .spill::before{opacity:.18}
   --w:calc(186px * var(--s)); --h:calc(24px * var(--s)); --wing:calc(58px * var(--s)); --rad:calc(9.5px * var(--s)); --fl:calc(7px * var(--s));
   width:calc(var(--w) + var(--wing) * 2 * var(--wingsOn,0));height:var(--h);
   transition:width .35s var(--ease),height .35s var(--ease)}
+.notch-prompt{position:absolute;z-index:4;top:calc(37px * var(--u) + 12px);left:50%;translate:-50% 0;
+  color:var(--ink4);font:500 11px/1.2 -apple-system,system-ui,sans-serif;letter-spacing:.01em;white-space:nowrap;
+  opacity:.78;transition:opacity .3s var(--ease),visibility .3s;pointer-events:none}
+.notch-prompt .touch{display:none}
+@media (hover:none), (pointer:coarse), (max-width:640px){.notch-prompt .hover{display:none}.notch-prompt .touch{display:inline}}
+body.open .notch-prompt,body.tried .notch-prompt{opacity:0;visibility:hidden}
 .notch .body{position:absolute;inset:0;background:#000;border-radius:0 0 var(--rad) var(--rad);
   transition:border-radius .35s var(--ease),box-shadow .6s var(--ease);
   box-shadow:0 calc(3px*var(--s)) calc(8px*var(--s)) color-mix(in oklab,color-mix(in oklab,var(--accent) 65%,var(--skyBot)) calc(7% + 40% * var(--pulse,0)),transparent)}
@@ -158,6 +164,7 @@ body.open .copy :is(h1,p,.hint,.place){opacity:0!important;transition:opacity .3
 .copy p,.pcopy p{margin-top:16px;font-size:calc(15px + 3px * var(--fnd-voice));color:var(--ink2);opacity:0;animation:in .7s var(--ease) 2s forwards}
 .hint{display:inline-flex;align-items:center;gap:8px;margin-top:22px;font:500 12px/1 -apple-system,system-ui;color:var(--ink3);opacity:0;animation:in .6s var(--ease) 2.3s forwards;transition:opacity .3s}
 .hint kbd{font:inherit;padding:4px 8px;border-radius:6px;box-shadow:inset 0 0 0 .5px #ffffff40}
+.copy>.hint{visibility:hidden;min-height:12px}
 body.tried .copy .hint{opacity:0!important}
 .place{display:inline-block;margin-top:14px;font:500 12px/1 ui-rounded,system-ui;color:var(--ink4);opacity:0;animation:in .6s var(--ease) 2.5s forwards;pointer-events:auto}
 .place button{border:0;background:none;color:var(--ink3);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit;padding:0}
@@ -1218,7 +1225,7 @@ html{scroll-padding-top:76px}
           <div class="rr"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span class="tab" id="clock">Fri 12:55</span></div>
         </div>
 
-        <div class="notch" id="notch" tabindex="0" role="button" aria-label="Halo notch: hover or press Space to open" aria-expanded="false">
+        <div class="notch" id="notch" tabindex="0" role="button" aria-label="Halo prayer times" aria-describedby="notchPrompt" aria-expanded="false">
           <div class="body"></div>
           <svg class="trace" id="trace" preserveAspectRatio="none"><path id="tracePath" pathLength="1"/><path id="traceLine" class="tline" pathLength="1" stroke-dasharray="1 1"/><path class="nline" pathLength="1" stroke-dasharray="1 1"/></svg>
           <i class="tiny" aria-hidden="true"><b></b><s></s></i>
@@ -1229,13 +1236,14 @@ html{scroll-padding-top:76px}
           <div class="wbar"><i><b></b></i><s></s></div>
           <div class="card mhost" id="macCard"></div>
         </div>
+        <div class="notch-prompt" id="notchPrompt"><span class="hover">Hover the notch to open · Press Space to open</span><span class="touch">Tap the notch to open</span></div>
       </div>
     </div>
 
     <div class="copy">
       <h1>Prayer, in the corner<br>of your eye.</h1>
       <p>Halo lives in your MacBook’s notch. Closed, it’s a whisper. Hover, and the sky opens.</p>
-      <div class="hint"><span class="hv">Hover the notch, or press <kbd>Space</kbd></span><span class="tp">Tap the notch to open it</span></div><br>
+      <div class="hint" aria-hidden="true"></div><br>
       <div class="styles r">
         <nav class="seg" aria-label="How the notch looks when it’s closed">
           <span class="thumb"></span>
@@ -1584,7 +1592,7 @@ notch.addEventListener('mouseenter',()=>{clearTimeout(hold);setOpen(true);docume
 notch.addEventListener('mouseleave',()=>{hold=setTimeout(function shut(){if(window.HMAC&&(HMAC.N.editing||HMAC.N.holding)){hold=setTimeout(shut,400);return}setOpen(false)},250)});
 notch.addEventListener('click',e=>{e.stopPropagation();clearTimeout(hold);setOpen(true);document.body.classList.add('tried')});
 document.addEventListener('click',e=>{if(!notch.contains(e.target)&&!(window.HMAC&&HMAC.N.holding))setOpen(false);const hi=$('#heroIsland');if(hi&&!hi.contains(e.target)&&heroIsland&&heroIsland.open&&!e.target.closest('.seg'))heroIsland.set(false)});
-notch.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();setOpen(!notch.classList.contains('is-open'))}});
+notch.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.body.classList.add('tried');setOpen(!notch.classList.contains('is-open'))}});
 addEventListener('keydown',e=>{
   if(focused) return;
   const free=e.target===document.body||e.target===notch||e.target.id==='heroIsland';
@@ -3334,7 +3342,7 @@ if(Q.has('tile'))setTimeout(()=>{const t=$(`.tile[data-k="${Q.get('tile')}"]`);t
 <style id="m-layer">
 :root{--fnd-card:.5;--fnd-air:.4}
 @media (max-width:640px){
-  :root{--g:20px;--sec:48px;--cw:calc(240px + 100px*var(--fnd-card))}
+  :root{--g:20px;--sec:48px;--cw:calc(240px + 100px*var(--fnd-card));--carousel-center:calc((100vw - var(--cw))/2)}
   body{overflow-x:clip}
   /* hero: the menu bar items the notch covers go */
   .menubar .l span{display:none}
@@ -3364,10 +3372,10 @@ if(Q.has('tile'))setTimeout(()=>{const t=$(`.tile[data-k="${Q.get('tile')}"]`);t
   #heroPhone{touch-action:pan-y}
   /* nine tiles: a horizontal carousel, desktop tile shape scaled up */
   .tiles.sq{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:var(--cw);gap:12px;
-    overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:var(--g);
-    margin-inline:calc(-1*var(--g));padding:4px var(--g) 8px;scrollbar-width:none}
+    overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:var(--carousel-center);
+    margin-inline:calc(-1*var(--g));padding:4px var(--carousel-center) 8px;scrollbar-width:none}
   .tiles.sq::-webkit-scrollbar{display:none}
-  .tiles.sq .slot,.tiles.sq .slot:last-child:nth-child(odd){scroll-snap-align:start;grid-column:auto;width:auto;justify-self:stretch}
+  .tiles.sq .slot,.tiles.sq .slot:last-child:nth-child(odd){scroll-snap-align:center;grid-column:auto;width:auto;justify-self:stretch}
   .tiles.sq .slot{display:flex}
   .tiles.sq .tile.live{aspect-ratio:auto;height:auto;flex:1;padding:12px;border-radius:30px}
   .tiles.sq .th{flex:1}
@@ -3393,7 +3401,7 @@ if(Q.has('tile'))setTimeout(()=>{const t=$(`.tile[data-k="${Q.get('tile')}"]`);t
 (()=>{const row=document.querySelector('.tiles.sq');if(!row)return;const slots=[...row.children];
 const nav=document.createElement('nav');nav.className='tdots';nav.setAttribute('aria-label','Features');
 slots.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`Feature ${i+1} of ${slots.length}`);b.innerHTML='<i></i>';
-  b.onclick=()=>row.scrollTo({left:s.offsetLeft-row.offsetLeft-parseFloat(getComputedStyle(row).scrollPaddingInlineStart||0),behavior:'smooth'});nav.appendChild(b)});
+  b.onclick=()=>row.scrollTo({left:s.offsetLeft-row.offsetLeft-(row.clientWidth-s.offsetWidth)/2,behavior:'smooth'});nav.appendChild(b)});
 row.after(nav);const bs=[...nav.children];
 const upd=()=>{const x=row.scrollLeft,w=slots[0].offsetWidth+12;const i=Math.max(0,Math.min(slots.length-1,Math.round(x/w)));bs.forEach((b,j)=>b.setAttribute('aria-current',j===i))};
 row.addEventListener('scroll',()=>requestAnimationFrame(upd),{passive:true});upd()})();
