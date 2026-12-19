@@ -345,11 +345,13 @@ final class NotchController {
     }
 
     /// A fullscreen space: some other app's normal window covers the whole screen below the
-    /// notch band, and the desktop wallpaper isn't on screen (it is on every ordinary desktop,
-    /// even behind a zoomed window).
+    /// notch band, and Finder's desktop window isn't on screen. Finder's desktop is on every
+    /// ordinary desktop, even behind a zoomed window, and absent on fullscreen spaces. (The
+    /// wallpaper is no tell: on macOS 27 WindowManager keeps it on screen on fullscreen spaces
+    /// too.) Owner names need no Screen Recording permission; window titles would.
     private static func fullScreenAppIsUp(on screen: NSScreen?) -> Bool {
         guard let screen,
-              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
                 as? [[String: Any]] else { return false }
         let me = ProcessInfo.processInfo.processIdentifier
         let f = screen.frame, inset = screen.safeAreaInsets.top
@@ -359,9 +361,9 @@ final class NotchController {
         var covered = false
         for w in list {
             let owner = w[kCGWindowOwnerName as String] as? String ?? ""
-            let name = w[kCGWindowName as String] as? String ?? ""
-            if owner == "Dock", name.hasPrefix("Wallpaper") { return false }
-            guard (w[kCGWindowLayer as String] as? Int) == 0,
+            let layer = w[kCGWindowLayer as String] as? Int ?? 0
+            if owner == "Finder", layer < 0 { return false }
+            guard layer == 0,
                   (w[kCGWindowOwnerPID as String] as? Int32) != me,
                   let b = w[kCGWindowBounds as String] as? [String: CGFloat],
                   let x = b["X"], let y = b["Y"], let width = b["Width"], let height = b["Height"] else { continue }
@@ -620,7 +622,7 @@ final class NotchController {
 
     /// True while any app shows a menu on screen (menus live at the pop-up menu window level).
     private static var isMenuOpen: Bool {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
                 as? [[String: Any]] else { return false }
         let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
         return list.contains { ($0[kCGWindowLayer as String] as? Int) == menuLevel }
