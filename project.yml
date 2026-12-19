@@ -6,13 +6,14 @@ options:
   deploymentTarget: { macOS: "14.0" }
 packages:
   adhan-swift: { url: https://github.com/batoulapps/adhan-swift.git, from: 1.4.0 }
+  Sparkle: { url: https://github.com/sparkle-project/Sparkle, from: 2.6.0 }
 settings:
   base:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_IDENTITY: Apple Development
-    MARKETING_VERSION: 0.1.0
-    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.2.0
+    CURRENT_PROJECT_VERSION: 2
     HALO_APP_GROUP: $(DEVELOPMENT_TEAM).com.weeklybuild.halo
 targets:
   Halo:
@@ -29,6 +30,7 @@ targets:
       ENABLE_APP_SANDBOX: NO
     dependencies:
       - { package: adhan-swift, product: Adhan }
+      - { package: Sparkle, product: Sparkle }
       - target: HaloWidget
   HaloWidget:
     type: app-extension
