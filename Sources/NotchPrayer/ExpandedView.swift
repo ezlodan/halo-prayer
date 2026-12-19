@@ -113,7 +113,7 @@ struct ExpandedView: View {
     }
 
     private func hero(high: Bool) -> some View {
-        let t = scrub.time ?? store.now
+        let t = scrub.goal ?? scrub.time ?? store.now
         let window = store.window(at: t)
         let accent = palette.accentColor
         let title: String = {
@@ -142,14 +142,15 @@ struct ExpandedView: View {
                     .contentTransition(.numericText())
             }
             .animation(Motion.standard, value: title)
-            // The minutes and "has begun" ease over; while the sun is moving they just keep up.
-            .animation(Motion.standard, value: scrub.time == nil ? trailing(t, window: window) : "")
+            // The minutes and "has begun" ease over, also when a card is hovered; only while the
+            // sun is dragged by hand do they just keep up.
+            .animation(Motion.standard, value: scrub.isDragging ? "" : trailing(t, window: window))
 
             // Always the prayer's progress, as before. While a prayer card is hovered it shows the
             // way to that prayer (or since it) instead.
             let span = journey(to: scrub.pinned)
             GlowBar(progress: span?.fill ?? window?.progress(at: t) ?? 0, color: palette.light(for: window), height: 3,
-                    trackOpacity: 0.16, animated: !scrub.isActive && scrub.time == nil)
+                    trackOpacity: 0.16, animated: !scrub.isDragging)
                 .opacity(span?.past == true ? 0.45 : 1)
                 .animation(Motion.quick, value: span?.past == true)
         }

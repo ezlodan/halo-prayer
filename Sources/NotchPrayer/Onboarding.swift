@@ -744,9 +744,9 @@ private struct SetupCard: View {
                 .onAppear { withAnimation(Motion.slow.repeatForever(autoreverses: true)) { nudge = true } }
             }
             VStack(alignment: .leading, spacing: 9) {
-                menuRow("paintpalette", "Style and Skyline", "How the notch looks, and which city stands in it.")
-                menuRow("bell", "Reminders and Sound", "A soft signal before a prayer's time ends.")
-                menuRow("location", "Location and Method", "Change city, calculation method or Asr.")
+                menuRow("location", "Prayer Times", "Your location, calculation method and Asr.")
+                menuRow("paintpalette", "Style", "How the notch looks, and which city stands in it.")
+                menuRow("switch.2", "Options", "Reminders, sound, full screen and open at login.")
             }
             .padding(.top, 14)
             Label("Hover the notch anytime. Slide along the sun's path to see the whole day.",
