@@ -53,6 +53,15 @@ targets:
     settings: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual }
     dependencies:
       - { package: adhan-swift, product: Adhan }
+  RenderIcon:
+    type: tool
+    platform: macOS
+    sources:
+      - Tools/RenderIcon
+      - Sources/Shared
+    settings: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual }
+    dependencies:
+      - { package: adhan-swift, product: Adhan }
   ExportSkylines:
     type: tool
     platform: macOS
@@ -66,3 +75,4 @@ schemes:
   Halo: { build: { targets: { Halo: all } } }
   RenderWidgets: { build: { targets: { RenderWidgets: all } } }
   ExportSkylines: { build: { targets: { ExportSkylines: all } } }
+  RenderIcon: { build: { targets: { RenderIcon: all } } }
