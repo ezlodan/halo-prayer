@@ -60,8 +60,6 @@ struct SkylineDrawing {
     var bodies: [CGRect] = []
     /// Where a river runs through, under the bridges.
     var water: [ClosedRange<CGFloat>] = []
-    /// The landmarks alone, so night can catch their edges.
-    var landmarks = Path()
 
     mutating func box(_ x: CGFloat, _ ground: CGFloat, w: CGFloat, h: CGFloat, windows: Bool = true) {
         let r = CGRect(x: x - w / 2, y: ground - h, width: w, height: h + 2)
@@ -146,7 +144,6 @@ enum CitySkyline {
         }
         streets(&d, rng: &rng, width: w, ground: g, dense: city?.dense ?? true, around: plots)
         d.path = d.path.union(sights).union(mosques)
-        d.landmarks = sights
         return d
     }
 
