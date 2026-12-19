@@ -307,6 +307,71 @@ final class NotchController {
             .store(in: &bag)
 
         setPollRate(fast: false)
+
+        // Leaving .fullScreenAuxiliary off isn't enough on its own: macOS can still keep a
+        // join-all-spaces panel this high over a fullscreen app (seen on macOS 27, where the
+        // closed progress line showed in the black strip). So Halo also checks for itself.
+        let ws = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkFullScreenSoon() }
+            }
+        }
+        checkFullScreenSoon()
+    }
+
+    /// True while a fullscreen app fills the notch's screen and Halo should step aside.
+    private var fullScreenAway = false
+    private var fullScreenWork: DispatchWorkItem?
+
+    /// Checks now and again once the space-switch animation has settled.
+    private func checkFullScreenSoon() {
+        refreshFullScreen()
+        fullScreenWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.refreshFullScreen() } }
+        fullScreenWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: w)
+    }
+
+    private func refreshFullScreen() {
+        guard let panel else { return }
+        let away = !NotchPanel.showsInFullScreen && Self.fullScreenAppIsUp(on: targetScreen())
+        guard away != fullScreenAway else { return }
+        fullScreenAway = away
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.2
+            panel.animator().alphaValue = away ? 0 : 1
+        }
+    }
+
+    /// A fullscreen space: some other app's normal window covers the whole screen below the
+    /// notch band, and Finder's desktop window isn't on screen. Finder's desktop is on every
+    /// ordinary desktop, even behind a zoomed window, and absent on fullscreen spaces. (The
+    /// wallpaper is no tell: on macOS 27 WindowManager keeps it on screen on fullscreen spaces
+    /// too.) Owner names need no Screen Recording permission; window titles would.
+    private static func fullScreenAppIsUp(on screen: NSScreen?) -> Bool {
+        guard let screen,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
+                as? [[String: Any]] else { return false }
+        let me = ProcessInfo.processInfo.processIdentifier
+        let f = screen.frame, inset = screen.safeAreaInsets.top
+        // CG window bounds are top-left based on the primary display.
+        let primaryTop = NSScreen.screens.first?.frame.maxY ?? f.maxY
+        let top = primaryTop - f.maxY
+        var covered = false
+        for w in list {
+            let owner = w[kCGWindowOwnerName as String] as? String ?? ""
+            let layer = w[kCGWindowLayer as String] as? Int ?? 0
+            if owner == "Finder", layer < 0 { return false }
+            guard layer == 0,
+                  (w[kCGWindowOwnerPID as String] as? Int32) != me,
+                  let b = w[kCGWindowBounds as String] as? [String: CGFloat],
+                  let x = b["X"], let y = b["Y"], let width = b["Width"], let height = b["Height"] else { continue }
+            if abs(x - f.minX) < 2, width >= f.width - 2, y <= top + inset + 2, y + height >= top + f.height - 2 {
+                covered = true
+            }
+        }
+        return covered
     }
 
     private func installHost() {
@@ -557,14 +622,14 @@ final class NotchController {
 
     /// True while any app shows a menu on screen (menus live at the pop-up menu window level).
     private static var isMenuOpen: Bool {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
                 as? [[String: Any]] else { return false }
         let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
         return list.contains { ($0[kCGWindowLayer as String] as? Int) == menuLevel }
     }
 
     /// False while a fullscreen app has the screen: the panel stays off those spaces.
-    private var isOnScreen: Bool { panel?.isOnActiveSpace ?? false }
+    private var isOnScreen: Bool { (panel?.isOnActiveSpace ?? false) && !fullScreenAway }
 
     private func trackPointer() {
         // A fullscreen app is in front: the notch is away, so the pointer at the top of the
@@ -647,6 +712,7 @@ final class NotchController {
     func applySpaces() {
         panel?.applySpaces()
         panel?.orderFrontRegardless()
+        checkFullScreenSoon()
     }
 
     private func syncMouseEvents() {
