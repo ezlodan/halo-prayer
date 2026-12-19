@@ -187,7 +187,9 @@ final class ScrubModel: ObservableObject {
             snap = pinned
         }
 
-        let g = grabbed ? nil : target
+        // Gliding home after a card is left counts too: the text goes straight back to now
+        // instead of passing through every prayer on the way.
+        let g = grabbed ? nil : (target ?? (time != nil ? store.now : nil))
         if goal != g { goal = g }
         let active = target != nil
         if isActive != active {
