@@ -2,23 +2,41 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Halo</string>
-    <key>CFBundleDisplayName</key><string>Halo Prayer</string>
-    <key>CFBundleIdentifier</key><string>com.weeklybuild.notchprayer</string>
-    <key>CFBundleExecutable</key><string>NotchPrayer</string>
-    <key>CFBundleIconFile</key><string>AppIcon</string>
-    <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.2.0</string>
-    <key>CFBundleVersion</key><string>2</string>
-    <key>LSMinimumSystemVersion</key><string>14.0</string>
-    <key>LSUIElement</key><true/>
-    <key>NSHighResolutionCapable</key><true/>
-    <key>NSLocationUsageDescription</key><string>Halo uses your location to calculate accurate prayer times.</string>
-    <key>NSLocationWhenInUseUsageDescription</key><string>Halo uses your location to calculate accurate prayer times.</string>
-    <key>SUFeedURL</key><string>https://raw.githubusercontent.com/ezlodan/halo-prayer/main/appcast.xml</string>
-    <key>SUPublicEDKey</key><string>SPARKLE_PUBLIC_KEY</string>
-    <key>SUEnableAutomaticChecks</key><true/>
-    <key>SUScheduledCheckInterval</key><integer>86400</integer>
-    <key>HaloAppGroup</key><string>$(HALO_APP_GROUP)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Halo Prayer</string>
+	<key>CFBundleExecutable</key>
+	<string>NotchPrayer</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.weeklybuild.notchprayer</string>
+	<key>CFBundleName</key>
+	<string>Halo</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.2.0</string>
+	<key>CFBundleVersion</key>
+	<string>3</string>
+	<key>HaloAppGroup</key>
+	<string>$(HALO_APP_GROUP)</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocationUsageDescription</key>
+	<string>Halo uses your location to calculate accurate prayer times.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Halo uses your location to calculate accurate prayer times.</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/ezlodan/halo-prayer/main/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>ioP+XnsRj/R9ySBVHKvVWkcy2CgHrA3UGAY/ehkT4v4=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>

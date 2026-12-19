@@ -13,7 +13,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_IDENTITY: Apple Development
     MARKETING_VERSION: 0.2.0
-    CURRENT_PROJECT_VERSION: 2
+    CURRENT_PROJECT_VERSION: 3
     HALO_APP_GROUP: $(DEVELOPMENT_TEAM).com.weeklybuild.halo
 targets:
   Halo:
@@ -71,8 +71,18 @@ targets:
     settings: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual }
     dependencies:
       - { package: adhan-swift, product: Adhan }
+  RenderSkylines:
+    type: tool
+    platform: macOS
+    sources:
+      - Tools/RenderSkylines
+      - Sources/Shared
+    settings: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual }
+    dependencies:
+      - { package: adhan-swift, product: Adhan }
 schemes:
   Halo: { build: { targets: { Halo: all } } }
   RenderWidgets: { build: { targets: { RenderWidgets: all } } }
   ExportSkylines: { build: { targets: { ExportSkylines: all } } }
   RenderIcon: { build: { targets: { RenderIcon: all } } }
+  RenderSkylines: { build: { targets: { RenderSkylines: all } } }
