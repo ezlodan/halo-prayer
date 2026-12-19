@@ -3,20 +3,15 @@
 import AppKit
 import SwiftUI
 
-/// Dusk deepening into night: the sky of the open notch just after Maghrib.
-let palette = Palette.blend([(.maghrib, 0.45), (.deepNight, 0.55)])
-/// The ring: the Maghrib glow, warm orange, lighter at the top where the light catches it.
+/// Just after Maghrib: the open notch's own sky, its glow still warm on the horizon.
+let palette = Palette.blend([(.maghrib, 0.75), (.isha, 0.25)])
+/// The ring is lit the way the notch's progress line is: the Maghrib glow, a little more orange.
 let orange = Palette.maghrib.glow.mix(RGB(0xFF8A3D), 0.35)
-let ringGradient = LinearGradient(colors: [orange.mix(RGB(0xFFD9A8), 0.45).color, orange.color,
-                                           orange.mix(RGB(0xE0552A), 0.4).color],
-                                  startPoint: .top, endPoint: .bottom)
 
-/// An ordinary city for the icon: towers of mixed heights, a mosque off to one side, nothing
-/// mirrored. Built from the same pieces as every city skyline in the app.
-let iconCity = City("halo-icon", "Halo", .northAmerica, 0, 0, dense: true, mosques: true, [
-    .tower(0.6, 10, 40, spire: 7), .stepped(0.71, [(14, 26), (9, 33)]), .mosque(0.27, minarets: [-21, 17], 30),
-    .bullet(0.84, 30, 8), .tower(0.47, 8, 27, slant: 4), .tower(0.12, 9, 22), .tower(0.93, 7, 19),
-    .tower(0.39, 6, 21),
+/// Chicago, the way the app draws it: Willis rising into the ring, Trump and the Hancock to its
+/// right, Aon to its left, over low streets. Only the landmarks stand tall, so it stays clean.
+let iconCity = City("chicago-icon", "Chicago", .northAmerica, 41.88, -87.63, dense: false, mosques: true, [
+    .willis(0.56), .trump(0.7), .hancock(0.84), .aon(0.36),
 ])
 
 struct HaloIcon: View {
@@ -25,18 +20,21 @@ struct HaloIcon: View {
         ZStack {
             ZStack {
                 SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: false, highContrast: false, still: true)
-                // The ring, dead centre of the tile: one gradient stroke and its own soft bloom.
-                ZStack {
-                    Circle().stroke(ringGradient, lineWidth: 44).blur(radius: 34).opacity(0.6)
-                    Circle().stroke(ringGradient, lineWidth: 30)
-                }
-                .frame(width: 500, height: 500)
+                // The ring, dead centre of the tile, drawn like the app's GlowBar: a gradient
+                // line from 60% to full colour, a tight glow and a wide soft bloom.
+                Circle()
+                    .stroke(LinearGradient(colors: [orange.mix(RGB(0xFFE4C4), 0.45).color, orange.color,
+                                                    orange.mix(RGB(0xE0552A), 0.3).color],
+                                           startPoint: .top, endPoint: .bottom), lineWidth: 24)
+                    .shadow(color: orange.color.opacity(0.8), radius: 16)
+                    .shadow(color: orange.color.opacity(0.45), radius: 52)
+                    .frame(width: 500, height: 500)
                 // The city, standing in front of the ring's lowest part.
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     Landscape(palette: palette, seed: 7, horizon: 185, city: iconCity)
-                        .frame(width: 824 / 2.6, height: 210)
-                        .scaleEffect(2.6, anchor: .bottom)
+                        .frame(width: 824 / 3, height: 210)
+                        .scaleEffect(3, anchor: .bottom)
                         .frame(width: 824, height: 546, alignment: .bottom)
                 }
             }
