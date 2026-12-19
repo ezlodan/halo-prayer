@@ -305,3 +305,29 @@ struct NotchTrace: Shape {
         return p
     }
 }
+
+/// Closed, on a Mac without a notch: no black shape over the menu bar, only a short line of light
+/// along the screen's top edge that fills as the prayer passes. Push the pointer to the top
+/// edge over it to open Halo.
+struct FlatLineView: View {
+    @EnvironmentObject var store: PrayerStore
+    @EnvironmentObject var niyyah: NiyyahModel
+    let palette: Palette
+
+    static let width: CGFloat = 132
+
+    var body: some View {
+        let window = store.window(at: store.now)
+        VStack(spacing: 3) {
+            GlowBar(progress: window?.progress(at: store.now) ?? 0, color: palette.light(for: window),
+                    height: 2, trackOpacity: 0.22, drop: 1.5, bloom: 0.6, pulse: store.pulse)
+            if let progress = niyyah.progress(at: store.now) {
+                CandleBar(progress: progress, drop: 1.5, pulse: niyyah.pulse).transition(.opacity)
+            }
+        }
+        .frame(width: Self.width)
+        .padding(.top, 1)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(false)
+    }
+}

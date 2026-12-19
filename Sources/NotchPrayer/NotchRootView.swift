@@ -107,7 +107,9 @@ struct NotchRootView: View {
             // outside the hardware notch and glow past its outline, so a clip to the notch shape
             // would cut them away.
             ZStack(alignment: .top) {
-                if !expanded {
+                if !expanded && !state.hasNotch {
+                    FlatLineView(palette: palette).transition(Motion.collapsedLayer)
+                } else if !expanded {
                     switch state.closedStyle {
                     case .detailed: CollapsedView(palette: palette).transition(Motion.collapsedLayer)
                     case .minimal: MinimalCollapsedView(palette: palette).transition(Motion.collapsedLayer)

@@ -94,7 +94,8 @@ final class NotchState: ObservableObject {
     }
 
     /// Minimal and Tiny leave the hardware notch as it is and only add a line of light.
-    var isBare: Bool { closedStyle != .detailed }
+    /// Without a hardware notch nothing black is drawn over the menu bar: only a line of light.
+    var isBare: Bool { closedStyle != .detailed || !hasNotch }
 }
 
 /// The time the sun is showing. Hover the arc (or the sun) to pick it up; it then follows the
@@ -492,7 +493,8 @@ final class NotchController {
     func reposition() {
         guard let panel, let screen = targetScreen() else { return }
         let f = screen.frame
-        if screen.safeAreaInsets.top > 0,
+        // `--no-notch` shows what a Mac without a notch gets.
+        if screen.safeAreaInsets.top > 0, !ProcessInfo.processInfo.arguments.contains("--no-notch"),
            let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             state.notchSize = CGSize(width: f.width - left.width - right.width, height: screen.safeAreaInsets.top)
             state.hasNotch = true
@@ -530,6 +532,12 @@ final class NotchController {
                           height: size.height + pad + 1)
         }
         let n = state.notchSize
+        // No notch: only the screen's top edge over the line, like a hot corner, so the menu bar
+        // under it still works.
+        if !state.hasNotch {
+            let w = FlatLineView.width + 24
+            return NSRect(x: screenFrame.midX - w / 2, y: screenFrame.maxY - 3, width: w, height: 4)
+        }
         return NSRect(x: screenFrame.midX - n.width / 2,
                       y: screenFrame.maxY - n.height,
                       width: n.width,
