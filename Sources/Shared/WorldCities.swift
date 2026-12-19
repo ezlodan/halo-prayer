@@ -16,7 +16,7 @@ extension City {
         City("abuDhabi", "Abu Dhabi", .middleEast, 24.45, 54.38, mosques: true, [.grandMosque(0.4), .etihad(0.64), .tower(0.76, 8, 34, spire: 8), .palms(0.2)]),
         City("amman", "Amman", .middleEast, 31.95, 35.93, [.herculesColumns(0.42), .tower(0.65, 8, 36, slant: 4), .tower(0.7, 7, 30), .mosque(0.82, hall: 24, dome: 7, minarets: [-15, 15], 30)]),
         City("baghdad", "Baghdad", .middleEast, 33.31, 44.37, dense: true, [.splitDome(0.46), .podTower(0.64, 36, pod: 9), .mosque(0.26, hall: 28, dome: 7, minarets: [-17, 17], 34, onion: true), .palms(0.77, [16, 20])]),
-        City("beirut", "Beirut", .middleEast, 33.89, 35.50, mosques: true, [.mosque(0.44, hall: 38, dome: 9, minarets: [-24, -18, 18, 24], 42), .seaArch(0.68), .tower(0.27, 8, 32), .tower(0.83, 7, 26), .mountain(0.5, snow: 27, [(-230, -1), (-190, 14), (-150, 22), (-110, 20), (-70, 28), (-30, 32), (10, 29), (50, 33), (90, 26), (130, 30), (170, 20), (230, -1)])]),
+        City("beirut", "Beirut", .middleEast, 33.89, 35.50, mosques: true, [.mosque(0.44, hall: 38, dome: 9, minarets: [-24, -18, 18, 24], 42), .seaArch(0.68), .tower(0.27, 8, 32), .tower(0.83, 7, 26), .mountain(0.5, snow: 31, [(-230, -1), (-190, 14), (-150, 22), (-110, 20), (-70, 28), (-30, 32), (10, 29), (50, 33), (90, 26), (130, 30), (170, 20), (230, -1)])]),
         City("damascus", "Damascus", .middleEast, 33.51, 36.29, mosques: true, [.umayyad(0.5), .mountain(0.84, [(-60, -1), (-30, 12), (-8, 22), (14, 18), (34, 24), (60, -1)]), .tower(0.3, 7, 20)]),
         City("doha", "Doha", .middleEast, 25.29, 51.53, dense: true, [.islamicMuseum(0.4), .hourglass(0.62), .bullet(0.55, 40, 9, spire: 7), .tower(0.69, 7, 34, slant: 5), .palms(0.24, [15, 19])]),
         City("dubai", "Dubai", .middleEast, 25.20, 55.27, dense: true, [.burjKhalifa(0.5), .burjAlArab(0.24), .museumRing(0.74), .emiratesTowers(0.625), .palms(0.35, [15, 19])]),
@@ -29,7 +29,7 @@ extension City {
         City("manama", "Manama", .middleEast, 26.23, 50.58, dense: true, [.twinSails(0.47), .ifc(0.6, 40), .ifc(0.64, 40), .mosque(0.28, hall: 30, dome: 9, minarets: [-18, 18], 30), .palms(0.78)]),
         City("muscat", "Muscat", .middleEast, 23.59, 58.41, mosques: true, [.mosque(0.5, hall: 34, dome: 9, minarets: [-30, -22, 22], 34, onion: true), .fort(0.27), .mountain(0.82, [(-52, -1), (-30, 16), (-16, 12), (0, 26), (14, 18), (28, 23), (52, -1)])]),
         City("riyadh", "Riyadh", .middleEast, 24.71, 46.68, dense: true, [.kingdomCentre(0.44), .faisaliah(0.6), .pifTower(0.74), .majdoul(0.83), .fort(0.24)]),
-        City("tehran", "Tehran", .middleEast, 35.69, 51.39, dense: true, [.azadi(0.44), .podTower(0.61, 42, pod: 10, tip: 59), .mountain(0.82, snow: 25, [(-60, -1), (-34, 16), (-12, 33), (2, 27), (20, 34), (40, 14), (60, -1)]), .tower(0.3, 8, 24)]),
+        City("tehran", "Tehran", .middleEast, 35.69, 51.39, dense: true, [.azadi(0.44), .podTower(0.61, 42, pod: 10, tip: 59), .mountain(0.82, snow: 30, [(-60, -1), (-34, 16), (-12, 33), (2, 27), (20, 34), (40, 14), (60, -1)]), .tower(0.3, 8, 24)]),
     ]
 
     private static let africa: [City] = [
@@ -41,7 +41,7 @@ extension City {
         City("dakar", "Dakar", .africa, 14.72, -17.47, mosques: true, [.mosque(0.44, hall: 30, dome: 7, minarets: [-19, 19], 40), .lighthouse(0.68), .palms(0.26)]),
         City("johannesburg", "Johannesburg", .africa, -26.20, 28.05, dense: true, [.johannesburg(0.44), .cylinder(0.58, 11, 36), .tower(0.36, 10, 38), .podTower(0.7, 40, pod: 8)]),
         City("lagos", "Lagos", .africa, 6.50, 3.38, dense: true, [.theatre(0.38), .stays(0.64, mast: 40, reach: 36), .tower(0.26, 9, 34), .palms(0.83, [15, 19])]),
-        City("marrakesh", "Marrakesh", .africa, 31.63, -8.00, mosques: true, [.squareMinaret(0.46, 37, 8), .palms(0.6, [17, 22, 18, 14]), .cityWall(0.3), .mountain(0.82, snow: 21, [(-56, -1), (-30, 14), (-14, 25), (0, 19), (16, 28), (34, 13), (56, -1)])]),
+        City("marrakesh", "Marrakesh", .africa, 31.63, -8.00, mosques: true, [.squareMinaret(0.46, 37, 8), .palms(0.6, [17, 22, 18, 14]), .cityWall(0.3), .mountain(0.82, snow: 25, [(-56, -1), (-30, 14), (-14, 25), (0, 19), (16, 28), (34, 13), (56, -1)])]),
         City("nairobi", "Nairobi", .africa, -1.29, 36.82, dense: true, [.kicc(0.46), .stepped(0.59, [(11, 34), (6, 41)], spire: 6), .acacias(0.28), .tower(0.67, 8, 38), .acacias(0.8)]),
         City("tunis", "Tunis", .africa, 36.81, 10.18, mosques: true, [.squareMinaret(0.46, 30, 7), .customHouse(0.63), .houses(0.28, [9, 12, 10, 8]), .palms(0.78)]),
     ]
@@ -69,7 +69,7 @@ extension City {
         City("shanghai", "Shanghai", .asia, 31.23, 121.47, dense: true, [.orientalPearl(0.4), .twisted(0.6), .bottleOpener(0.53), .stepped(0.67, [(10, 28), (8, 36), (5, 41)], spire: 7), .chedi(0.24)]),
         City("singapore", "Singapore", .asia, 1.29, 103.85, dense: true, [.marinaBay(0.46), .supertrees(0.62), .wheel(0.3, 14), .tower(0.72, 8, 36), .tower(0.77, 8, 40)]),
         City("taipei", "Taipei", .asia, 25.03, 121.56, dense: true, [.taipei101(0.46), .heavenlyGate(0.64), .wheel(0.3, 11)]),
-        City("tokyo", "Tokyo", .asia, 35.68, 139.76, dense: true, [.tokyoTower(0.42), .skytree(0.62), .pagoda(0.3), .tower(0.53, 10, 30), .wheel(0.74, 11), .mountain(0.87, snow: 13, [(-40, -1), (-26, 7), (-14, 15), (-5, 20), (-2, 21), (2, 21), (5, 20), (14, 15), (26, 7), (40, -1)])]),
+        City("tokyo", "Tokyo", .asia, 35.68, 139.76, dense: true, [.tokyoTower(0.42), .skytree(0.62), .pagoda(0.3), .tower(0.53, 10, 30), .wheel(0.74, 11), .mountain(0.87, snow: 16, [(-40, -1), (-26, 7), (-14, 15), (-5, 20), (-2, 21), (2, 21), (5, 20), (14, 15), (26, 7), (40, -1)])]),
     ]
 
     private static let europe: [City] = [
@@ -111,7 +111,7 @@ extension City {
         City("houston", "Houston", .northAmerica, 29.76, -95.37, dense: true, [.gabled(0.46), .tower(0.38, 10, 45), .obelisk(0.68, 42, 4.6), .tower(0.55, 9, 40, slant: 3), .tower(0.3, 8, 34), .stepped(0.61, [(10, 30), (7, 38)]), .tower(0.24, 9, 30)]),
         City("lasVegas", "Las Vegas", .northAmerica, 36.17, -115.14, [.stratosphere(0.5), .glassPyramid(0.35), .wheel(0.65, 15), .palms(0.22), .tower(0.76, 12, 28), .mountain(0.5, [(-230, -1), (-190, 10), (-150, 18), (-110, 14), (-70, 22), (-40, 27), (-10, 24), (30, 30), (70, 22), (110, 18), (150, 24), (190, 12), (230, -1)])]),
         City("losAngeles", "Los Angeles", .northAmerica, 34.05, -118.24, dense: true, [.laCityHall(0.4), .usBank(0.53), .sail(0.6, 42), .observatory(0.73), .palms(0.28), .mountain(0.5, [(-220, -1), (-180, 12), (-140, 20), (-110, 16), (-70, 26), (-40, 22), (-10, 30), (20, 24), (60, 28), (100, 18), (140, 24), (180, 14), (220, -1)])]),
-        City("mexicoCity", "Mexico City", .northAmerica, 19.43, -99.13, dense: true, [.victoryColumn(0.44), .stepped(0.56, [(11, 24), (8, 34), (5, 40)], spire: 11), .cathedralTwin(0.3), .tower(0.65, 8, 38, slant: 5), .mountain(0.62, snow: 17, [(-50, -1), (-36, 10), (-22, 19), (-12, 21), (0, 20), (10, 22), (22, 19), (36, 10), (50, -1)]), .mountain(0.82, snow: 21, [(-34, -1), (-20, 14), (-8, 24), (-3, 27), (3, 27), (8, 24), (20, 14), (34, -1)])]),
+        City("mexicoCity", "Mexico City", .northAmerica, 19.43, -99.13, dense: true, [.victoryColumn(0.44), .stepped(0.56, [(11, 24), (8, 34), (5, 40)], spire: 11), .cathedralTwin(0.3), .tower(0.65, 8, 38, slant: 5), .mountain(0.62, snow: 19, [(-50, -1), (-36, 10), (-22, 19), (-12, 21), (0, 20), (10, 22), (22, 19), (36, 10), (50, -1)]), .mountain(0.82, snow: 24, [(-34, -1), (-20, 14), (-8, 24), (-3, 27), (3, 27), (8, 24), (20, 14), (34, -1)])]),
         City("miami", "Miami", .northAmerica, 25.76, -80.19, dense: true, [.customHouse(0.46), .palms(0.32), .tower(0.56, 8, 40), .sail(0.62, 34), .palms(0.75, [19, 15])]),
         City("minneapolis", "Minneapolis", .northAmerica, 44.98, -93.27, dense: true, [.ifc(0.46, 44), .tower(0.54, 10, 45), .stoneBridge(0.7, tower: false), .stepped(0.38, [(10, 30), (7, 38)]), .cathedralTwin(0.25)]),
         City("montreal", "Montreal", .northAmerica, 45.50, -73.57, dense: true, [.olympicTower(0.44), .oratory(0.64), .tower(0.3, 12, 34), .tower(0.55, 9, 36, slant: 5), .mountain(0.5, close: true, [(-120, -1), (-90, 10), (-60, 20), (-30, 26), (0, 28), (30, 25), (60, 18), (90, 9), (120, -1)])]),
@@ -119,17 +119,17 @@ extension City {
         City("ottawa", "Ottawa", .northAmerica, 45.42, -75.70, [.parliamentHill(0.46), .stoneBridge(0.66, tower: false), .houses(0.29, [13, 16, 12, 15])]),
         City("philadelphia", "Philadelphia", .northAmerica, 39.95, -75.17, dense: true, [.phillyHall(0.44), .crowned(0.56, 10, 38, 52), .crowned(0.62, 9, 34, 45), .suspension(0.8, 18, tower: 28, deck: 8, side: 14), .lincoln(0.25)]),
         City("sanFrancisco", "San Francisco", .northAmerica, 37.77, -122.42, dense: true, [.goldenGate(0.3), .transamerica(0.5), .salesforce(0.6), .customHouse(0.73)]),
-        City("seattle", "Seattle", .northAmerica, 47.61, -122.33, dense: true, [.spaceNeedle(0.4), .tower(0.55, 11, 42), .wheel(0.68, 11), .customHouse(0.48), .mountain(0.86, snow: 21, [(-52, -1), (-26, 18), (-8, 34), (6, 34), (24, 18), (52, -1)])]),
+        City("seattle", "Seattle", .northAmerica, 47.61, -122.33, dense: true, [.spaceNeedle(0.4), .tower(0.55, 11, 42), .wheel(0.68, 11), .customHouse(0.48), .mountain(0.86, snow: 27, [(-52, -1), (-26, 18), (-8, 34), (6, 34), (24, 18), (52, -1)])]),
         City("stLouis", "St. Louis", .northAmerica, 38.63, -90.20, [.gatewayArch(0.5), .capitol(0.32), .tower(0.65, 9, 28)]),
         City("toronto", "Toronto", .northAmerica, 43.65, -79.38, dense: true, [.cnTower(0.45), .oratoryDome(0.37), .tower(0.55, 10, 38), .tower(0.6, 9, 36, spire: 5), .tower(0.66, 8, 30, slant: 5)]),
-        City("vancouver", "Vancouver", .northAmerica, 49.28, -123.12, dense: true, [.canadaPlace(0.38), .lookout(0.5), .suspension(0.7, 24, tower: 32, deck: 10, side: 15), .tower(0.56, 8, 34), .mountain(0.5, snow: 30, [(-200, -1), (-170, 14), (-140, 24), (-110, 20), (-80, 33), (-60, 28), (-30, 36), (0, 30), (30, 34), (60, 24), (90, 30), (120, 20), (160, 26), (200, -1)])]),
+        City("vancouver", "Vancouver", .northAmerica, 49.28, -123.12, dense: true, [.canadaPlace(0.38), .lookout(0.5), .suspension(0.7, 24, tower: 32, deck: 10, side: 15), .tower(0.56, 8, 34), .mountain(0.5, snow: 33, [(-200, -1), (-170, 14), (-140, 24), (-110, 20), (-80, 33), (-60, 28), (-30, 36), (0, 30), (30, 34), (60, 24), (90, 30), (120, 20), (160, 26), (200, -1)])]),
         City("washington", "Washington, D.C.", .northAmerica, 38.90, -77.04, [.obelisk(0.46), .capitol(0.63), .lincoln(0.3), .salute(0.8)]),
     ]
 
     private static let southAmerica: [City] = [
         City("buenosAires", "Buenos Aires", .southAmerica, -34.60, -58.38, dense: true, [.obelisk(0.44, 44, 5), .leaningMast(0.63), .oratory(0.3), .tower(0.75, 8, 32)]),
-        City("rio", "Rio de Janeiro", .southAmerica, -22.91, -43.17, [.sugarloaf(0.55), .aqueduct(0.31), .palms(0.75), .tower(0.2, 8, 20), .mountain(0.24, [(-70, -1), (-50, 18), (-30, 30), (-16, 44), (-8, 48), (-2, 44), (10, 30), (30, 24), (50, 14), (70, -1)]), .mountain(0.86, [(-60, -1), (-30, 16), (-10, 22), (10, 18), (30, 24), (60, -1)])]),
-        City("santiago", "Santiago", .southAmerica, -33.45, -70.67, dense: true, [.ifc(0.46, 54), .podTower(0.34, 34, pod: 7), .tower(0.55, 9, 34), .mountain(0.79, snow: 25, [(-68, -1), (-44, 18), (-26, 31), (-12, 25), (6, 38), (24, 27), (42, 32), (68, -1)])]),
+        City("rio", "Rio de Janeiro", .southAmerica, -22.91, -43.17, [.sugarloaf(0.55), .aqueduct(0.31), .palms(0.75), .tower(0.2, 8, 20), .mountain(0.24, [(-64, -1), (-46, 12), (-28, 20), (-15, 28), (-8, 32), (-2, 29), (10, 21), (30, 16), (48, 9), (64, -1)]), .mountain(0.86, [(-60, -1), (-30, 16), (-10, 22), (10, 18), (30, 24), (60, -1)])]),
+        City("santiago", "Santiago", .southAmerica, -33.45, -70.67, dense: true, [.ifc(0.46, 54), .podTower(0.34, 34, pod: 7), .tower(0.55, 9, 34), .mountain(0.79, snow: 31, [(-68, -1), (-44, 18), (-26, 31), (-12, 25), (6, 38), (24, 27), (42, 32), (68, -1)])]),
         City("saoPaulo", "São Paulo", .southAmerica, -23.55, -46.63, dense: true, [.crossedStays(0.6), .stepped(0.42, [(13, 24), (9, 34), (5, 40)], spire: 8), .tower(0.34, 9, 38), .cathedralTwin(0.23)]),
     ]
 

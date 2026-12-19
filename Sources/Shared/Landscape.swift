@@ -59,9 +59,16 @@ struct Landscape: View {
     /// brighter than the sky.
     private struct Depth {
         let sky, dark: RGB
-        init(_ p: Palette) { sky = p.skyBottom.mix(p.glow, 0.12); dark = p.hills[3] }
+        /// The sky just above the skyline (a little up from the horizon colour, never the
+        /// sunset glow, so nothing far away looks lit). At night the ground goes nearer black,
+        /// so the few shades between the night sky and the street still step clearly.
+        init(_ p: Palette) {
+            sky = p.skyBottom.mix(p.skyTop, 0.12)
+            let night = min(1, max(0, (p.stars - 0.15) / 0.6))
+            dark = p.hills[3].mix(RGB(0x020208), 0.55 * night)
+        }
         func at(_ t: Double) -> RGB { sky.mix(dark, t) }
-        static let hills = 0.17, closeHills = 0.27, far = 0.34, mid = 0.58, ground = 0.7, near = 0.84
+        static let hills = 0.26, closeHills = 0.34, far = 0.4, mid = 0.6, ground = 0.74, near = 0.86
     }
 
     /// Lit windows on one grid for the whole city, so floors line up and overlapping parts of a
@@ -134,8 +141,15 @@ struct Landscape: View {
                                                startPoint: CGPoint(x: 0, y: g - 30), endPoint: CGPoint(x: 0, y: g)))
         }
         if !layers.snow.isEmpty {
-            let snow = depth.at(Depth.hills * 0.4).mix(palette.glow, 0.5 - 0.3 * night).mix(RGB(0xFFFFFF), 0.25 * (1 - night))
-            c.fill(layers.snow, with: .color(snow.color.opacity(0.9 - 0.45 * night)))
+            // Snow is the mountain's own colour lifted towards white (towards the glow at dusk),
+            // softly fading out at the snowline rather than ending in a hard edge.
+            let rock = depth.at(Depth.hills)
+            let snow = rock.mix(RGB(0xF4F6FA).mix(palette.glow, 0.35), 0.42 - 0.3 * night)
+            for (path, line) in layers.snow {
+                c.fill(path, with: .linearGradient(Gradient(colors: [snow.color, snow.color, rock.color]),
+                                                   startPoint: CGPoint(x: 0, y: path.boundingRect.minY),
+                                                   endPoint: CGPoint(x: 0, y: g - line)))
+            }
         }
     }
 
@@ -158,7 +172,7 @@ struct Landscape: View {
         risen(&ctx, by: rise.far, alpha: rise.farAlpha, above: g + 1, width: w) { c in
             drawHills(&c, layers, depth: depth, ground: g, night: night)
             c.fill(far.path, with: .color(depth.at(Depth.far).color))
-            if night > 0 { fillWindows(&c, litWindows(far.bodies, seed: seed &+ 31, chance: 0.1, size: CGSize(width: 0.9, height: 1.1)), clip: far.path, alpha: 0.45 * night) }
+            if night > 0 { fillWindows(&c, litWindows(far.bodies, seed: seed &+ 31, chance: 0.14, size: CGSize(width: 0.9, height: 1.1)), clip: far.path, alpha: 0.5 * night) }
         }
 
         // 2. The skyline: landmarks, towers, mosques and minarets.
@@ -166,7 +180,7 @@ struct Landscape: View {
         let midColor = depth.at(Depth.mid)
         risen(&ctx, by: rise.mid, alpha: rise.midAlpha, above: g + 2, width: w) { c in
             c.fill(mid.path, with: .color(midColor.color))
-            if night > 0 { fillWindows(&c, litWindows(mid.bodies, seed: seed &+ 77, chance: 0.24), clip: mid.path, alpha: 0.9 * night) }
+            if night > 0 { fillWindows(&c, litWindows(mid.bodies, seed: seed &+ 77, chance: 0.34), clip: mid.path, alpha: 0.95 * night) }
             for (p, on) in wakingWindows(mid.bodies, seed: seed &+ 99) { c.fill(p, with: .color(lamp.opacity(0.95 * on))) }
         }
 
@@ -179,16 +193,14 @@ struct Landscape: View {
             river.addLine(to: CGPoint(x: r.upperBound + 3, y: g + 10))
             river.addLine(to: CGPoint(x: r.lowerBound - 3, y: g + 10))
             river.closeSubpath()
-            ctx.fill(river, with: .linearGradient(Gradient(colors: [depth.at(Depth.mid - 0.08).color, depth.at(Depth.near).color]),
+            ctx.fill(river, with: .linearGradient(Gradient(colors: [depth.at(Depth.ground - 0.06).color, depth.at(Depth.near).color]),
                                                   startPoint: CGPoint(x: 0, y: g), endPoint: CGPoint(x: 0, y: g + 10)))
-            ctx.fill(Path(CGRect(x: r.lowerBound, y: g, width: r.upperBound - r.lowerBound, height: 0.6)),
-                     with: .color(depth.at(Depth.far).color.opacity(0.7)))
             var ripples = Path()
             let span = r.upperBound - r.lowerBound
             for (u, dy, l) in [(0.16, 2.6, 0.2), (0.6, 4, 0.26), (0.3, 6, 0.3), (0.74, 7.6, 0.22)] as [(CGFloat, CGFloat, CGFloat)] {
                 ripples.addRect(CGRect(x: r.lowerBound + span * u, y: g + dy, width: span * l, height: 0.5))
             }
-            ctx.fill(ripples, with: .color(depth.at(Depth.far).color.opacity(0.35)))
+            ctx.fill(ripples, with: .color(depth.at(Depth.far).color.opacity(0.25)))
         }
 
         // A soft band of haze at street level separates the skyline from the rooftops.
@@ -240,7 +252,7 @@ struct Landscape: View {
         let layers = SkylineCache.layers(seed: seed, city: city, width: w, ground: water)
         let skyline = layers.mid
         let building = depth.at(Depth.mid)
-        let lit = night > 0 ? litWindows(skyline.bodies, seed: seed &+ 77, chance: 0.24) : (Path(), Path())
+        let lit = night > 0 ? litWindows(skyline.bodies, seed: seed &+ 77, chance: 0.34) : (Path(), Path())
         var windows = lit.0; windows.addPath(lit.1)
         let lamp = Color(hex: 0xFFD08A)
         let waking = wakingWindows(skyline.bodies, seed: seed &+ 99)
@@ -443,7 +455,7 @@ enum Skyline {
 /// Skylines are generated once per day/city/width and reused; the scene redraws often
 /// (scrubbing changes the colours every frame) but the shapes never change within a day.
 enum SkylineCache {
-    struct Layers { let hills, closeHills, snow: Path; let far, mid, near: SkylineDrawing }
+    struct Layers { let hills, closeHills: Path; let snow: [(Path, CGFloat)]; let far, mid, near: SkylineDrawing }
     private static let lock = NSLock()
     nonisolated(unsafe) private static var store: [String: Layers] = [:]
 

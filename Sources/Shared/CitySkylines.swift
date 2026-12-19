@@ -270,15 +270,16 @@ enum CitySkyline {
     }
 
     /// The mountains a city sits under: a far range, any close one, and their snow.
-    static func mountains(city: City?, width w: CGFloat, ground g: CGFloat) -> (far: Path, close: Path, snow: Path) {
-        var far = Path(), close = Path(), snow = Path()
+    static func mountains(city: City?, width w: CGFloat, ground g: CGFloat) -> (far: Path, close: Path, snow: [(Path, CGFloat)]) {
+        var far = Path(), close = Path(), snow: [(Path, CGFloat)] = []
         for s in (city?.sights ?? []) where s.isBehind {
             var sketch = Sketch(rng: SeededRandom(seed: 1), x: s.at * w, g: g)
             s.draw(&sketch)
             let p = sketch.d.path
             if s.isClose { close.addPath(p) } else { far.addPath(p) }
             if let line = s.snowline {
-                snow.addPath(p.intersection(Path(CGRect(x: -100, y: g - 200, width: w + 200, height: 200 - line))))
+                let cap = p.intersection(Path(CGRect(x: -100, y: g - 200, width: w + 200, height: 200 - line)))
+                if !cap.isEmpty { snow.append((cap, line)) }
             }
         }
         return (far, close, snow)
