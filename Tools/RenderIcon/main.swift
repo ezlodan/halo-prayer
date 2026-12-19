@@ -18,14 +18,15 @@ let iconWidth: CGFloat = 824 / 3
 enum Part { case tower(CGFloat, CGFloat, CGFloat), stepped(CGFloat, [(CGFloat, CGFloat)]),
             willis(CGFloat), trump(CGFloat), hancock(CGFloat), aon(CGFloat) }
 let downtown: [Part] = [
-    // Left of Willis, climbing towards it.
-    .tower(0.17, 12, 12), .tower(0.205, 13, 15), .stepped(0.24, [(14, 17), (9, 21)]), .tower(0.28, 13, 23),
-    .stepped(0.32, [(14, 25), (9, 29)]), .aon(0.36), .tower(0.395, 12, 27), .stepped(0.43, [(14, 28), (9, 33)]),
-    .tower(0.47, 12, 31), .stepped(0.505, [(14, 30), (10, 36)]),
+    // Left of Willis, climbing towards it. The ordinary towers stay well under the landmarks
+    // (Willis 46 + antennas, Hancock 38, Trump 36, Aon 34), so those stand proud of the mass.
+    .tower(0.17, 12, 10), .tower(0.205, 13, 12), .stepped(0.24, [(14, 13), (9, 16)]), .tower(0.28, 13, 17),
+    .stepped(0.32, [(14, 18), (9, 21)]), .aon(0.36), .tower(0.395, 12, 20), .stepped(0.43, [(14, 20), (9, 24)]),
+    .tower(0.47, 12, 22), .stepped(0.505, [(14, 22), (10, 26)]),
     // Right of Willis, stepping down past Trump and the Hancock, which keep shoulders either side.
-    .tower(0.6, 12, 33), .stepped(0.635, [(14, 29), (9, 35)]), .tower(0.67, 11, 28), .tower(0.735, 13, 30),
-    .stepped(0.77, [(13, 26), (9, 31)]), .tower(0.805, 12, 27), .tower(0.875, 12, 25),
-    .stepped(0.91, [(13, 20), (9, 24)]), .tower(0.95, 13, 17), .tower(0.985, 12, 13),
+    .tower(0.6, 12, 25), .stepped(0.635, [(14, 21), (9, 25)]), .tower(0.67, 11, 20), .tower(0.735, 13, 22),
+    .stepped(0.77, [(13, 19), (9, 22)]), .tower(0.805, 12, 20), .tower(0.875, 12, 18),
+    .stepped(0.91, [(13, 14), (9, 17)]), .tower(0.95, 13, 13), .tower(0.985, 12, 10),
     // The landmarks last, so they draw over their neighbours.
     .trump(0.7), .hancock(0.84), .willis(0.56),
 ]
