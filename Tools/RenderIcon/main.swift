@@ -8,43 +8,61 @@ let palette = Palette.blend([(.maghrib, 0.75), (.isha, 0.25)])
 /// The ring is lit the way the notch's progress line is: the Maghrib glow, a little more orange.
 let orange = Palette.maghrib.glow.mix(RGB(0xFF8A3D), 0.35)
 
-/// Chicago, the way the app draws it: Willis rising into the ring, Trump and the Hancock to its
-/// right, Aon to its left, in a downtown of towers set shoulder to shoulder, rising towards Willis
-/// and falling away to low streets at the edges, so the city reads as one mass.
-///
-/// It is drawn as ONE sight: the skyline builder drops sights that overlap their neighbours,
-/// which is what left the gaps ("teeth") between separately placed towers.
-let iconWidth: CGFloat = 824 / 3
-enum Part { case tower(CGFloat, CGFloat, CGFloat), stepped(CGFloat, [(CGFloat, CGFloat)]),
-            willis(CGFloat), trump(CGFloat), hancock(CGFloat), aon(CGFloat) }
-let downtown: [Part] = [
-    // Left of Willis, climbing towards it. The ordinary towers stay well under the landmarks
-    // (Willis 46 + antennas, Hancock 38, Trump 36, Aon 34), so those stand proud of the mass.
-    .tower(0.17, 12, 10), .tower(0.205, 13, 12), .stepped(0.24, [(14, 13), (9, 16)]), .tower(0.28, 13, 17),
-    .stepped(0.32, [(14, 18), (9, 21)]), .aon(0.36), .tower(0.395, 12, 20), .stepped(0.43, [(14, 20), (9, 24)]),
-    .tower(0.47, 12, 22), .stepped(0.505, [(14, 22), (10, 26)]),
-    // Right of Willis, stepping down past Trump and the Hancock, which keep shoulders either side.
-    .tower(0.6, 12, 25), .stepped(0.635, [(14, 21), (9, 25)]), .tower(0.67, 11, 20), .tower(0.735, 13, 22),
-    .stepped(0.77, [(13, 19), (9, 22)]), .tower(0.805, 12, 20), .tower(0.875, 12, 18),
-    .stepped(0.91, [(13, 14), (9, 17)]), .tower(0.95, 13, 13), .tower(0.985, 12, 10),
-    // The landmarks last, so they draw over their neighbours.
-    .trump(0.7), .hancock(0.84), .willis(0.56),
-]
-let iconCity = City("chicago-icon", "Chicago", .northAmerica, 41.88, -87.63, dense: false, mosques: true, [
-    Sight(0.5, iconWidth * 0.42) { s in
-        func dx(_ at: CGFloat) -> CGFloat { (at - 0.5) * iconWidth }
-        for part in downtown {
-            switch part {
-            case let .tower(at, w, h): s.box(dx(at), w, h, lit: true)
-            case let .stepped(at, steps): for (w, h) in steps { s.box(dx(at), w, h, lit: true) }
-            case let .willis(at): CitySkyline.willis(&s.d, s.x + dx(at), s.g)
-            case let .trump(at): CitySkyline.trump(&s.d, s.x + dx(at), s.g)
-            case let .hancock(at): CitySkyline.hancock(&s.d, s.x + dx(at), s.g)
-            case let .aon(at): CitySkyline.aon(&s.d, s.x + dx(at), s.g)
+/// The skyline is the app's own Chicago, exactly as the open notch draws it: the same City,
+/// the same Landscape (far haze city, skyline, near rooftops) at the notch's own size, 448 x 62 pt
+/// of headroom like SceneGround, and only then enlarged to the tile. Nothing hand-built.
+let chicago = City.named("chicago")!
+/// The notch's streets change daily with a day seed; the icon keeps one chosen day.
+/// `RenderIcon out.png <seed>` tries another.
+let daySeed = UInt64(CommandLine.arguments.dropFirst(2).first ?? "") ?? 20_807
+let notchWidth: CGFloat = 408
+/// The part of the notch's city the tile shows: the downtown, from Aon past the Hancock.
+let cropWidth: CGFloat = 260, cropCentre: CGFloat = 238
+
+/// A night sky with depth rather than an even sprinkle: many faint pinpricks, a few clear
+/// stars, and four hero stars with wide, soft glows of different sizes, all thinning out
+/// towards the warm horizon and kept off the ring itself.
+struct IconStars: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            func clear(_ p: CGPoint) -> Bool { abs(hypot(p.x - c.x, p.y - c.y) - 250) > 36 }
+            func fade(_ y: CGFloat) -> Double { 1 - min(1, max(0, Double(y / size.height - 0.3) / 0.32)) }
+            func star(_ p: CGPoint, r: CGFloat, alpha: Double, colour: Color, glow: CGFloat = 0, glowAlpha: Double = 0) {
+                let a = alpha * fade(p.y)
+                guard a > 0.02 else { return }
+                if glow > 0 {
+                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - glow, y: p.y - glow, width: glow * 2, height: glow * 2)),
+                             with: .radialGradient(Gradient(stops: [.init(color: colour.opacity(glowAlpha * a), location: 0),
+                                                                    .init(color: colour.opacity(glowAlpha * a * 0.3), location: 0.25),
+                                                                    .init(color: colour.opacity(0), location: 1)]),
+                                                   center: p, startRadius: 0, endRadius: glow))
+                }
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(colour.opacity(a)))
+            }
+            let warm = Color(red: 1, green: 0.88, blue: 0.74), cool = Color(red: 0.82, green: 0.88, blue: 1)
+            var rng = SeededRandom(seed: 0x51A2)
+            // Pinpricks: many, tiny and faint, so the sky has texture without noise.
+            var n = 0
+            while n < 90 {
+                let p = CGPoint(x: rng.next() * size.width, y: rng.next() * size.height * 0.62)
+                let r = 0.7 + CGFloat(rng.next()) * 0.7, a = 0.16 + rng.next() * 0.3
+                if clear(p) { star(p, r: r, alpha: a, colour: rng.chance(0.5) ? .white : cool); n += 1 }
+            }
+            // A few clear stars.
+            n = 0
+            while n < 9 {
+                let p = CGPoint(x: rng.next() * size.width, y: rng.next() * size.height * 0.55)
+                if clear(p) { star(p, r: 1.7, alpha: 0.75, colour: rng.chance(0.4) ? warm : .white, glow: 7, glowAlpha: 0.35); n += 1 }
+            }
+            // Four hero stars, each with its own size and glow.
+            for (x, y, r, g, col) in [(0.2, 0.18, 2.6, 26.0, cool), (0.78, 0.12, 2.2, 20.0, Color.white),
+                                      (0.33, 0.37, 1.9, 16.0, warm), (0.87, 0.41, 2.0, 18.0, Color.white)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Color)] {
+                star(CGPoint(x: x * size.width, y: y * size.height), r: r, alpha: 1, colour: col, glow: g, glowAlpha: 0.45)
             }
         }
-    },
-])
+    }
+}
 
 struct HaloIcon: View {
     var body: some View {
@@ -57,10 +75,7 @@ struct HaloIcon: View {
                 LinearGradient(colors: [palette.top, palette.bottom], startPoint: .top, endPoint: .bottom)
                 RadialGradient(colors: [palette.glowColor.opacity(0.18), .clear],
                                center: UnitPoint(x: 0.5, y: 0.7), startRadius: 4, endRadius: 824 * 0.55)
-                Stars(amount: 1, still: true)
-                    .frame(width: 824 / 3, height: 824 / 3)
-                    .scaleEffect(3)
-                    .frame(width: 824, height: 824)
+                IconStars()
                 // The ring, dead centre of the tile, drawn like the app's GlowBar: a gradient
                 // line from 60% to full colour, a tight glow and a wide soft bloom.
                 Circle()
@@ -70,13 +85,17 @@ struct HaloIcon: View {
                     .shadow(color: orange.color.opacity(0.8), radius: 16)
                     .shadow(color: orange.color.opacity(0.45), radius: 52)
                     .frame(width: 500, height: 500)
-                // The city, standing in front of the ring's lowest part.
+                // The city, exactly as the notch draws it (448 pt wide with 62 pt of headroom),
+                // cropped to the downtown around Willis and the Hancock so it reads at Dock size.
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    Landscape(palette: palette, seed: 7, horizon: 185, city: iconCity)
-                        .frame(width: 824 / 3, height: 210)
-                        .scaleEffect(3, anchor: .bottom)
-                        .frame(width: 824, height: 546, alignment: .bottom)
+                    Landscape(palette: palette, seed: daySeed, horizon: 62, city: chicago)
+                        .frame(width: notchWidth + 40, height: 62 + 22)
+                        .offset(x: (notchWidth + 40) / 2 - cropCentre)
+                        .frame(width: cropWidth, height: 84)
+                        .clipped()
+                        .scaleEffect(824 / cropWidth, anchor: .bottom)
+                        .frame(width: 824, height: 84 * 824 / cropWidth, alignment: .bottom)
                 }
             }
             .frame(width: 824, height: 824)
