@@ -113,7 +113,7 @@ struct ExpandedView: View {
     }
 
     private func hero(high: Bool) -> some View {
-        let t = scrub.time ?? store.now
+        let t = scrub.goal ?? scrub.time ?? store.now
         let window = store.window(at: t)
         let accent = palette.accentColor
         let title: String = {

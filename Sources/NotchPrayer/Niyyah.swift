@@ -407,6 +407,8 @@ struct NiyyahView: View {
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.65))
+                    .contentTransition(.numericText())
+                    .animation(Motion.quick, value: niyyah.minutes)
             }
             .fixedSize()
         }
@@ -426,6 +428,8 @@ struct NiyyahView: View {
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.7))
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(Motion.standard, value: ended ? "" : store.countdown(to: s.end))
                     .fixedSize()
             }
             .frame(height: 28)
@@ -501,6 +505,7 @@ private struct IntentionField: View {
         .font(.system(size: 15, weight: .medium, design: .rounded))
         .overlay(alignment: .bottom) {
             Rectangle().fill(.white.opacity(niyyah.isEditing ? 0.5 : 0.18)).frame(height: 0.75).offset(y: 4)
+                .animation(Motion.quick, value: niyyah.isEditing)
         }
     }
 }
@@ -593,6 +598,7 @@ struct NiyyahScene: View {
                     .position(x: geo.size.width / 2, y: geo.size.height * 0.4)
                     .opacity(running == nil && !moved && !niyyah.isHolding ? 1 : 0)
                     .animation(Motion.standard, value: moved)
+                    .animation(Motion.quick, value: niyyah.isHolding)
                     .allowsHitTesting(false)
                 CelestialOrb(rise: 1, palette: .niyyah(warmth: niyyah.warmth), moonPhase: 0, grabbed: dragging, snapped: false)
                     .modifier(OnNiyyahArc(fraction: sun, size: geo.size))

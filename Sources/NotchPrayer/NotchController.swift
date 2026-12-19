@@ -110,7 +110,10 @@ final class ScrubModel: ObservableObject {
     /// The sky's frame in canvas coordinates, reported by the view.
     var sceneFrame: CGRect = .zero
 
-    private var grabbed = false
+    @Published private(set) var grabbed = false
+    /// Where the sun is heading when it isn't held by hand (a hovered card's time), so text
+    /// shows the destination at once instead of counting through the times on the way.
+    @Published private(set) var goal: Date?
     /// The prayer card being hovered, if any.
     @Published private(set) var pinned: Marker?
     private var lastHalfHour: Int?
@@ -123,7 +126,7 @@ final class ScrubModel: ObservableObject {
 
     /// The sun is being dragged by hand (not sent to a hovered card): text and lines keep up
     /// with it directly instead of easing.
-    var isDragging: Bool { isActive && pinned == nil && time != nil }
+    var isDragging: Bool { grabbed && time != nil }
 
     /// The sun's speed, in seconds of the day per second, and when it last moved.
     private var velocity = 0.0
@@ -184,6 +187,8 @@ final class ScrubModel: ObservableObject {
             snap = pinned
         }
 
+        let g = grabbed ? nil : target
+        if goal != g { goal = g }
         let active = target != nil
         if isActive != active {
             withAnimation(Motion.quick) { isActive = active }
@@ -216,6 +221,7 @@ final class ScrubModel: ObservableObject {
 
     func reset() {
         grabbed = false
+        if goal != nil { goal = nil }
         if pinned != nil { pinned = nil }
         if time != nil { time = nil }
         if snapped != nil { snapped = nil }
@@ -468,7 +474,7 @@ final class NotchController {
 
     /// Shows a skyline while the pointer is on its name in the menu; nil goes back to the chosen
     /// one. Passing over names on the way to another doesn't flash through them.
-    func showSkyline(_ choice: String?) {
+    func showSkyline(_ choice: String?, immediately: Bool = false) {
         pendingSkyline?.cancel()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
@@ -477,7 +483,7 @@ final class NotchController {
             }
         }
         pendingSkyline = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (choice == nil ? 0 : 0.12), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (immediately ? 0 : 0.12), execute: work)
     }
     private var pendingSkyline: DispatchWorkItem?
 

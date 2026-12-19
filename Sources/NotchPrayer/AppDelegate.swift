@@ -333,7 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // drops the city being previewed, it doesn't close the notch.
         menu.delegate = regionPreview
         func row(_ title: String, _ choice: String) -> NSMenuItem {
-            StayOpenMenuRow.item(title, isOn: { n.state.skyline == choice }, onHover: { n.showSkyline(choice) }) {
+            StayOpenMenuRow.item(title, isOn: { n.state.skyline == choice }, onHover: { n.setPreview(open: true, immediately: true); n.showSkyline(choice) }) {
                 n.state.skyline = choice
             }
         }
@@ -508,6 +508,9 @@ final class StayOpenMenuRow: NSView {
         addTrackingArea(t); tracking = t
     }
     override func mouseEntered(with event: NSEvent) { needsDisplay = true; onHover?() }
+    /// Runs the hover action when the menu highlights this row (keyboard, or a submenu where
+    /// the tracking area missed the pointer).
+    func hover() { onHover?() }
     override func mouseExited(with event: NSEvent) { needsDisplay = true }
 
     override func mouseUp(with event: NSEvent) {
@@ -549,8 +552,12 @@ class MenuPlacement: NSObject, NSMenuDelegate {
 @MainActor
 final class StylePreview: MenuPlacement {
     func menuWillOpen(_ menu: NSMenu) { notch?.setPreview(open: true, immediately: true) }
+    /// Crossing a "Closed Notch" row on the way into Skyline City mustn't close the notch.
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        if item?.submenu != nil { notch?.setPreview(open: true) }
+    }
     func menuDidClose(_ menu: NSMenu) {
-        notch?.showSkyline(nil)
+        notch?.showSkyline(nil, immediately: true)
         notch?.endPreview()
     }
 }
@@ -558,6 +565,7 @@ final class StylePreview: MenuPlacement {
 /// A region's cities: each shows in the notch under the pointer, and the picked one again after.
 @MainActor
 final class RegionPreview: MenuPlacement {
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) { (item?.view as? StayOpenMenuRow)?.hover() }
     func menuDidClose(_ menu: NSMenu) {
         notch?.showSkyline(nil)
         menu.supermenu?.items.forEach { $0.view?.needsDisplay = true }

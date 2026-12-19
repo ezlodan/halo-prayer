@@ -75,7 +75,7 @@ struct SkyScene: View {
     private func label(_ t: Date) -> String {
         if let m = scrub.snapped {
             let title = m == .lastThird ? "Last third" : m.title
-            return "\(title) · \(store.timeString(t))"
+            return "\(title) · \(store.timeString(scrub.goal ?? t))"
         }
         return store.timeString(t)
     }
