@@ -9,10 +9,41 @@ let palette = Palette.blend([(.maghrib, 0.75), (.isha, 0.25)])
 let orange = Palette.maghrib.glow.mix(RGB(0xFF8A3D), 0.35)
 
 /// Chicago, the way the app draws it: Willis rising into the ring, Trump and the Hancock to its
-/// right, Aon to its left, in a dense downtown of ordinary towers.
-let iconCity = City("chicago-icon", "Chicago", .northAmerica, 41.88, -87.63, dense: true, mosques: true, [
-    .willis(0.56), .trump(0.7), .hancock(0.84), .aon(0.36),
-    .tower(0.45, 8, 34), .stepped(0.22, [(11, 24), (7, 32)]), .tower(0.93, 9, 30, spire: 5), .tower(0.12, 8, 27),
+/// right, Aon to its left, in a downtown of towers set shoulder to shoulder, rising towards Willis
+/// and falling away to low streets at the edges, so the city reads as one mass.
+///
+/// It is drawn as ONE sight: the skyline builder drops sights that overlap their neighbours,
+/// which is what left the gaps ("teeth") between separately placed towers.
+let iconWidth: CGFloat = 824 / 3
+enum Part { case tower(CGFloat, CGFloat, CGFloat), stepped(CGFloat, [(CGFloat, CGFloat)]),
+            willis(CGFloat), trump(CGFloat), hancock(CGFloat), aon(CGFloat) }
+let downtown: [Part] = [
+    // Left of Willis, climbing towards it. The ordinary towers stay well under the landmarks
+    // (Willis 46 + antennas, Hancock 38, Trump 36, Aon 34), so those stand proud of the mass.
+    .tower(0.17, 12, 10), .tower(0.205, 13, 12), .stepped(0.24, [(14, 13), (9, 16)]), .tower(0.28, 13, 17),
+    .stepped(0.32, [(14, 18), (9, 21)]), .aon(0.36), .tower(0.395, 12, 20), .stepped(0.43, [(14, 20), (9, 24)]),
+    .tower(0.47, 12, 22), .stepped(0.505, [(14, 22), (10, 26)]),
+    // Right of Willis, stepping down past Trump and the Hancock, which keep shoulders either side.
+    .tower(0.6, 12, 25), .stepped(0.635, [(14, 21), (9, 25)]), .tower(0.67, 11, 20), .tower(0.735, 13, 22),
+    .stepped(0.77, [(13, 19), (9, 22)]), .tower(0.805, 12, 20), .tower(0.875, 12, 18),
+    .stepped(0.91, [(13, 14), (9, 17)]), .tower(0.95, 13, 13), .tower(0.985, 12, 10),
+    // The landmarks last, so they draw over their neighbours.
+    .trump(0.7), .hancock(0.84), .willis(0.56),
+]
+let iconCity = City("chicago-icon", "Chicago", .northAmerica, 41.88, -87.63, dense: false, mosques: true, [
+    Sight(0.5, iconWidth * 0.42) { s in
+        func dx(_ at: CGFloat) -> CGFloat { (at - 0.5) * iconWidth }
+        for part in downtown {
+            switch part {
+            case let .tower(at, w, h): s.box(dx(at), w, h, lit: true)
+            case let .stepped(at, steps): for (w, h) in steps { s.box(dx(at), w, h, lit: true) }
+            case let .willis(at): CitySkyline.willis(&s.d, s.x + dx(at), s.g)
+            case let .trump(at): CitySkyline.trump(&s.d, s.x + dx(at), s.g)
+            case let .hancock(at): CitySkyline.hancock(&s.d, s.x + dx(at), s.g)
+            case let .aon(at): CitySkyline.aon(&s.d, s.x + dx(at), s.g)
+            }
+        }
+    },
 ])
 
 struct HaloIcon: View {
