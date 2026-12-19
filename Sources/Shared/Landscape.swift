@@ -422,7 +422,8 @@ enum SkylineCache {
 
     static func layers(seed: UInt64, city: City?, width w: CGFloat, ground g: CGFloat) -> Layers {
         // Away from the known cities the skyline is one place, not a new one each day.
-        let seed = city == nil ? 7 : seed
+        // Mixed with the city, so the far haze and near roofs differ from city to city too.
+        let seed = city == nil ? 7 : seed ^ (city?.id.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 } ?? 0)
         let key = "\(seed)|\(city?.id ?? "-")|\(Int(w))|\(Int(g))"
         lock.lock(); defer { lock.unlock() }
         if let hit = store[key] { return hit }

@@ -9,7 +9,11 @@ import os
 final class IntroSound: @unchecked Sendable {
     static let shared = IntroSound()
 
-    static var isOn: Bool { UserDefaults.standard.object(forKey: "introSound") as? Bool ?? true }
+    /// Menu: "Sound Effects". Covers the intro's choir and the reminder signal; haptics stay.
+    static var isOn: Bool {
+        get { UserDefaults.standard.object(forKey: "introSound") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "introSound") }
+    }
 
     /// What to sing: the curve to follow, in seconds since the intro began.
     struct Score: Sendable {

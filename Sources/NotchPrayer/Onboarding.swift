@@ -4,7 +4,7 @@ import ServiceManagement
 import Adhan
 
 /// The welcome: a seven-second intro in which the sun crosses the user's own skyline once,
-/// sunrise to sunset, then settles on now under a two-step setup card. Done shrinks the window up into the notch.
+/// sunrise to sunset, then settles on now under a three-step setup card. Done shrinks the window up into the notch.
 @MainActor
 final class OnboardingWindow: NSObject, NSWindowDelegate {
     static let doneKey = "onboarded.v1"
@@ -137,8 +137,8 @@ final class WelcomeWindow: NSWindow {
 /// gather speed and slow down again exactly as the sun does.
 @MainActor
 enum IntroHapticTrack {
-    /// Steps from horizon to horizon: at the sun's fastest, one about every 0.1 s.
-    static let steps = 24
+    /// Steps from horizon to horizon: at the sun's fastest, one about every 0.15 s. Kept light.
+    static let steps = 16
 
     /// When click `k` is due, in seconds into the intro.
     private static func time(_ k: Int, _ day: IntroDay) -> Double {
@@ -272,7 +272,7 @@ struct OnboardingView: View {
             let lead = 0.1
             start = Date().addingTimeInterval(lead)
             HapticLog.zero = ProcessInfo.processInfo.systemUptime + lead
-            IntroSound.shared.play(zero: ProcessInfo.processInfo.systemUptime + lead)
+            if IntroSound.isOn { IntroSound.shared.play(zero: ProcessInfo.processInfo.systemUptime + lead) }
         }
         await IntroHapticTrack.play(start: { start ?? .distantFuture }, skipping: { skipping },
                                     schedule: { store.today ?? Self.fallbackSchedule })
@@ -536,12 +536,13 @@ private struct SetupCard: View {
     @ViewState private var cityFailed = false
     @ViewState private var openAtLogin = true
     @ViewState private var showMethod = false
+    @ViewState private var nudge = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
                 Group {
-                    if step == 0 { whereStep } else { styleStep }
+                    switch step { case 0: whereStep; case 1: styleStep; default: menuStep }
                 }
                 .id(step)
                 .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 14)),
@@ -718,13 +719,56 @@ private struct SetupCard: View {
                     .labelsHidden()
             }
             .padding(.top, 10)
+        }
+    }
+
+    // MARK: Step 3
+
+    /// Where the settings live: one look at the menu, so nobody has to hunt for it.
+    private var menuStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                heading("Your menu", "Click the moon in the menu bar for Halo's settings.")
+                Spacer(minLength: 8)
+                HStack(spacing: 4) {
+                    Image(systemName: "moon.stars")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white)
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .offset(x: nudge ? 2 : 0, y: nudge ? -2 : 0)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Capsule().fill(.white.opacity(0.1)))
+                .onAppear { withAnimation(Motion.slow.repeatForever(autoreverses: true)) { nudge = true } }
+            }
+            VStack(alignment: .leading, spacing: 9) {
+                menuRow("paintpalette", "Style and Skyline", "How the notch looks, and which city stands in it.")
+                menuRow("bell", "Reminders and Sound", "A soft signal before a prayer's time ends.")
+                menuRow("location", "Location and Method", "Change city, calculation method or Asr.")
+            }
+            .padding(.top, 14)
             Label("Hover the notch anytime. Slide along the sun's path to see the whole day.",
                   systemImage: "hand.point.up.left")
                 .font(.system(size: 11.5))
                 .foregroundStyle(.white.opacity(0.5))
                 .lineLimit(1)
                 .minimumScaleFactor(0.9)
-                .padding(.top, 6)
+                .padding(.top, 12)
+        }
+    }
+
+    private func menuRow(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(width: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white)
+                Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
+            }
         }
     }
 
@@ -733,7 +777,7 @@ private struct SetupCard: View {
     private var footer: some View {
         HStack(spacing: 12) {
             HStack(spacing: 6) {
-                ForEach(0..<2, id: \.self) { i in
+                ForEach(0..<3, id: \.self) { i in
                     Circle()
                         .fill(.white.opacity(i == step ? 0.9 : 0.22))
                         .frame(width: 6, height: 6)
@@ -741,14 +785,14 @@ private struct SetupCard: View {
             }
             Spacer()
             if step > 0 {
-                Button("Back") { withAnimation(Motion.standard) { step = 0 } }
+                Button("Back") { withAnimation(Motion.standard) { step -= 1 } }
                     .buttonStyle(.plain)
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.65))
                     .padding(.horizontal, 6)
             }
             Button(action: next) {
-                Text(step == 0 ? "Continue" : "Done")
+                Text(step < 2 ? "Continue" : "Done")
                     .contentTransition(.opacity)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.black)
@@ -768,10 +812,10 @@ private struct SetupCard: View {
 
     private func next() {
         guard canContinue else { return }
-        if step == 1 {
+        if step == 2 {
             onFinish(openAtLogin)
         } else {
-            withAnimation(Motion.standard) { step = 1 }
+            withAnimation(Motion.standard) { step += 1 }
         }
     }
 }

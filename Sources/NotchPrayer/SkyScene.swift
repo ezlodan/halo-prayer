@@ -42,6 +42,15 @@ struct SkyScene: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = $0 }
                     .position(x: min(max(sun.x, half), max(half, geo.size.width - half)), y: max(9, sun.y - 19))
 
+                // While the sun is moved away, a faint ghost of it keeps its place at "now".
+                let home = path.point(store.now)
+                let away = scrub.time.map { abs($0.timeIntervalSince(store.now)) > 120 } ?? false
+                CelestialOrb(rise: smoothstep(-5, 5, path.horizonY - home.y), palette: palette,
+                             moonPhase: MoonPhase.fraction(at: store.now), grabbed: false, snapped: false)
+                    .opacity(away ? 0.28 : 0)
+                    .animation(Motion.quick, value: away)
+                    .position(home)
+
                 CelestialOrb(rise: rise, palette: palette, moonPhase: MoonPhase.fraction(at: t),
                              grabbed: scrub.isActive, snapped: scrub.snapped != nil)
                     .position(sun)

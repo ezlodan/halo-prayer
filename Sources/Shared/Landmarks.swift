@@ -599,15 +599,6 @@ struct Sight {
     static func fountain(_ at: CGFloat) -> Sight { Sight(at, 8) { s in
         s.shape((-0.8, -1), [((-0.6, 30), (0.4, 52)), ((3, 48), (7, 36)), ((3.4, 38), (2.4, 30)), ((1, 18), (0.8, -1))])
     } }
-    static func prophetsMosque(_ at: CGFloat) -> Sight { Sight(at, 58) { s in
-        s.box(0, 104, 8); for i in 0..<15 { s.hole(CGFloat(i) * 6.6 - 46.2, 3.6, 5.6) }
-        s.box(10, 12, 12); s.dome(10, 5.4, at: 12, tall: 1.25); s.spire(10, 18, 23)
-        for x in [-32, -24, -16, 24, 32] as [CGFloat] { s.dome(x, 2.8, at: 8, tall: 1) }
-        for (x, h) in [(-54, 44), (-40, 40), (-6, 36), (40, 40), (54, 44)] as [Sketch.P] {
-            s.box(x, 4.4, h * 0.42); s.box(x, 5.4, h * 0.42, from: h * 0.39); s.box(x, 3.4, h * 0.7); s.box(x, 4.4, h * 0.7, from: h * 0.67)
-            s.box(x, 2.2, h * 0.86); s.onion(x, 1.5, at: h * 0.86); s.spire(x, h * 0.88, h + 1)
-        }
-    } }
     static func pyramids(_ at: CGFloat) -> Sight { Sight(at, 46) { s in
         s.tri(-18, 48, 0, 30); s.tri(14, 42, 0, 27); s.tri(36, 20, 0, 13)
     } }
@@ -920,17 +911,78 @@ extension Sight {
     } }
     static func burjKhalifa(_ at: CGFloat) -> Sight { Sight(at, 8, skirt: 10) { CitySkyline.burjKhalifa(&$0.d, $0.x, $0.g) } }
     static func burjAlArab(_ at: CGFloat) -> Sight { Sight(at, 9, skirt: 0) { CitySkyline.burjAlArab(&$0.d, $0.x, $0.g) } }
-    static func kingdomCentre(_ at: CGFloat) -> Sight { Sight(at, 8, skirt: 10) { CitySkyline.kingdomCentre(&$0.d, $0.x, $0.g) } }
+    static func kingdomCentre(_ at: CGFloat) -> Sight { Sight(at, 9, skirt: 10) { CitySkyline.kingdomCentre(&$0.d, $0.x, $0.g) } }
     static func faisaliah(_ at: CGFloat) -> Sight { Sight(at, 7, skirt: 8) { CitySkyline.faisaliah(&$0.d, $0.x, $0.g) } }
-    static func clockTower(_ at: CGFloat) -> Sight { Sight(at, 34, skirt: 0) { CitySkyline.clockTower(&$0.d, $0.x, $0.g, rng: &$0.rng) }.joined() }
     static func cnTower(_ at: CGFloat) -> Sight { Sight(at, 6, skirt: 10) { CitySkyline.cnTower(&$0.d, $0.x, $0.g) } }
     static func spaceNeedle(_ at: CGFloat) -> Sight { Sight(at, 8, skirt: 0) { CitySkyline.spaceNeedle(&$0.d, $0.x, $0.g) } }
     static func transamerica(_ at: CGFloat) -> Sight { Sight(at, 6, skirt: 12) { CitySkyline.transamerica(&$0.d, $0.x, $0.g) } }
     static func salesforce(_ at: CGFloat) -> Sight { Sight(at, 6, skirt: 14) { CitySkyline.salesforce(&$0.d, $0.x, $0.g) } }
     static func petronas(_ at: CGFloat) -> Sight { Sight(at, 11, skirt: 10) { CitySkyline.petronas(&$0.d, $0.x, $0.g) }.joined() }
-    static func blueMosque(_ at: CGFloat) -> Sight { Sight(at, 31, skirt: 0) { CitySkyline.blueMosque(&$0.d, $0.x, $0.g, rng: &$0.rng) }.joined() }
     static func galata(_ at: CGFloat) -> Sight { Sight(at, 5, skirt: 6) { CitySkyline.galata(&$0.d, $0.x, $0.g) } }
     static func cairoTower(_ at: CGFloat) -> Sight { Sight(at, 5, skirt: 6) { CitySkyline.cairoTower(&$0.d, $0.x, $0.g) } }
     static func citadelMosque(_ at: CGFloat) -> Sight { Sight(at, 18, skirt: 0) { CitySkyline.citadelMosque(&$0.d, $0.x, $0.g, rng: &$0.rng) }.joined() }
     static func gatewayArch(_ at: CGFloat) -> Sight { Sight(at, 26, skirt: 0) { CitySkyline.gatewayArch(&$0.d, $0.x, $0.g) }.amongHouses() }
+}
+
+/// Round two of the Middle East (iz, Dec 2026): Makkah, Madinah, Riyadh and Istanbul as people
+/// picture them.
+extension Sight {
+    /// Abraj Al Bait: the clock tower, its clock and crescent, with three hotel towers either side
+    /// stepping down, on one podium.
+    static func abrajAlBait(_ at: CGFloat) -> Sight { Sight(at, 34) { s in
+        s.box(0, 66, 11)
+        for (x, w, h) in [(-28, 8, 22), (-19.5, 8.5, 28), (-10.5, 8.5, 33), (10.5, 8.5, 33), (19.5, 8.5, 28), (28, 8, 22)] as [(CGFloat, CGFloat, CGFloat)] {
+            s.box(x, w, h, lit: true); s.tri(x, w * 0.9, h, h + 4.5)
+        }
+        s.box(0, 12.5, 40, lit: true); s.box(0, 14, 47.5, from: 39.5); s.eye(0, 43.6, 7, 7); s.oval(0, 43.6, 1.4, 1.4)
+        s.taper(0, 12, 7, 47.5, 51.5); s.taper(0, 7, 2.4, 51.5, 56); s.spire(0, 56, 62, w: 0.9)
+        s.oval(0, 63.6, 3.2, 3.2); s.eye(0.9, 64.2, 2.6, 2.6)
+    }.joined() }
+    /// Masjid al-Haram from outside: the long arcade, a gate's low dome, and its slim minarets
+    /// with two balconies each.
+    static func haram(_ at: CGFloat) -> Sight { Sight(at, 30) { s in
+        s.box(0, 62, 7); for i in 0..<10 { s.hole(CGFloat(i) * 6 - 27, 3.2, 5) }
+        s.box(0, 22, 10); s.dome(0, 4, at: 10, tall: 0.9)
+        for (x, h) in [(-27, 34), (-22, 34), (-2.6, 30), (2.6, 30), (22, 34), (27, 34)] as [Sketch.P] { s.haramMinaret(x, h) }
+    }.joined() }
+    /// Al-Masjid an-Nabawi: the long hall, the dome over the Prophet's resting place ﷺ, the
+    /// courtyard umbrellas, and seven of its minarets.
+    static func nabawi(_ at: CGFloat) -> Sight { Sight(at, 58) { s in
+        s.box(0, 104, 8); for i in 0..<15 { s.hole(CGFloat(i) * 6.6 - 46.2, 3.6, 5.6) }
+        s.box(10, 12, 12); s.dome(10, 5.4, at: 12, tall: 1.25); s.spire(10, 18, 23)
+        for x in [-22, -14, 24, 34] as [CGFloat] {
+            s.spire(x, 0, 9.5, w: 0.6); s.poly([(x - 4.2, 9.2), (x, 11.6), (x + 4.2, 9.2), (x + 3.8, 8.6), (x - 3.8, 8.6)])
+        }
+        for (x, h) in [(-54, 44), (-45, 41), (-31, 39), (-6, 37), (18, 39), (42, 41), (51, 44)] as [Sketch.P] {
+            s.box(x, 4.4, h * 0.42); s.box(x, 5.4, h * 0.42, from: h * 0.39); s.box(x, 3.4, h * 0.7); s.box(x, 4.4, h * 0.7, from: h * 0.67)
+            s.box(x, 2.2, h * 0.86); s.onion(x, 1.5, at: h * 0.86); s.spire(x, h * 0.88, h + 1)
+        }
+    } }
+    /// PIF Tower in the King Abdullah Financial District: a slab with a sloping, split crown.
+    static func pifTower(_ at: CGFloat) -> Sight { Sight(at, 6, skirt: 12) { s in
+        s.box(0, 10, 38, lit: true); s.poly([(-5, 37.7), (-5, 42), (5, 48), (5, 37.7)]); s.gap([(-5.5, 40.5), (5.5, 46.5), (5.5, 45), (-5.5, 39)])
+    } }
+    /// Al Majdoul Tower: a slim tower with the open window near its top.
+    static func majdoul(_ at: CGFloat) -> Sight { Sight(at, 5.5, skirt: 12) { s in
+        s.box(0, 9, 40, lit: true); s.gap([(-2.6, 27), (2.6, 27), (2.6, 34), (-2.6, 34)]); s.spire(0, 40, 44, w: 0.6)
+    } }
+    /// The Blue Mosque: its domes cascading down from the great one, and all six minarets.
+    static func sultanAhmed(_ at: CGFloat) -> Sight { Sight(at, 37) { s in
+        s.box(0, 44, 10); for x in [-16, 16] as [CGFloat] { s.dome(x, 3.2, at: 10) }
+        s.box(0, 26, 13); for x in [-8.5, 8.5] as [CGFloat] { s.dome(x, 5.6, at: 13, tall: 0.95) }
+        s.box(0, 16, 16); s.dome(0, 8.8, at: 16, tall: 0.95); s.spire(0, 24, 28)
+        for (x, h) in [(-34, 33), (-27, 37), (-21, 37), (21, 37), (27, 37), (34, 33)] as [Sketch.P] {
+            s.box(x, 2.3, h * 0.84)
+            for b in [0.45, 0.6, 0.74] as [CGFloat] { s.box(x, 3.6, h * b + 0.8, from: h * b) }
+            s.tri(x, 2.6, h * 0.84, h)
+        }
+    }.joined() }
+}
+
+extension Sketch {
+    /// Makkah's minarets: slim, two balconies, a crescent on the tip.
+    mutating func haramMinaret(_ dx: CGFloat, _ h: CGFloat) {
+        box(dx, 2.2, h * 0.9); box(dx, 3.6, h * 0.45, from: h * 0.42); box(dx, 3.6, h * 0.72, from: h * 0.69)
+        taper(dx, 2.2, 1.1, h * 0.9, h * 0.97); spire(dx, h * 0.97, h + 2, w: 0.5)
+    }
 }

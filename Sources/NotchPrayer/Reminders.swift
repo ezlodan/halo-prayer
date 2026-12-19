@@ -43,9 +43,10 @@ enum HaloSignal {
         }
         HapticLog.note("halo signal \(self)", "starts")
         Task {
-            await Self.sound.prepare(score, always: true)
+            // Sound Effects off: the same pattern on the trackpad alone.
+            if IntroSound.isOn { await Self.sound.prepare(score) }
             let zero = ProcessInfo.processInfo.systemUptime + 0.1
-            Self.sound.play(zero: zero)
+            if IntroSound.isOn { Self.sound.play(zero: zero) }
             for r in 0..<rounds {
                 for tap in Self.taps {
                     let due = zero + Self.round * Double(r) + tap.at - ProcessInfo.processInfo.systemUptime

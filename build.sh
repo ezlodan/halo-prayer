@@ -6,13 +6,18 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 swift build -c release
-BIN="$(swift build -c release --show-bin-path)/NotchPrayer"
+BINDIR="$(swift build -c release --show-bin-path)"
+BIN="$BINDIR/NotchPrayer"
 
 APP="build/Halo Prayer.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/NotchPrayer"
 cp Support/Info.plist "$APP/Contents/Info.plist"
+# Sparkle (the updater) ships inside the app; it is signed first, then the app around it.
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$BINDIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+codesign --force --sign - "$APP/Contents/Frameworks/Sparkle.framework" >/dev/null
 codesign --force --sign - "$APP" >/dev/null
 echo "Built: $PWD/$APP"
 

@@ -125,21 +125,21 @@ enum Haptics {
     }
 
     /// How loud the holds are, beginning and ending, against what their scores say.
-    nonisolated private static let holdLevel: Float = 0.85
+    nonisolated private static let holdLevel: Float = 0.55
 
     /// One of a press-and-hold's taps: how many seconds into the hold, and how hard.
     struct HoldTap: Sendable { let at: Double; let waveform: Int32; let strength, length: Float }
 
-    /// Holding to begin is a zipper: quick, even teeth from the first moment, 13 a second closing
-    /// up to 18 (still separate taps), and each harder than the last, from light to the trackpad's
-    /// hardest. Then a held breath before it lights.
+    /// Holding to begin is a gentle zipper: even teeth from the first moment, 8 a second closing
+    /// up to 12, each a little firmer than the last but never near the trackpad's hardest. Then a
+    /// held breath before it lights.
     static let kindling: [HoldTap] = {
         let length = NiyyahModel.beginTime
         var taps: [HoldTap] = [], t = 0.04
         while t <= length - 0.08 {
             let x = t / length
-            taps.append(.init(at: t, waveform: 6, strength: 0.6 + (TrackpadActuator.fullStrength - 0.6) * Float(x), length: Float(1 + 0.5 * x)))
-            t += 1 / (13 + 5 * x)
+            taps.append(.init(at: t, waveform: 6, strength: 0.4 + 0.6 * Float(x), length: 1))
+            t += 1 / (8 + 4 * x)
         }
         return taps
     }()
@@ -177,12 +177,13 @@ enum Haptics {
         holdTaps = []
     }
 
-    /// It lights: a heavy double hit. (Ending has none; its last ember is the end.)
+    /// It lights: one firm hit with a soft echo. (Ending has none; its last ember is the end.)
     static func ignite() {
         guard !isMuted else { return }
-        let hit = HoldTap(at: 0, waveform: 6, strength: TrackpadActuator.fullStrength, length: 2)
-        hold("lit", hit, .levelChange)
-        holdQueue.asyncAfter(deadline: .now() + 0.09) { hold("lit echo", hit, .levelChange) }
+        hold("lit", HoldTap(at: 0, waveform: 6, strength: 1.2, length: 1), .levelChange)
+        holdQueue.asyncAfter(deadline: .now() + 0.09) {
+            hold("lit echo", HoldTap(at: 0, waveform: 4, strength: 0.5, length: 1), .generic)
+        }
     }
 
     nonisolated private static func hold(_ name: String, _ tap: HoldTap, _ fallback: NSHapticFeedbackManager.FeedbackPattern) {
@@ -218,8 +219,8 @@ enum IntroHaptics {
         let log = log
         queue.async {
             let at = ProcessInfo.processInfo.systemUptime
-            let fired = TrackpadActuator.shared.fire(6, strength: 1, length: 1)
-            HapticLog.note("intro click \(n)", fired ? "id 6, strength 1" : "public API fallback")
+            let fired = TrackpadActuator.shared.fire(6, strength: 0.45, length: 1)
+            HapticLog.note("intro click \(n)", fired ? "id 6, strength 0.45" : "public API fallback")
             log?(at, "click \(n)")
             guard !fired else { return }
             DispatchQueue.main.async {

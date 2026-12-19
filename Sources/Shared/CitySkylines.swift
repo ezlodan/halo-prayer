@@ -124,16 +124,20 @@ enum CitySkyline {
         var mosques = Path()
         if let city, !city.hasMosques {
             func free(_ x: CGFloat, _ half: CGFloat) -> Bool { placed.allSatisfy { abs($0.at * w - x) > $0.half + half } }
-            var left = rng.chance(0.5)
-            if !free(w * (left ? 0.1 : 0.9), 22) { left.toggle() }
-            let mx = w * CGFloat(left ? rng.range(0.08, 0.12) : rng.range(0.88, 0.92))
-            let tx = w * CGFloat(left ? rng.range(0.9, 0.95) : rng.range(0.05, 0.1))
-            if free(mx, 22) {
+            // Each city has its own spots for them (seeded by its name, so they stay put from
+            // day to day), anywhere clear of the landmarks: not the same corners everywhere.
+            var spot = SeededRandom(seed: city.id.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 })
+            let open = stride(from: 0.06, through: 0.94, by: 0.02).map { w * CGFloat($0) }.filter { free($0, 22) }
+            let mx = open.isEmpty ? -100 : open[Int(spot.range(0, Double(open.count))) % open.count]
+            let far = stride(from: 0.04, through: 0.96, by: 0.02).map { w * CGFloat($0) }
+                .filter { free($0, 3) && abs($0 - mx) > w * 0.3 }
+            let tx = far.isEmpty ? -100 : far[Int(spot.range(0, Double(far.count))) % far.count]
+            if mx > 0 {
                 Skyline.mosque(&mosques, cx: mx, ground: g, scale: CGFloat(rng.range(0.6, 0.75)), rng: &rng, lights: &sink)
                 let r = mosques.boundingRect
                 plots.append(Plot(foot: r.minX + 1 ... r.maxX - 1, zone: r.minX - 5 ... r.maxX + 5, low: 7, bank: false))
             }
-            if free(tx, 3) {
+            if tx > 0 {
                 Skyline.minaret(&mosques, x: tx, ground: g, height: CGFloat(rng.range(24, 32)), width: 2.6, rng: &rng)
                 plots.append(Plot(foot: nil, zone: tx - 7 ... tx + 7, low: 8, bank: false))
             }
@@ -163,9 +167,9 @@ enum CitySkyline {
             let mid = x + bw / 2
             // Taller towards downtown, with a tower now and then.
             let nearness = 1 - min(1, abs(mid - w * 0.5) / (w * 0.55))
-            let usual = dense ? 11 + 12 * nearness : 8 + 7 * nearness
+            let usual = dense ? 13 + 15 * nearness : 8 + 7 * nearness
             var h = CGFloat(rng.range(6, Double(usual)))
-            if rng.chance(dense ? 0.32 : 0.24) { h = usual + CGFloat(rng.range(2, dense ? 12 : 8)) }
+            if rng.chance(dense ? 0.4 : 0.24) { h = usual + CGFloat(rng.range(2, dense ? 14 : 8)) }
             // Stepping up with distance from a landmark.
             for p in plots {
                 let away = max(0, p.zone.lowerBound - mid, mid - p.zone.upperBound)
@@ -192,8 +196,10 @@ enum CitySkyline {
         while x < w {
             let bw = CGFloat(rng.range(4, 9))
             let nearness = 1 - min(1, abs(x - w * 0.5) / (w * 0.55))
-            var h = CGFloat(rng.range(9, 14 + (city?.dense ?? false ? 14 : 7) * nearness))
-            if rng.chance(0.16) { h += CGFloat(rng.range(4, 8)) }
+            let dense = city?.dense ?? false
+            var h = CGFloat(rng.range(9, 14 + (dense ? 18 : 7) * nearness))
+            // A big city's far towers crowd the haze, so the skyline reads as one dense mass.
+            if rng.chance(dense ? 0.3 : 0.16) { h += CGFloat(rng.range(4, dense ? 12 : 8)) }
             if rng.chance(0.1) {
                 let wall = CGFloat(rng.range(8, 11)), r = CGFloat(rng.range(4, 5.5))
                 d.box(x + r, g, w: r * 2 + 0.4, h: wall, windows: false)
@@ -352,29 +358,20 @@ enum CitySkyline {
         d.path.addPath(p)
     }
 
+    /// Riyadh's "bottle opener": a broad tower whose top opens into a tall parabola, crossed
+    /// by the skybridge. Wide enough that the opening reads at notch size.
     static func kingdomCentre(_ d: inout SkylineDrawing, _ x: CGFloat, _ g: CGFloat) {
-        d.box(x, g, w: 12, h: 34)
-        d.poly([.init(x: x - 6, y: g - 34), .init(x: x - 1.4, y: g - 52), .init(x: x - 1.4, y: g - 46), .init(x: x - 3, y: g - 34)])
-        d.poly([.init(x: x + 6, y: g - 34), .init(x: x + 1.4, y: g - 52), .init(x: x + 1.4, y: g - 46), .init(x: x + 3, y: g - 34)])
-        d.path.addRect(CGRect(x: x - 2.6, y: g - 45, width: 5.2, height: 1.4))
+        d.box(x, g, w: 15, h: 36)
+        d.poly([.init(x: x - 7.5, y: g - 35.6), .init(x: x - 1.6, y: g - 58), .init(x: x - 1.6, y: g - 51), .init(x: x - 4, y: g - 35.6)])
+        d.poly([.init(x: x + 7.5, y: g - 35.6), .init(x: x + 1.6, y: g - 58), .init(x: x + 1.6, y: g - 51), .init(x: x + 4, y: g - 35.6)])
+        d.path.addRect(CGRect(x: x - 3.2, y: g - 49, width: 6.4, height: 1.6))
+        d.bodies.append(CGRect(x: x - 6.5, y: g - 34, width: 13, height: 34))
     }
 
     static func faisaliah(_ d: inout SkylineDrawing, _ x: CGFloat, _ g: CGFloat) {
         d.poly([.init(x: x - 6, y: g + 1), .init(x: x, y: g - 40), .init(x: x + 6, y: g + 1)])
         d.path.addEllipse(in: CGRect(x: x - 2.6, y: g - 32, width: 5.2, height: 5.2))
         d.spire(x, from: g - 40, length: 6, width: 0.6)
-    }
-
-    static func clockTower(_ d: inout SkylineDrawing, _ x: CGFloat, _ g: CGFloat, rng: inout SeededRandom) {
-        d.box(x, g, w: 30, h: 14)
-        d.box(x, g, w: 12, h: 40)
-        d.box(x, g, w: 13.5, h: 50, windows: false)
-        d.box(x, g, w: 8, h: 54, windows: false)
-        d.spire(x, from: g - 54, length: 8, width: 1.4)
-        d.path.addEllipse(in: CGRect(x: x - 1.6, y: g - 65, width: 3.2, height: 3.2))
-        for dx in [-30.0, -22, 22, 30] as [CGFloat] {
-            Skyline.minaret(&d.path, x: x + dx, ground: g, height: 30, width: 2.6, rng: &rng)
-        }
     }
 
     // MARK: Others
@@ -416,18 +413,6 @@ enum CitySkyline {
             d.spire(tx, from: g - 48, length: 10, width: 0.7)
         }
         d.path.addRect(CGRect(x: x - 3, y: g - 24, width: 6, height: 1.6))
-    }
-
-    static func blueMosque(_ d: inout SkylineDrawing, _ x: CGFloat, _ g: CGFloat, rng: inout SeededRandom) {
-        d.box(x, g, w: 44, h: 10, windows: false)
-        Skyline.dome(&d.path, cx: x - 12, base: g - 10, r: 5)
-        Skyline.dome(&d.path, cx: x + 12, base: g - 10, r: 5)
-        d.box(x, g, w: 18, h: 15, windows: false)
-        Skyline.dome(&d.path, cx: x, base: g - 15, r: 9)
-        d.spire(x, from: g - 24, length: 4, width: 0.7)
-        for dx in [-28.0, -22, 22, 28] as [CGFloat] {
-            Skyline.minaret(&d.path, x: x + dx, ground: g, height: 38, width: 2.4, rng: &rng)
-        }
     }
 
     static func galata(_ d: inout SkylineDrawing, _ x: CGFloat, _ g: CGFloat) {
