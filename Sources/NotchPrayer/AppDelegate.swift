@@ -142,7 +142,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(place)
         menu.addItem(.separator())
 
-        // Calculation method
+        // Prayer times: where, and how they're calculated.
+        menu.addItem(.sectionHeader(title: "Prayer Times"))
+
+        let locationItem = NSMenuItem(title: "Location", action: nil, keyEquivalent: "")
+        let locations = NSMenu()
+        let current = NSMenuItem(title: "Use Current Location", action: #selector(useCurrentLocation), keyEquivalent: "")
+        current.target = self
+        current.state = store.isManualLocation ? .off : .on
+        locations.addItem(current)
+        let city = NSMenuItem(title: "Choose City…", action: #selector(setCity), keyEquivalent: "")
+        city.target = self
+        locations.addItem(city)
+        locations.delegate = placement
+        locationItem.submenu = locations
+        menu.addItem(locationItem)
+
         let methodItem = NSMenuItem(title: "Calculation Method", action: nil, keyEquivalent: "")
         let methods = NSMenu()
         for choice in MethodChoice.allCases {
@@ -159,7 +174,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         methodItem.submenu = methods
         menu.addItem(methodItem)
 
-        // Madhab
         let madhabItem = NSMenuItem(title: "Asr Time", action: nil, keyEquivalent: "")
         let madhabs = NSMenu()
         for (title, value) in [("Standard (Shafiʿi, Maliki, Hanbali)", 1), ("Hanafi (later Asr)", 2)] {
@@ -173,51 +187,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         madhabItem.submenu = madhabs
         menu.addItem(madhabItem)
 
+        // How Halo looks.
         menu.addItem(.separator())
-        let current = NSMenuItem(title: "Use Current Location", action: #selector(useCurrentLocation), keyEquivalent: "")
-        current.target = self
-        current.state = store.isManualLocation ? .off : .on
-        menu.addItem(current)
-        let city = NSMenuItem(title: "Choose City…", action: #selector(setCity), keyEquivalent: "")
-        city.target = self
-        menu.addItem(city)
-
-        menu.addItem(.separator())
+        menu.addItem(.sectionHeader(title: "Look"))
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu()
         menu.addItem(styleItem)
         let skylineItem = NSMenuItem(title: "Skyline", action: nil, keyEquivalent: "")
         skylineItem.submenu = skylineMenu()
         menu.addItem(skylineItem)
+
+        // How Halo behaves: every on/off switch in one place.
+        menu.addItem(.separator())
+        let optionsItem = NSMenuItem(title: "Options", action: nil, keyEquivalent: "")
+        let options = NSMenu()
         let reminders = NSMenuItem(title: "Halo Reminders", action: #selector(toggleReminders), keyEquivalent: "")
         reminders.target = self
         reminders.state = Reminders.isOn ? .on : .off
         reminders.toolTip = "A soft signal 10 and 5 minutes before each prayer's time ends."
-        menu.addItem(reminders)
+        options.addItem(reminders)
         let sound = NSMenuItem(title: "Sound Effects", action: #selector(toggleSound), keyEquivalent: "")
         sound.target = self
         sound.state = IntroSound.isOn ? .on : .off
         sound.toolTip = "The soft choir in the intro and reminders. Haptics stay on."
-        menu.addItem(sound)
+        options.addItem(sound)
         let opens = NSMenuItem(title: "Open at Each Prayer", action: #selector(toggleOpensAtPrayer), keyEquivalent: "")
         opens.target = self
         opens.state = PrayerStore.opensAtPrayer ? .on : .off
         opens.toolTip = "Halo opens for a few seconds when a new prayer begins."
-        menu.addItem(opens)
+        options.addItem(opens)
         let fullScreen = NSMenuItem(title: "Show in Full Screen", action: #selector(toggleFullScreen), keyEquivalent: "")
         fullScreen.target = self
         fullScreen.state = NotchPanel.showsInFullScreen ? .on : .off
         fullScreen.toolTip = "Keep Halo over apps and videos in full screen."
-        menu.addItem(fullScreen)
-        let ramadan = NSMenuItem(title: "Preview Ramadan", action: #selector(toggleRamadan), keyEquivalent: "")
-        ramadan.target = self
-        ramadan.state = Ramadan.previewStart != nil ? .on : .off
-        ramadan.toolTip = "Treats today as 27 Ramadan, in the last ten nights."
-        menu.addItem(ramadan)
+        options.addItem(fullScreen)
+        options.addItem(.separator())
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(login)
+        options.addItem(login)
+        options.delegate = placement
+        optionsItem.submenu = options
+        menu.addItem(optionsItem)
+
+        let ramadan = NSMenuItem(title: "Preview Ramadan", action: #selector(toggleRamadan), keyEquivalent: "")
+        ramadan.target = self
+        ramadan.state = Ramadan.previewStart != nil ? .on : .off
+        ramadan.toolTip = "Shows Halo as it will look in Ramadan (Suhoor and Iftar, the last ten nights) by treating today as 27 Ramadan. Turn it off to go back."
+        menu.addItem(ramadan)
         let welcome = NSMenuItem(title: "Run Setup Again…", action: #selector(showWelcome), keyEquivalent: "")
         welcome.target = self
         menu.addItem(welcome)

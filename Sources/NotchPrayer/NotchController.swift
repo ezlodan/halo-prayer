@@ -121,6 +121,10 @@ final class ScrubModel: ObservableObject {
 
     func pin(_ m: Marker?) { if pinned != m { pinned = m } }
 
+    /// The sun is being dragged by hand (not sent to a hovered card): text and lines keep up
+    /// with it directly instead of easing.
+    var isDragging: Bool { isActive && pinned == nil && time != nil }
+
     /// The sun's speed, in seconds of the day per second, and when it last moved.
     private var velocity = 0.0
     private var lastGlide: TimeInterval?
