@@ -29,6 +29,14 @@ This builds a release binary with Swift Package Manager, wraps it into `build/Ha
 
 Needs Xcode signed in to an Apple ID (a free one works) and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Builds the app and its Sunnah widget (small, medium, large; click a card to tick it), installs to `/Applications` and launches it. Then right-click the desktop, choose Edit Widgets and search for Halo.
 
+## Releasing an update
+
+```sh
+./release.sh 0.2.1 "What's new, in a sentence or two."
+```
+
+One command bumps the version, builds, makes `Halo-Prayer.dmg` (the website's download) and the signed update, publishes them as the latest GitHub release and puts the update feed (`appcast.xml`) on `main`. Every copy of Halo from 0.2.0 on finds it within a day (or at once from **Check for Updates…**) and updates itself in place. Updates are signed with a key kept in the login Keychain of the Mac that made them; back it up with `.build/artifacts/sparkle/Sparkle/bin/generate_keys -x <file>` and keep that file private.
+
 ## Prayer times
 
 Calculated on-device with [adhan-swift](https://github.com/batoulapps/adhan-swift) (high-precision astronomical equations from Jean Meeus).
