@@ -75,7 +75,8 @@ struct SkyScene: View {
     private func label(_ t: Date) -> String {
         if let m = scrub.snapped {
             let title = m == .lastThird ? "Last third" : m.title
-            return "\(title) · \(store.timeString(scrub.goal ?? t))"
+            // The card's own time while it's hovered; once it's left, the pill fades with the sun.
+            return "\(title) · \(store.timeString(scrub.pinned != nil ? (scrub.goal ?? t) : t))"
         }
         return store.timeString(t)
     }
