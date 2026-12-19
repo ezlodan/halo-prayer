@@ -137,8 +137,8 @@ final class WelcomeWindow: NSWindow {
 /// gather speed and slow down again exactly as the sun does.
 @MainActor
 enum IntroHapticTrack {
-    /// Steps from horizon to horizon: at the sun's fastest, one about every 0.1 s.
-    static let steps = 24
+    /// Steps from horizon to horizon: at the sun's fastest, one about every 0.15 s. Kept light.
+    static let steps = 16
 
     /// When click `k` is due, in seconds into the intro.
     private static func time(_ k: Int, _ day: IntroDay) -> Double {
@@ -272,7 +272,7 @@ struct OnboardingView: View {
             let lead = 0.1
             start = Date().addingTimeInterval(lead)
             HapticLog.zero = ProcessInfo.processInfo.systemUptime + lead
-            IntroSound.shared.play(zero: ProcessInfo.processInfo.systemUptime + lead)
+            if IntroSound.isOn { IntroSound.shared.play(zero: ProcessInfo.processInfo.systemUptime + lead) }
         }
         await IntroHapticTrack.play(start: { start ?? .distantFuture }, skipping: { skipping },
                                     schedule: { store.today ?? Self.fallbackSchedule })

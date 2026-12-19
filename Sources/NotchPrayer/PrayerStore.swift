@@ -133,9 +133,16 @@ final class PrayerStore: ObservableObject {
         return Motion.slowTime + Motion.fadeTime
     }
 
+    /// Menu: "Open at Each Prayer". Off, a new prayer only pulses the light.
+    static var opensAtPrayer: Bool {
+        get { UserDefaults.standard.object(forKey: "opensAtPrayer") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "opensAtPrayer") }
+    }
+
     /// The light pulses first, then the notch opens for the prayer.
     private func announce(_ kind: PrayerKind) {
         arrivalWork?.cancel()
+        guard Self.opensAtPrayer else { swell(); return }
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.open(for: kind) } }
         arrivalWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + swell(), execute: work)
@@ -145,7 +152,7 @@ final class PrayerStore: ObservableObject {
         arrival = kind
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.arrival = nil } }
         arrivalWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 9, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
     }
 
     /// Lets the menu preview the arrival animation.

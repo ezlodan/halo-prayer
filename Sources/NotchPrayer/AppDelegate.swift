@@ -187,6 +187,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         reminders.state = Reminders.isOn ? .on : .off
         reminders.toolTip = "A soft signal 10 and 5 minutes before each prayer's time ends."
         menu.addItem(reminders)
+        let sound = NSMenuItem(title: "Sound Effects", action: #selector(toggleSound), keyEquivalent: "")
+        sound.target = self
+        sound.state = IntroSound.isOn ? .on : .off
+        sound.toolTip = "The soft choir in the intro and reminders. Haptics stay on."
+        menu.addItem(sound)
+        let opens = NSMenuItem(title: "Open at Each Prayer", action: #selector(toggleOpensAtPrayer), keyEquivalent: "")
+        opens.target = self
+        opens.state = PrayerStore.opensAtPrayer ? .on : .off
+        opens.toolTip = "Halo opens for a few seconds when a new prayer begins."
+        menu.addItem(opens)
         let ramadan = NSMenuItem(title: "Preview Ramadan", action: #selector(toggleRamadan), keyEquivalent: "")
         ramadan.target = self
         ramadan.state = Ramadan.previewStart != nil ? .on : .off
@@ -370,6 +380,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleReminders() { Reminders.isOn.toggle() }
+
+    @objc private func toggleSound() { IntroSound.isOn.toggle() }
+
+    @objc private func toggleOpensAtPrayer() { PrayerStore.opensAtPrayer.toggle() }
 
     @objc private func showWelcome() { onboarding.show(store: store, notch: notch) }
 
