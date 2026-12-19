@@ -235,13 +235,24 @@ final class NotchPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = false
         level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
-        // On every desktop, but never over a fullscreen app: with `.fullScreenAuxiliary` the panel
-        // sat on top of fullscreen spaces and kept them from being truly fullscreen.
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        applySpaces()
         isMovable = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
+    }
+
+    /// Menu: "Show in Full Screen". Off (the default), Halo stays on ordinary desktops and steps
+    /// away while an app is fullscreen; on, it stays over fullscreen apps too.
+    static var showsInFullScreen: Bool {
+        get { UserDefaults.standard.bool(forKey: "showInFullScreen") }
+        set { UserDefaults.standard.set(newValue, forKey: "showInFullScreen") }
+    }
+
+    func applySpaces() {
+        collectionBehavior = Self.showsInFullScreen
+            ? [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+            : [.canJoinAllSpaces, .stationary, .ignoresCycle]
     }
 
     // Never steal keyboard focus from whatever the user is typing in.
@@ -615,6 +626,12 @@ final class NotchController {
             }
         }
         syncMouseEvents()
+    }
+
+    /// After the "Show in Full Screen" toggle: join or leave fullscreen spaces now.
+    func applySpaces() {
+        panel?.applySpaces()
+        panel?.orderFrontRegardless()
     }
 
     private func syncMouseEvents() {

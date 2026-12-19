@@ -204,6 +204,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         opens.state = PrayerStore.opensAtPrayer ? .on : .off
         opens.toolTip = "Halo opens for a few seconds when a new prayer begins."
         menu.addItem(opens)
+        let fullScreen = NSMenuItem(title: "Show in Full Screen", action: #selector(toggleFullScreen), keyEquivalent: "")
+        fullScreen.target = self
+        fullScreen.state = NotchPanel.showsInFullScreen ? .on : .off
+        fullScreen.toolTip = "Keep Halo over apps and videos in full screen."
+        menu.addItem(fullScreen)
         let ramadan = NSMenuItem(title: "Preview Ramadan", action: #selector(toggleRamadan), keyEquivalent: "")
         ramadan.target = self
         ramadan.state = Ramadan.previewStart != nil ? .on : .off
@@ -399,6 +404,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleOpensAtPrayer() { PrayerStore.opensAtPrayer.toggle() }
+
+    @objc private func toggleFullScreen() {
+        NotchPanel.showsInFullScreen.toggle()
+        notch.applySpaces()
+    }
 
     @objc private func showWelcome() { onboarding.show(store: store, notch: notch) }
 
