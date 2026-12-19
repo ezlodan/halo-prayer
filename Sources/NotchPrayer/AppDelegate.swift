@@ -13,7 +13,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let widget = WidgetBridge()
     /// Sparkle: checks the appcast once a day, and on "Check for Updates…". Updates are signed
     /// with Halo's own key, so only a build from this project installs.
-    private let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    /// A build without Halo's key (`./release.sh keys` not run) leaves the updater off.
+    private let updater = SPUStandardUpdaterController(
+        startingUpdater: (Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? "SPARKLE_PUBLIC_KEY") != "SPARKLE_PUBLIC_KEY",
+        updaterDelegate: nil, userDriverDelegate: nil)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         notch = NotchController(store: store)

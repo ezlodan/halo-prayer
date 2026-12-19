@@ -152,7 +152,7 @@ final class ScrubModel: ObservableObject {
                 let onSun = hypot(local.x - sun.x, local.y - sun.y) <= Self.grabDistance + 5
                 if (onArc || onSun) && sceneFrame.insetBy(dx: -4, dy: -6).contains(p) {
                     grabbed = true
-                    pinned = nil
+                    if pinned != nil { pinned = nil }
                     Haptics.grab()
                 }
             } else if !sceneFrame.insetBy(dx: -10, dy: -14).contains(p) {
@@ -160,7 +160,7 @@ final class ScrubModel: ObservableObject {
             }
         } else {
             grabbed = false
-            pinned = nil
+            if pinned != nil { pinned = nil }
         }
 
         var target: Date?
@@ -212,7 +212,7 @@ final class ScrubModel: ObservableObject {
 
     func reset() {
         grabbed = false
-        pinned = nil
+        if pinned != nil { pinned = nil }
         if time != nil { time = nil }
         if snapped != nil { snapped = nil }
         if isActive { isActive = false }
