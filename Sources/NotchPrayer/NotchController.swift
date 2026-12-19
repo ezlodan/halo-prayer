@@ -555,6 +555,14 @@ final class NotchController {
                       height: n.height + 1)
     }
 
+    /// True while any app shows a menu on screen (menus live at the pop-up menu window level).
+    private static var isMenuOpen: Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else { return false }
+        let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
+        return list.contains { ($0[kCGWindowLayer as String] as? Int) == menuLevel }
+    }
+
     /// False while a fullscreen app has the screen: the panel stays off those spaces.
     private var isOnScreen: Bool { panel?.isOnActiveSpace ?? false }
 
@@ -597,7 +605,14 @@ final class NotchController {
         if inside {
             closeWork?.cancel(); closeWork = nil
             if !state.isHovering && openWork == nil {
-                let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.setHovering(true) } }
+                let w = DispatchWorkItem { [weak self] in
+                    MainActor.assumeIsolated {
+                        // A menu is open (another app's, or a menu bar item's): the pointer is
+                        // working that menu, so Halo stays closed rather than cover it.
+                        guard let self, !Self.isMenuOpen else { self?.openWork = nil; return }
+                        self.setHovering(true)
+                    }
+                }
                 openWork = w
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: w)
             }

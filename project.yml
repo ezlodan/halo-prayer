@@ -19,7 +19,7 @@ targets:
   Halo:
     type: application
     platform: macOS
-    sources: [Sources/NotchPrayer, Sources/Shared]
+    sources: [Sources/NotchPrayer, Sources/Shared, { path: Support/AppIcon.icns, buildPhase: resources }]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.weeklybuild.notchprayer
       PRODUCT_NAME: Halo Prayer
