@@ -1,0 +1,15 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Halo Prayer</title>
+        <item>
+            <title>0.2.0</title>
+            <pubDate>Sat, 19 Dec 2026 12:16:19 -0600</pubDate>
+            <sparkle:version>3</sparkle:version>
+            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.0/Halo-Prayer-0.2.0.zip" length="3230580" type="application/octet-stream" sparkle:edSignature="QIfJOQFaKGUfZsW4z5OgZ9+WlSq0RO3XNOZStin9yJVi/40IVSONWY6cGe8dfQbAnX3OaXx01b9V8Mv5DHnPBQ=="/>
+        </item>
+    </channel>
+</rss>
