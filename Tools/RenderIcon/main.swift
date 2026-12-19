@@ -14,12 +14,16 @@ let orange = Palette.maghrib.glow.mix(RGB(0xFF8A3D), 0.35)
 /// one mass instead of scattered random spikes.
 let iconCity = City("chicago-icon", "Chicago", .northAmerica, 41.88, -87.63, dense: false, mosques: true, [
     .willis(0.56), .trump(0.7), .hancock(0.84), .aon(0.36),
+    // Towers about 10 pt apart but 12-14 pt wide, so neighbours overlap into one mass with no
+    // slivers of sky between them; some step back near the top, as Willis does.
     // Left of Willis, climbing towards it.
-    .tower(0.2, 9, 14), .tower(0.235, 8, 17), .tower(0.27, 9, 20), .tower(0.305, 9, 24),
-    .tower(0.405, 10, 27), .tower(0.445, 9, 30), .stepped(0.49, [(11, 25), (8, 31)]),
-    // Right of Willis, stepping down past Trump and the Hancock.
-    .stepped(0.625, [(11, 26), (8, 31)]), .tower(0.665, 8, 25), .tower(0.745, 9, 27),
-    .tower(0.785, 8, 22), .tower(0.89, 9, 19), .tower(0.93, 8, 15), .tower(0.965, 9, 12),
+    .tower(0.17, 12, 12), .tower(0.205, 13, 15), .stepped(0.24, [(14, 17), (9, 21)]), .tower(0.28, 13, 23),
+    .stepped(0.32, [(14, 25), (9, 29)]), .tower(0.395, 12, 27), .stepped(0.43, [(14, 28), (9, 33)]),
+    .tower(0.47, 12, 31), .stepped(0.505, [(14, 30), (10, 36)]),
+    // Right of Willis, stepping down past Trump and the Hancock, which keep shoulders either side.
+    .tower(0.6, 12, 33), .stepped(0.635, [(14, 29), (9, 35)]), .tower(0.67, 11, 28), .tower(0.735, 13, 30),
+    .stepped(0.77, [(13, 26), (9, 31)]), .tower(0.805, 12, 27), .tower(0.875, 12, 25),
+    .stepped(0.91, [(13, 20), (9, 24)]), .tower(0.95, 13, 17), .tower(0.985, 12, 13),
 ])
 
 struct HaloIcon: View {
