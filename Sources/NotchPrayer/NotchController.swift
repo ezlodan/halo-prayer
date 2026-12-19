@@ -66,7 +66,7 @@ final class NotchState: ObservableObject {
     }
 
     var expandedSize: CGSize {
-        CGSize(width: max(432, notchSize.width + Self.openWing * 2 + 20), height: notchSize.height + 240)
+        CGSize(width: max(408, notchSize.width + Self.openWing * 2 + 20), height: notchSize.height + 216)
     }
 
     /// Set by the app delegate: pops the location menu at the pointer.
@@ -110,14 +110,15 @@ final class ScrubModel: ObservableObject {
     var sceneFrame: CGRect = .zero
 
     private var grabbed = false
-    private var pinned: Marker?
+    /// The prayer card being hovered, if any.
+    @Published private(set) var pinned: Marker?
     private var lastHalfHour: Int?
     private var lastAbove: Bool?
 
     /// How close (pt) to the arc or the sun the cursor must come to pick the sun up.
     static let grabDistance: CGFloat = 9
 
-    func pin(_ m: Marker?) { pinned = m }
+    func pin(_ m: Marker?) { if pinned != m { pinned = m } }
 
     /// The sun's speed, in seconds of the day per second, and when it last moved.
     private var velocity = 0.0

@@ -414,7 +414,7 @@ struct NiyyahView: View {
 
     private func running(_ s: NiyyahSession) -> some View {
         let ended = niyyah.finished != nil
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(s.text.isEmpty ? "Niyyah" : s.text)
                     .font(.system(size: s.text.count > 22 ? 16 : 21, weight: .bold, design: .rounded))
