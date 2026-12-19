@@ -44,9 +44,12 @@ struct Landscape: View {
                         draw(&ctx, size: size, time: time)
                     }
                 }
+            } else if still || palette.stars < 0.2 {
+                Canvas { ctx, size in drawCity(&ctx, size: size, time: nil) }
             } else {
-                Canvas { ctx, size in
-                    drawCity(&ctx, size: size)
+                // Night: the windows twinkle, slowly, so a few frames a second are plenty.
+                TimelineView(.animation(minimumInterval: 1.0 / 12.0)) { tl in
+                    Canvas { ctx, size in drawCity(&ctx, size: size, time: tl.date.timeIntervalSinceReferenceDate) }
                 }
             }
         }
@@ -74,39 +77,56 @@ struct Landscape: View {
     /// Lit windows on one grid for the whole city, so floors line up and overlapping parts of a
     /// building never double up. Each building has its own occupancy and its floors are lit in
     /// runs, like offices and flats, not an even sprinkle. Too slim for two windows across: dark.
-    /// Returns the brighter and the dimmer windows.
-    private func litWindows(_ bodies: [CGRect], seed: UInt64, chance: Double, size: CGSize = CGSize(width: 1, height: 1.3)) -> (Path, Path) {
-        var bright = Path(), dim = Path()
-        var taken = Set<Int>()
-        var r = SeededRandom(seed: seed)
-        let dx: CGFloat = 2.4, dy: CGFloat = 3
-        for body in bodies {
-            let c0 = Int(ceil((body.minX + 1.1) / dx)), c1 = Int(floor((body.maxX - 1.1 - size.width) / dx))
-            let r0 = Int(ceil((body.minY + 2) / dy)), r1 = Int(floor((body.maxY - 3) / dy))
-            let busy = chance * r.range(0.35, 1.65)
-            guard c1 > c0, r1 >= r0 else { continue }
-            for row in r0...r1 {
-                // A floor is mostly lit or mostly dark.
-                let floor = r.chance(0.55) ? busy * 1.5 : busy * 0.3
-                for col in c0...c1 {
-                    let key = row &* 100_003 &+ col
-                    guard !taken.contains(key) else { continue }
-                    taken.insert(key)
-                    guard r.chance(floor) else { continue }
-                    let rect = CGRect(x: CGFloat(col) * dx, y: CGFloat(row) * dy, width: size.width, height: size.height)
-                    if r.chance(0.7) { bright.addRect(rect) } else { dim.addRect(rect) }
+    /// The windows come in groups, each breathing at its own slow pace (see `fillWindows`); the
+    /// last two groups are the dimmer windows. Built once per city, day and size.
+    private func litWindows(_ bodies: [CGRect], seed: UInt64, chance: Double, size: CGSize = CGSize(width: 1, height: 1.3)) -> LitWindows {
+        let key = "\(seed)|\(city?.id ?? "-")|\(bodies.count)|\(Int(bodies.first?.minX ?? 0))|\(Int(bodies.last?.maxX ?? 0))|\(chance)"
+        return LitWindows.cached(key) {
+            var groups = Array(repeating: Path(), count: LitWindows.groups)
+            var taken = Set<Int>()
+            var r = SeededRandom(seed: seed)
+            let dx: CGFloat = 2.4, dy: CGFloat = 3
+            for body in bodies {
+                let c0 = Int(ceil((body.minX + 1.1) / dx)), c1 = Int(floor((body.maxX - 1.1 - size.width) / dx))
+                let r0 = Int(ceil((body.minY + 2) / dy)), r1 = Int(floor((body.maxY - 3) / dy))
+                let busy = chance * r.range(0.35, 1.65)
+                guard c1 > c0, r1 >= r0 else { continue }
+                for row in r0...r1 {
+                    // A floor is mostly lit or mostly dark.
+                    let floor = r.chance(0.55) ? busy * 1.5 : busy * 0.3
+                    for col in c0...c1 {
+                        let key = row &* 100_003 &+ col
+                        guard !taken.contains(key) else { continue }
+                        taken.insert(key)
+                        guard r.chance(floor) else { continue }
+                        let rect = CGRect(x: CGFloat(col) * dx, y: CGFloat(row) * dy, width: size.width, height: size.height)
+                        groups[Int(r.next() * Double(LitWindows.groups)) % LitWindows.groups].addRect(rect)
+                    }
                 }
             }
+            var all = Path()
+            for g in groups { all.addPath(g) }
+            return LitWindows(groups: groups, all: all)
         }
-        return (bright, dim)
     }
 
-    private func fillWindows(_ c: inout GraphicsContext, _ w: (Path, Path), clip: Path?, alpha: Double) {
+    /// Fills the windows. At night (`time` given) they twinkle slowly and subtly: each group eases
+    /// a little down and back up over 8 to 20 seconds, out of step with the others, and one group
+    /// stays steady, so the city looks lived in rather than blinking.
+    private func fillWindows(_ c: inout GraphicsContext, _ w: LitWindows, clip: Path?, alpha: Double, time: Double?) {
         let lamp = Color(hex: 0xFFD08A)
         c.drawLayer { l in
             if let clip { l.clip(to: clip) }
-            l.fill(w.0, with: .color(lamp.opacity(alpha)))
-            l.fill(w.1, with: .color(lamp.opacity(alpha * 0.55)))
+            for (k, g) in w.groups.enumerated() {
+                let base = k < LitWindows.groups - 2 ? 1.0 : 0.55
+                var breath = 1.0
+                if let time, k > 0 {
+                    let speed = 2 * Double.pi / (8 + 1.7 * Double(k))
+                    let wave = 0.5 + 0.5 * sin(time * speed + Double(k) * 2.4)
+                    breath = 1 - 0.32 * wave * wave
+                }
+                l.fill(g, with: .color(lamp.opacity(alpha * base * breath)))
+            }
         }
     }
 
@@ -152,7 +172,7 @@ struct Landscape: View {
     }
 
     /// City in depth: three layers of architecture, each a step closer and darker.
-    private func drawCity(_ ctx: inout GraphicsContext, size: CGSize) {
+    private func drawCity(_ ctx: inout GraphicsContext, size: CGSize, time: Double?) {
         let w = size.width
         let g = horizon + 2
         let night = min(1, max(0, (palette.stars - 0.15) / 0.6)) * (1 - wakeAlpha)
@@ -170,7 +190,7 @@ struct Landscape: View {
         risen(&ctx, by: rise.far, alpha: rise.farAlpha, above: g + 1, width: w) { c in
             drawHills(&c, layers, depth: depth, ground: g, night: night)
             c.fill(far.path, with: .color(depth.at(Depth.far).color))
-            if night > 0 { fillWindows(&c, litWindows(far.bodies, seed: seed &+ 31, chance: 0.14, size: CGSize(width: 0.9, height: 1.1)), clip: far.path, alpha: 0.5 * night) }
+            if night > 0 { fillWindows(&c, litWindows(far.bodies, seed: seed &+ 31, chance: 0.14, size: CGSize(width: 0.9, height: 1.1)), clip: far.path, alpha: 0.5 * night, time: time) }
         }
 
         // 2. The skyline: landmarks, towers, mosques and minarets.
@@ -178,7 +198,7 @@ struct Landscape: View {
         let midColor = depth.at(Depth.mid)
         risen(&ctx, by: rise.mid, alpha: rise.midAlpha, above: g + 2, width: w) { c in
             c.fill(mid.path, with: .color(midColor.color))
-            if night > 0 { fillWindows(&c, litWindows(mid.bodies, seed: seed &+ 77, chance: 0.34), clip: mid.path, alpha: 0.95 * night) }
+            if night > 0 { fillWindows(&c, litWindows(mid.bodies, seed: seed &+ 77, chance: 0.34), clip: mid.path, alpha: 0.95 * night, time: time) }
             for (p, on) in wakingWindows(mid.bodies, seed: seed &+ 99) { c.fill(p, with: .color(lamp.opacity(0.95 * on))) }
         }
 
@@ -212,7 +232,7 @@ struct Landscape: View {
         let nearColor = depth.at(Depth.near)
         risen(&ctx, by: rise.near, alpha: rise.nearAlpha, above: g + 11, width: w) { c in
             c.fill(near.path, with: .color(nearColor.color))
-            if night > 0 { fillWindows(&c, litWindows(near.bodies, seed: seed &+ 5, chance: 0.12), clip: near.path, alpha: 0.6 * night) }
+            if night > 0 { fillWindows(&c, litWindows(near.bodies, seed: seed &+ 5, chance: 0.12), clip: near.path, alpha: 0.6 * night, time: time) }
         }
         ctx.fill(Path(CGRect(x: 0, y: g + 9, width: w, height: size.height - g - 9)),
                  with: .linearGradient(Gradient(colors: [nearColor.color, depth.at(1).color]),
@@ -250,8 +270,8 @@ struct Landscape: View {
         let layers = SkylineCache.layers(seed: seed, city: city, width: w, ground: water)
         let skyline = layers.mid
         let building = depth.at(Depth.mid)
-        let lit = night > 0 ? litWindows(skyline.bodies, seed: seed &+ 77, chance: 0.34) : (Path(), Path())
-        var windows = lit.0; windows.addPath(lit.1)
+        let lit = night > 0 ? litWindows(skyline.bodies, seed: seed &+ 77, chance: 0.34) : .empty
+        let windows = lit.all
         let lamp = Color(hex: 0xFFD08A)
         let waking = wakingWindows(skyline.bodies, seed: seed &+ 99)
 
@@ -325,8 +345,25 @@ struct Landscape: View {
         // The far side of the city, so there's depth here too.
         ctx.fill(layers.far.path, with: .color(depth.at(Depth.far).color))
         ctx.fill(skyline.path, with: .color(building.color))
-        if night > 0 { fillWindows(&ctx, lit, clip: skyline.path, alpha: 0.9 * night) }
+        if night > 0 { fillWindows(&ctx, lit, clip: skyline.path, alpha: 0.9 * night, time: still ? nil : time) }
         for (p, on) in waking { ctx.fill(p, with: .color(lamp.opacity(0.95 * on))) }
+    }
+}
+
+/// A city's lit windows, in groups that twinkle out of step.
+struct LitWindows {
+    static let groups = 8
+    let groups: [Path]
+    let all: Path
+    static let empty = LitWindows(groups: [], all: Path())
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var store: [String: LitWindows] = [:]
+    static func cached(_ key: String, _ make: () -> LitWindows) -> LitWindows {
+        lock.lock(); if let hit = store[key] { lock.unlock(); return hit }; lock.unlock()
+        let made = make()
+        lock.lock(); if store.count > 24 { store.removeAll() }; store[key] = made; lock.unlock()
+        return made
     }
 }
 

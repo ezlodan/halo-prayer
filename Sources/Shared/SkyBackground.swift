@@ -98,7 +98,7 @@ struct Stars: View {
         var rng = SeededRandom(seed: 0x9E3779B97F4A7C15)
         return (0..<44).map { _ in
             Speck(x: rng.next(), y: rng.next(), r: 0.45 + rng.next() * 0.9,
-                  phase: rng.next() * .pi * 2, speed: 0.4 + rng.next() * 1.2)
+                  phase: rng.next() * .pi * 2, speed: 0.25 + rng.next() * 0.5)
         }
     }()
 
@@ -108,7 +108,7 @@ struct Stars: View {
                 if still {
                     sky(at: 0)
                 } else {
-                    TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { tl in
+                    TimelineView(.animation(minimumInterval: 1.0 / 15.0)) { tl in
                         sky(at: tl.date.timeIntervalSinceReferenceDate)
                     }
                 }
@@ -120,7 +120,9 @@ struct Stars: View {
     private func sky(at t: Double) -> some View {
         Canvas { ctx, size in
             for s in Self.specks {
-                let twinkle = 0.6 + 0.4 * sin(t * s.speed + s.phase)
+                // A slow, gentle shimmer: each star eases between full and about two-thirds, at its
+                // own pace of 8 to 25 seconds, with a faint second beat so none looks mechanical.
+                let twinkle = 0.82 + 0.13 * sin(t * s.speed + s.phase) + 0.05 * sin(t * s.speed * 2.7 + s.phase * 1.3)
                 let rect = CGRect(x: s.x * size.width, y: 0.08 * size.height + s.y * size.height * 0.5,
                                   width: s.r * 2, height: s.r * 2)
                 ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.75 * amount * twinkle)))
