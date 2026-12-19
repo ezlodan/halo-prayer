@@ -9,9 +9,10 @@ let palette = Palette.blend([(.maghrib, 0.75), (.isha, 0.25)])
 let orange = Palette.maghrib.glow.mix(RGB(0xFF8A3D), 0.35)
 
 /// Chicago, the way the app draws it: Willis rising into the ring, Trump and the Hancock to its
-/// right, Aon to its left, over low streets. Only the landmarks stand tall, so it stays clean.
-let iconCity = City("chicago-icon", "Chicago", .northAmerica, 41.88, -87.63, dense: false, mosques: true, [
+/// right, Aon to its left, in a dense downtown of ordinary towers.
+let iconCity = City("chicago-icon", "Chicago", .northAmerica, 41.88, -87.63, dense: true, mosques: true, [
     .willis(0.56), .trump(0.7), .hancock(0.84), .aon(0.36),
+    .tower(0.45, 8, 34), .stepped(0.22, [(11, 24), (7, 32)]), .tower(0.93, 9, 30, spire: 5), .tower(0.12, 8, 27),
 ])
 
 struct HaloIcon: View {
@@ -19,7 +20,16 @@ struct HaloIcon: View {
         let shape = RoundedRectangle(cornerRadius: 185, style: .continuous)
         ZStack {
             ZStack {
-                SkyBackground(palette: palette, notchHeight: 0, reduceTransparency: false, highContrast: false, still: true)
+                // The app's sky (SkyBackground) without its black notch fade and text scrim, which
+                // belong to the notch, not to a tile: the palette gradient, the low glow, and the
+                // same stars, drawn at notch scale and enlarged with the city.
+                LinearGradient(colors: [palette.top, palette.bottom], startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [palette.glowColor.opacity(0.18), .clear],
+                               center: UnitPoint(x: 0.5, y: 0.7), startRadius: 4, endRadius: 824 * 0.55)
+                Stars(amount: 1, still: true)
+                    .frame(width: 824 / 3, height: 824 / 3)
+                    .scaleEffect(3)
+                    .frame(width: 824, height: 824)
                 // The ring, dead centre of the tile, drawn like the app's GlowBar: a gradient
                 // line from 60% to full colour, a tight glow and a wide soft bloom.
                 Circle()
