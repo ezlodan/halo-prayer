@@ -122,7 +122,7 @@ extension City {
         City("seattle", "Seattle", .northAmerica, 47.61, -122.33, dense: true, [.spaceNeedle(0.4), .tower(0.55, 11, 42), .wheel(0.68, 11), .customHouse(0.48), .mountain(0.86, close: true, snow: 27, [(-52, -1), (-26, 18), (-8, 34), (6, 34), (24, 18), (52, -1)])]),
         City("stLouis", "St. Louis", .northAmerica, 38.63, -90.20, [.gatewayArch(0.5), .capitol(0.32), .tower(0.65, 9, 28)]),
         City("toronto", "Toronto", .northAmerica, 43.65, -79.38, dense: true, [.cnTower(0.45), .oratoryDome(0.37), .tower(0.55, 10, 38), .tower(0.6, 9, 36, spire: 5), .tower(0.66, 8, 30, slant: 5)]),
-        City("vancouver", "Vancouver", .northAmerica, 49.28, -123.12, dense: true, [.canadaPlace(0.38), .lookout(0.5), .suspension(0.7, 24, tower: 32, deck: 10, side: 15), .tower(0.56, 8, 34), .mountain(0.5, snow: 29, [(-200, -1), (-170, 14), (-140, 24), (-110, 20), (-80, 33), (-60, 28), (-30, 36), (0, 30), (30, 34), (60, 24), (90, 30), (120, 20), (160, 26), (200, -1)])]),
+        City("vancouver", "Vancouver", .northAmerica, 49.28, -123.12, dense: true, [.canadaPlace(0.38), .lookout(0.5), .suspension(0.7, 24, tower: 32, deck: 10, side: 15), .tower(0.56, 8, 34), .mountain(0.5, snow: 31, [(-200, -1), (-170, 14), (-140, 24), (-110, 20), (-80, 33), (-60, 28), (-30, 36), (0, 30), (30, 34), (60, 24), (90, 30), (120, 20), (160, 26), (200, -1)])]),
         City("washington", "Washington, D.C.", .northAmerica, 38.90, -77.04, [.obelisk(0.46), .capitol(0.63), .lincoln(0.3), .salute(0.8)]),
     ]
 
