@@ -329,7 +329,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let n = notch!
         let here = store.city
         let menu = NSMenu()
-        menu.delegate = stylePreview
+        // Inside the Style menu, which already holds the notch open: closing this one only
+        // drops the city being previewed, it doesn't close the notch.
+        menu.delegate = regionPreview
         func row(_ title: String, _ choice: String) -> NSMenuItem {
             StayOpenMenuRow.item(title, isOn: { n.state.skyline == choice }, onHover: { n.showSkyline(choice) }) {
                 n.state.skyline = choice
