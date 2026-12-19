@@ -145,12 +145,13 @@ struct ExpandedView: View {
             // The minutes and "has begun" ease over; while the sun is moving they just keep up.
             .animation(Motion.standard, value: scrub.time == nil ? trailing(t, window: window) : "")
 
-            // Only while a prayer card is hovered: how far along the way to it (or since it) now is.
+            // Always the prayer's progress, as before. While a prayer card is hovered it shows the
+            // way to that prayer (or since it) instead.
             let span = journey(to: scrub.pinned)
-            GlowBar(progress: span?.fill ?? 0, color: palette.light(for: store.window(at: store.now)), height: 3,
-                    trackOpacity: 0.16)
-                .opacity(span == nil ? 0 : (span!.past ? 0.45 : 1))
-                .animation(Motion.quick, value: span == nil)
+            GlowBar(progress: span?.fill ?? window?.progress(at: t) ?? 0, color: palette.light(for: window), height: 3,
+                    trackOpacity: 0.16, animated: !scrub.isActive && scrub.time == nil)
+                .opacity(span?.past == true ? 0.45 : 1)
+                .animation(Motion.quick, value: span?.past == true)
         }
     }
 
