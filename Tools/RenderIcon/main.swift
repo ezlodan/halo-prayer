@@ -9,10 +9,17 @@ let palette = Palette.blend([(.maghrib, 0.75), (.isha, 0.25)])
 let orange = Palette.maghrib.glow.mix(RGB(0xFF8A3D), 0.35)
 
 /// Chicago, the way the app draws it: Willis rising into the ring, Trump and the Hancock to its
-/// right, Aon to its left, in a dense downtown of ordinary towers.
-let iconCity = City("chicago-icon", "Chicago", .northAmerica, 41.88, -87.63, dense: true, mosques: true, [
+/// right, Aon to its left. Around them a downtown of towers set shoulder to shoulder, rising
+/// steadily towards Willis and falling away to low streets at the edges, so the city reads as
+/// one mass instead of scattered random spikes.
+let iconCity = City("chicago-icon", "Chicago", .northAmerica, 41.88, -87.63, dense: false, mosques: true, [
     .willis(0.56), .trump(0.7), .hancock(0.84), .aon(0.36),
-    .tower(0.45, 8, 34), .stepped(0.22, [(11, 24), (7, 32)]), .tower(0.93, 9, 30, spire: 5), .tower(0.12, 8, 27),
+    // Left of Willis, climbing towards it.
+    .tower(0.2, 9, 14), .tower(0.235, 8, 17), .tower(0.27, 9, 20), .tower(0.305, 9, 24),
+    .tower(0.405, 10, 27), .tower(0.445, 9, 30), .stepped(0.49, [(11, 25), (8, 31)]),
+    // Right of Willis, stepping down past Trump and the Hancock.
+    .stepped(0.625, [(11, 26), (8, 31)]), .tower(0.665, 8, 25), .tower(0.745, 9, 27),
+    .tower(0.785, 8, 22), .tower(0.89, 9, 19), .tower(0.93, 8, 15), .tower(0.965, 9, 12),
 ])
 
 struct HaloIcon: View {
