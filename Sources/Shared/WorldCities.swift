@@ -28,7 +28,7 @@ extension City {
         City("makkah", "Makkah", .middleEast, 21.42, 39.83, mosques: true, [.abrajAlBait(0.6), .haram(0.3), .mountain(0.88, [(-40, -1), (-14, 12), (6, 18), (26, 10), (44, -1)]), .mountain(0.12, [(-44, -1), (-24, 12), (-6, 21), (12, 14), (40, -1)])]),
         City("manama", "Manama", .middleEast, 26.23, 50.58, dense: true, [.twinSails(0.47), .ifc(0.6, 40), .ifc(0.64, 40), .mosque(0.28, hall: 30, dome: 9, minarets: [-18, 18], 30), .palms(0.78)]),
         City("muscat", "Muscat", .middleEast, 23.59, 58.41, mosques: true, [.mosque(0.5, hall: 34, dome: 9, minarets: [-30, -22, 22], 34, onion: true), .fort(0.27), .mountain(0.82, [(-52, -1), (-30, 16), (-16, 12), (0, 26), (14, 18), (28, 23), (52, -1)])]),
-        City("riyadh", "Riyadh", .middleEast, 24.71, 46.68, dense: true, [.kingdomCentre(0.44), .faisaliah(0.6), .pifTower(0.72), .majdoul(0.81), .tower(0.67, 7, 32, slant: -5), .fort(0.24)]),
+        City("riyadh", "Riyadh", .middleEast, 24.71, 46.68, dense: true, [.kingdomCentre(0.44), .faisaliah(0.6), .pifTower(0.74), .majdoul(0.83), .fort(0.24)]),
         City("tehran", "Tehran", .middleEast, 35.69, 51.39, dense: true, [.azadi(0.44), .podTower(0.61, 42, pod: 10, tip: 59), .mountain(0.82, [(-60, -1), (-34, 16), (-12, 33), (2, 27), (20, 34), (40, 14), (60, -1)]), .tower(0.3, 8, 24)]),
     ]
 

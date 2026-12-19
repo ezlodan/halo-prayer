@@ -125,7 +125,12 @@ struct Landscape: View {
         let midColor = palette.hills[1].mix(palette.haze, 0.12)
         risen(&ctx, by: rise.mid, alpha: rise.midAlpha, above: g + 2, width: w) { c in
             c.fill(mid.path, with: .color(midColor.color))
-            if night > 0 { c.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night))) }
+            if night > 0 {
+                c.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night)))
+                // Moonlight catches the landmarks' edges, so at night they still lead the skyline
+                // instead of sinking behind the lit streets.
+                c.stroke(mid.landmarks, with: .color(palette.haze.mix(RGB(0xFFFFFF), 0.5).color.opacity(0.5 * night)), lineWidth: 0.8)
+            }
             for (p, on) in wakingWindows(mid.bodies, seed: seed &+ 99) { c.fill(p, with: .color(lamp.opacity(0.95 * on))) }
         }
 
@@ -422,7 +427,8 @@ enum SkylineCache {
 
     static func layers(seed: UInt64, city: City?, width w: CGFloat, ground g: CGFloat) -> Layers {
         // Away from the known cities the skyline is one place, not a new one each day.
-        let seed = city == nil ? 7 : seed
+        // Mixed with the city, so the far haze and near roofs differ from city to city too.
+        let seed = city == nil ? 7 : seed ^ (city?.id.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 } ?? 0)
         let key = "\(seed)|\(city?.id ?? "-")|\(Int(w))|\(Int(g))"
         lock.lock(); defer { lock.unlock() }
         if let hit = store[key] { return hit }

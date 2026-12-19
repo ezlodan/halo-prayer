@@ -60,6 +60,8 @@ struct SkylineDrawing {
     var bodies: [CGRect] = []
     /// Where a river runs through, under the bridges.
     var water: [ClosedRange<CGFloat>] = []
+    /// The landmarks alone, so night can catch their edges.
+    var landmarks = Path()
 
     mutating func box(_ x: CGFloat, _ ground: CGFloat, w: CGFloat, h: CGFloat, windows: Bool = true) {
         let r = CGRect(x: x - w / 2, y: ground - h, width: w, height: h + 2)
@@ -144,6 +146,7 @@ enum CitySkyline {
         }
         streets(&d, rng: &rng, width: w, ground: g, dense: city?.dense ?? true, around: plots)
         d.path = d.path.union(sights).union(mosques)
+        d.landmarks = sights
         return d
     }
 
@@ -358,11 +361,14 @@ enum CitySkyline {
         d.path.addPath(p)
     }
 
+    /// Riyadh's "bottle opener": a broad tower whose top opens into a tall parabola, crossed
+    /// by the skybridge. Wide enough that the opening reads at notch size.
     static func kingdomCentre(_ d: inout SkylineDrawing, _ x: CGFloat, _ g: CGFloat) {
-        d.box(x, g, w: 12, h: 34)
-        d.poly([.init(x: x - 6, y: g - 34), .init(x: x - 1.4, y: g - 52), .init(x: x - 1.4, y: g - 46), .init(x: x - 3, y: g - 34)])
-        d.poly([.init(x: x + 6, y: g - 34), .init(x: x + 1.4, y: g - 52), .init(x: x + 1.4, y: g - 46), .init(x: x + 3, y: g - 34)])
-        d.path.addRect(CGRect(x: x - 2.6, y: g - 45, width: 5.2, height: 1.4))
+        d.box(x, g, w: 15, h: 36)
+        d.poly([.init(x: x - 7.5, y: g - 35.6), .init(x: x - 1.6, y: g - 58), .init(x: x - 1.6, y: g - 51), .init(x: x - 4, y: g - 35.6)])
+        d.poly([.init(x: x + 7.5, y: g - 35.6), .init(x: x + 1.6, y: g - 58), .init(x: x + 1.6, y: g - 51), .init(x: x + 4, y: g - 35.6)])
+        d.path.addRect(CGRect(x: x - 3.2, y: g - 49, width: 6.4, height: 1.6))
+        d.bodies.append(CGRect(x: x - 6.5, y: g - 34, width: 13, height: 34))
     }
 
     static func faisaliah(_ d: inout SkylineDrawing, _ x: CGFloat, _ g: CGFloat) {

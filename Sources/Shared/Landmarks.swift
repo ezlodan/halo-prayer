@@ -911,7 +911,7 @@ extension Sight {
     } }
     static func burjKhalifa(_ at: CGFloat) -> Sight { Sight(at, 8, skirt: 10) { CitySkyline.burjKhalifa(&$0.d, $0.x, $0.g) } }
     static func burjAlArab(_ at: CGFloat) -> Sight { Sight(at, 9, skirt: 0) { CitySkyline.burjAlArab(&$0.d, $0.x, $0.g) } }
-    static func kingdomCentre(_ at: CGFloat) -> Sight { Sight(at, 8, skirt: 10) { CitySkyline.kingdomCentre(&$0.d, $0.x, $0.g) } }
+    static func kingdomCentre(_ at: CGFloat) -> Sight { Sight(at, 9, skirt: 10) { CitySkyline.kingdomCentre(&$0.d, $0.x, $0.g) } }
     static func faisaliah(_ at: CGFloat) -> Sight { Sight(at, 7, skirt: 8) { CitySkyline.faisaliah(&$0.d, $0.x, $0.g) } }
     static func cnTower(_ at: CGFloat) -> Sight { Sight(at, 6, skirt: 10) { CitySkyline.cnTower(&$0.d, $0.x, $0.g) } }
     static func spaceNeedle(_ at: CGFloat) -> Sight { Sight(at, 8, skirt: 0) { CitySkyline.spaceNeedle(&$0.d, $0.x, $0.g) } }
@@ -960,7 +960,7 @@ extension Sight {
     } }
     /// PIF Tower in the King Abdullah Financial District: a slab with a sloping, split crown.
     static func pifTower(_ at: CGFloat) -> Sight { Sight(at, 6, skirt: 12) { s in
-        s.box(0, 10, 42, lit: true); s.poly([(-5, 41.7), (-5, 46), (5, 53), (5, 41.7)]); s.gap([(-5.5, 44.5), (5.5, 51.5), (5.5, 50), (-5.5, 43)])
+        s.box(0, 10, 38, lit: true); s.poly([(-5, 37.7), (-5, 42), (5, 48), (5, 37.7)]); s.gap([(-5.5, 40.5), (5.5, 46.5), (5.5, 45), (-5.5, 39)])
     } }
     /// Al Majdoul Tower: a slim tower with the open window near its top.
     static func majdoul(_ at: CGFloat) -> Sight { Sight(at, 5.5, skirt: 12) { s in
