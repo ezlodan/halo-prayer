@@ -53,21 +53,54 @@ struct Landscape: View {
         .allowsHitTesting(false)
     }
 
-    private func litWindows(_ bodies: [CGRect], seed: UInt64, chance: Double) -> Path {
-        var windows = Path()
-        var wr = SeededRandom(seed: seed)
+    /// Every layer's colour comes from one rule, the same at every hour: the further away, the
+    /// closer to the sky behind it. The sky at the horizon (with its glow) is 0, the darkest
+    /// ground is 1. So far things are always paler than near ones, and at night nothing stands
+    /// brighter than the sky.
+    private struct Depth {
+        let sky, dark: RGB
+        init(_ p: Palette) { sky = p.skyBottom.mix(p.glow, 0.12); dark = p.hills[3] }
+        func at(_ t: Double) -> RGB { sky.mix(dark, t) }
+        static let hills = 0.17, closeHills = 0.27, far = 0.34, mid = 0.58, ground = 0.7, near = 0.84
+    }
+
+    /// Lit windows on one grid for the whole city, so floors line up and overlapping parts of a
+    /// building never double up. Each building has its own occupancy and its floors are lit in
+    /// runs, like offices and flats, not an even sprinkle. Too slim for two windows across: dark.
+    /// Returns the brighter and the dimmer windows.
+    private func litWindows(_ bodies: [CGRect], seed: UInt64, chance: Double, size: CGSize = CGSize(width: 1, height: 1.3)) -> (Path, Path) {
+        var bright = Path(), dim = Path()
+        var taken = Set<Int>()
+        var r = SeededRandom(seed: seed)
+        let dx: CGFloat = 2.4, dy: CGFloat = 3
         for body in bodies {
-            var y = body.minY + 2.2
-            while y < body.maxY - 3 {
-                var x = body.minX + 1.4
-                while x < body.maxX - 1.6 {
-                    if wr.chance(chance) { windows.addRect(CGRect(x: x, y: y, width: 1, height: 1.3)) }
-                    x += 2.4
+            let c0 = Int(ceil((body.minX + 1.1) / dx)), c1 = Int(floor((body.maxX - 1.1 - size.width) / dx))
+            let r0 = Int(ceil((body.minY + 2) / dy)), r1 = Int(floor((body.maxY - 3) / dy))
+            let busy = chance * r.range(0.35, 1.65)
+            guard c1 > c0, r1 >= r0 else { continue }
+            for row in r0...r1 {
+                // A floor is mostly lit or mostly dark.
+                let floor = r.chance(0.55) ? busy * 1.5 : busy * 0.3
+                for col in c0...c1 {
+                    let key = row &* 100_003 &+ col
+                    guard !taken.contains(key) else { continue }
+                    taken.insert(key)
+                    guard r.chance(floor) else { continue }
+                    let rect = CGRect(x: CGFloat(col) * dx, y: CGFloat(row) * dy, width: size.width, height: size.height)
+                    if r.chance(0.7) { bright.addRect(rect) } else { dim.addRect(rect) }
                 }
-                y += 3
             }
         }
-        return windows
+        return (bright, dim)
+    }
+
+    private func fillWindows(_ c: inout GraphicsContext, _ w: (Path, Path), clip: Path?, alpha: Double) {
+        let lamp = Color(hex: 0xFFD08A)
+        c.drawLayer { l in
+            if let clip { l.clip(to: clip) }
+            l.fill(w.0, with: .color(lamp.opacity(alpha)))
+            l.fill(w.1, with: .color(lamp.opacity(alpha * 0.55)))
+        }
     }
 
     /// The waking windows in the order they light, as small groups, each with its brightness now.
@@ -93,74 +126,86 @@ struct Landscape: View {
         }
     }
 
+    /// The mountains behind the city: the far range, any close one, and snow on the peaks
+    /// that catches the low sun (rose at dusk, faint at night).
+    private func drawHills(_ c: inout GraphicsContext, _ layers: SkylineCache.Layers, depth: Depth, ground g: CGFloat, night: Double) {
+        for (path, t) in [(layers.hills, Depth.hills), (layers.closeHills, Depth.closeHills)] where !path.isEmpty {
+            c.fill(path, with: .linearGradient(Gradient(colors: [depth.at(t).color, depth.at(t * 0.55).color]),
+                                               startPoint: CGPoint(x: 0, y: g - 30), endPoint: CGPoint(x: 0, y: g)))
+        }
+        if !layers.snow.isEmpty {
+            let snow = depth.at(Depth.hills * 0.4).mix(palette.glow, 0.5 - 0.3 * night).mix(RGB(0xFFFFFF), 0.25 * (1 - night))
+            c.fill(layers.snow, with: .color(snow.color.opacity(0.9 - 0.45 * night)))
+        }
+    }
+
     /// City in depth: three layers of architecture, each a step closer and darker.
     private func drawCity(_ ctx: inout GraphicsContext, size: CGSize) {
         let w = size.width
         let g = horizon + 2
         let night = min(1, max(0, (palette.stars - 0.15) / 0.6)) * (1 - wakeAlpha)
         let lamp = Color(hex: 0xFFD08A)
+        let depth = Depth(palette)
 
         // Ground under everything.
-        let groundTop = palette.hills[1].mix(palette.haze, 0.3)
         ctx.fill(Path(CGRect(x: 0, y: g, width: w, height: size.height - g)),
-                 with: .linearGradient(Gradient(colors: [groundTop.color, palette.hills[3].color]),
+                 with: .linearGradient(Gradient(colors: [depth.at(Depth.ground).color, depth.at(1).color]),
                                        startPoint: CGPoint(x: 0, y: g), endPoint: CGPoint(x: 0, y: g + 40)))
 
-        // 1. Far city in the haze, slightly raised so it shows behind the skyline.
+        // 1. The mountains, then the far city in the haze, one flat tone.
         let layers = SkylineCache.layers(seed: seed, city: city, width: w, ground: g)
         let far = layers.far
-        let farColor = palette.hills[0].mix(palette.haze, 0.6)
         risen(&ctx, by: rise.far, alpha: rise.farAlpha, above: g + 1, width: w) { c in
-            if !layers.hills.isEmpty {
-                c.fill(layers.hills, with: .linearGradient(Gradient(colors: [palette.hills[0].mix(palette.haze, 0.78).color, palette.haze.color]),
-                                                           startPoint: CGPoint(x: 0, y: g - 40), endPoint: CGPoint(x: 0, y: g)))
-            }
-            c.fill(far.path, with: .linearGradient(Gradient(colors: [farColor.color, palette.haze.color]),
-                                                   startPoint: CGPoint(x: 0, y: g - 40), endPoint: CGPoint(x: 0, y: g)))
-            if night > 0 { c.fill(litWindows(far.bodies, seed: seed &+ 31, chance: 0.12), with: .color(lamp.opacity(0.4 * night))) }
+            drawHills(&c, layers, depth: depth, ground: g, night: night)
+            c.fill(far.path, with: .color(depth.at(Depth.far).color))
+            if night > 0 { fillWindows(&c, litWindows(far.bodies, seed: seed &+ 31, chance: 0.1, size: CGSize(width: 0.9, height: 1.1)), clip: far.path, alpha: 0.45 * night) }
         }
 
         // 2. The skyline: landmarks, towers, mosques and minarets.
         let mid = layers.mid
-        let midColor = palette.hills[1].mix(palette.haze, 0.12)
+        let midColor = depth.at(Depth.mid)
         risen(&ctx, by: rise.mid, alpha: rise.midAlpha, above: g + 2, width: w) { c in
             c.fill(mid.path, with: .color(midColor.color))
-            if night > 0 { c.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night))) }
+            if night > 0 { fillWindows(&c, litWindows(mid.bodies, seed: seed &+ 77, chance: 0.24), clip: mid.path, alpha: 0.9 * night) }
             for (p, on) in wakingWindows(mid.bodies, seed: seed &+ 99) { c.fill(p, with: .color(lamp.opacity(0.95 * on))) }
         }
 
-        // The river under a bridge, widening towards the near bank.
+        // The river under a bridge: a band of water lying flat, a little paler than the street,
+        // with the sky caught along its far edge and a few slow ripples.
         for r in mid.water {
             var river = Path()
-            river.move(to: CGPoint(x: r.lowerBound, y: g - 0.5))
-            river.addLine(to: CGPoint(x: r.upperBound, y: g - 0.5))
-            river.addQuadCurve(to: CGPoint(x: r.upperBound + 6, y: g + 10), control: CGPoint(x: r.upperBound + 1, y: g + 6))
-            river.addLine(to: CGPoint(x: r.lowerBound - 6, y: g + 10))
-            river.addQuadCurve(to: CGPoint(x: r.lowerBound, y: g - 0.5), control: CGPoint(x: r.lowerBound - 1, y: g + 6))
-            let sky = palette.skyBottom.mix(palette.haze, 0.35)
-            ctx.fill(river, with: .linearGradient(Gradient(colors: [sky.mix(palette.hills[1], 0.12).color, sky.mix(palette.hills[2], 0.5).color]),
+            river.move(to: CGPoint(x: r.lowerBound, y: g))
+            river.addLine(to: CGPoint(x: r.upperBound, y: g))
+            river.addLine(to: CGPoint(x: r.upperBound + 3, y: g + 10))
+            river.addLine(to: CGPoint(x: r.lowerBound - 3, y: g + 10))
+            river.closeSubpath()
+            ctx.fill(river, with: .linearGradient(Gradient(colors: [depth.at(Depth.mid - 0.08).color, depth.at(Depth.near).color]),
                                                   startPoint: CGPoint(x: 0, y: g), endPoint: CGPoint(x: 0, y: g + 10)))
+            ctx.fill(Path(CGRect(x: r.lowerBound, y: g, width: r.upperBound - r.lowerBound, height: 0.6)),
+                     with: .color(depth.at(Depth.far).color.opacity(0.7)))
             var ripples = Path()
             let span = r.upperBound - r.lowerBound
-            for (u, dy, l) in [(0.16, 2.2, 0.2), (0.6, 3.4, 0.26), (0.3, 5.4, 0.3), (0.74, 7, 0.22)] as [(CGFloat, CGFloat, CGFloat)] {
-                ripples.addRect(CGRect(x: r.lowerBound + span * u, y: g + dy, width: span * l, height: 0.6))
+            for (u, dy, l) in [(0.16, 2.6, 0.2), (0.6, 4, 0.26), (0.3, 6, 0.3), (0.74, 7.6, 0.22)] as [(CGFloat, CGFloat, CGFloat)] {
+                ripples.addRect(CGRect(x: r.lowerBound + span * u, y: g + dy, width: span * l, height: 0.5))
             }
-            ctx.fill(ripples, with: .color(midColor.color.opacity(0.35)))
+            ctx.fill(ripples, with: .color(depth.at(Depth.far).color.opacity(0.35)))
         }
 
         // A soft band of haze at street level separates the skyline from the rooftops.
+        let haze = depth.at(Depth.far).color
         ctx.fill(Path(CGRect(x: 0, y: g - 6, width: w, height: 14)),
-                 with: .linearGradient(Gradient(colors: [palette.haze.color.opacity(0), palette.haze.color.opacity(0.35),
-                                                         palette.haze.color.opacity(0)]),
+                 with: .linearGradient(Gradient(colors: [haze.opacity(0), haze.opacity(0.3), haze.opacity(0)]),
                                        startPoint: CGPoint(x: 0, y: g - 6), endPoint: CGPoint(x: 0, y: g + 8)))
 
-        // 3. Near rooftops, darkest, a little lower.
+        // 3. Near rooftops, darkest, a little lower, with the odd window still lit.
         let near = layers.near
+        let nearColor = depth.at(Depth.near)
         risen(&ctx, by: rise.near, alpha: rise.nearAlpha, above: g + 11, width: w) { c in
-            c.fill(near.path, with: .color(palette.hills[2].mix(palette.hills[3], 0.4).color))
+            c.fill(near.path, with: .color(nearColor.color))
+            if night > 0 { fillWindows(&c, litWindows(near.bodies, seed: seed &+ 5, chance: 0.12), clip: near.path, alpha: 0.6 * night) }
         }
         ctx.fill(Path(CGRect(x: 0, y: g + 9, width: w, height: size.height - g - 9)),
-                 with: .linearGradient(Gradient(colors: [palette.hills[2].mix(palette.hills[3], 0.4).color, palette.hills[3].color]),
+                 with: .linearGradient(Gradient(colors: [nearColor.color, depth.at(1).color]),
                                        startPoint: CGPoint(x: 0, y: g + 9), endPoint: CGPoint(x: 0, y: g + 40)))
     }
 
@@ -184,8 +229,9 @@ struct Landscape: View {
         let night = min(1, max(0, (palette.stars - 0.15) / 0.6)) * (1 - wakeAlpha)
 
         // Water: the low sky's colour at the waterline, deepening below.
-        let surface = palette.skyBottom.mix(palette.hills[2], 0.45)
-        let deep = palette.hills[3].mix(palette.skyTop, 0.25)
+        let depth = Depth(palette)
+        let surface = depth.at(0.45)
+        let deep = depth.at(0.95)
         ctx.fill(Path(CGRect(x: 0, y: water, width: w, height: size.height - water)),
                  with: .linearGradient(Gradient(colors: [surface.color, deep.color]),
                                        startPoint: CGPoint(x: 0, y: water),
@@ -193,24 +239,9 @@ struct Landscape: View {
 
         let layers = SkylineCache.layers(seed: seed, city: city, width: w, ground: water)
         let skyline = layers.mid
-        let building = palette.hills[1].mix(palette.haze, 0.12)
-
-        // Lit windows: a sparse, seeded grid on each building (same every frame).
-        var windows = Path()
-        if night > 0 {
-            var wr = SeededRandom(seed: seed &+ 77)
-            for body in skyline.bodies {
-                var y = body.minY + 2.2
-                while y < body.maxY - 3 {
-                    var x = body.minX + 1.4
-                    while x < body.maxX - 1.6 {
-                        if wr.chance(0.22) { windows.addRect(CGRect(x: x, y: y, width: 1, height: 1.3)) }
-                        x += 2.4
-                    }
-                    y += 3
-                }
-            }
-        }
+        let building = depth.at(Depth.mid)
+        let lit = night > 0 ? litWindows(skyline.bodies, seed: seed &+ 77, chance: 0.24) : (Path(), Path())
+        var windows = lit.0; windows.addPath(lit.1)
         let lamp = Color(hex: 0xFFD08A)
         let waking = wakingWindows(skyline.bodies, seed: seed &+ 99)
 
@@ -280,15 +311,11 @@ struct Landscape: View {
                  with: .color(palette.glowColor.opacity(0.22)))
 
         // The hills behind, then the skyline itself, crisp, with its windows.
-        if !layers.hills.isEmpty {
-            ctx.fill(layers.hills, with: .linearGradient(Gradient(colors: [palette.hills[0].mix(palette.haze, 0.7).color, palette.haze.color]),
-                                                         startPoint: CGPoint(x: 0, y: water - 40), endPoint: CGPoint(x: 0, y: water)))
-        }
+        drawHills(&ctx, layers, depth: depth, ground: water, night: night)
         // The far side of the city, so there's depth here too.
-        ctx.fill(layers.far.path, with: .linearGradient(Gradient(colors: [palette.hills[0].mix(palette.haze, 0.6).color, palette.haze.color]),
-                                                        startPoint: CGPoint(x: 0, y: water - 40), endPoint: CGPoint(x: 0, y: water)))
+        ctx.fill(layers.far.path, with: .color(depth.at(Depth.far).color))
         ctx.fill(skyline.path, with: .color(building.color))
-        if night > 0 { ctx.fill(windows, with: .color(lamp.opacity(0.85 * night))) }
+        if night > 0 { fillWindows(&ctx, lit, clip: skyline.path, alpha: 0.9 * night) }
         for (p, on) in waking { ctx.fill(p, with: .color(lamp.opacity(0.95 * on))) }
     }
 }
@@ -416,7 +443,7 @@ enum Skyline {
 /// Skylines are generated once per day/city/width and reused; the scene redraws often
 /// (scrubbing changes the colours every frame) but the shapes never change within a day.
 enum SkylineCache {
-    struct Layers { let hills: Path; let far, mid, near: SkylineDrawing }
+    struct Layers { let hills, closeHills, snow: Path; let far, mid, near: SkylineDrawing }
     private static let lock = NSLock()
     nonisolated(unsafe) private static var store: [String: Layers] = [:]
 
@@ -431,7 +458,8 @@ enum SkylineCache {
         var farRng = SeededRandom(seed: seed &+ 911)
         var nearRng = SeededRandom(seed: seed &+ 4242)
         let mid = CitySkyline.build(city: city, rng: &rng, width: w, ground: g)
-        let layers = Layers(hills: CitySkyline.hills(city: city, width: w, ground: g),
+        let ranges = CitySkyline.mountains(city: city, width: w, ground: g)
+        let layers = Layers(hills: ranges.far, closeHills: ranges.close, snow: ranges.snow,
                             far: CitySkyline.backdrop(city: city, rng: &farRng, width: w, ground: g - 2),
                             mid: mid,
                             near: CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9, water: mid.water))

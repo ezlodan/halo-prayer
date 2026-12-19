@@ -172,6 +172,10 @@ struct Sight {
     let draw: (inout Sketch) -> Void
     /// Scenery that the city stands in front of.
     var isBehind = false
+    /// A mountain right behind the city rather than far off.
+    var isClose = false
+    /// A mountain's snowline, in pt above the ground.
+    var snowline: CGFloat? = nil
     /// Trees: the houses carry on among them.
     var isGreen = false
     /// A bridge, and how far the water under it reaches to each side.
@@ -214,10 +218,13 @@ struct Sight {
     static func houses(_ at: CGFloat, _ hs: [CGFloat]) -> Sight {
         Sight(at, CGFloat(hs.count) * 3.2 + 1) { $0.gables(0, hs) }
     }
-    /// Hills stand behind the city, in the haze.
-    static func mountain(_ at: CGFloat, _ pts: [Sketch.P]) -> Sight {
+    /// Hills stand behind the city, in the haze. `close`: right behind the city, so a shade
+    /// darker than a far range. `snow`: the height (pt) above which the peaks are white.
+    static func mountain(_ at: CGFloat, close: Bool = false, snow: CGFloat? = nil, _ pts: [Sketch.P]) -> Sight {
         var s = Sight(at, pts.map { abs($0.0) }.max() ?? 20) { $0.ridge(pts) }
         s.isBehind = true
+        s.isClose = close
+        s.snowline = snow
         return s
     }
     /// A great mosque: hall, main dome with smaller ones beside it, and minarets.
@@ -667,7 +674,7 @@ struct Sight {
             s.box(x, 1.1, h); s.stroke([(x, h * 0.55), (x - w * 0.28, h)], 0.7); s.stroke([(x, h * 0.6), (x + w * 0.28, h)], 0.7); s.oval(x, h + 1, w, 4)
         }
     }.amongHouses() }
-    static func tableMountain(_ at: CGFloat) -> Sight { .mountain(at, [(-104, -1), (-92, 9), (-84, 22), (-78, 29), (-70, 20), (-60, 16), (-51, 25), (-46, 33), (-40, 35.6), (-30, 36.2), (-10, 36), (14, 36.6), (30, 36.4), (38, 35.6), (44, 31), (51, 22), (58, 18), (64, 24), (70, 27), (76, 20), (88, 10), (104, -1)]) }
+    static func tableMountain(_ at: CGFloat) -> Sight { .mountain(at, close: true, [(-104, -1), (-92, 9), (-84, 22), (-78, 29), (-70, 20), (-60, 16), (-51, 25), (-46, 33), (-40, 35.6), (-30, 36.2), (-10, 36), (14, 36.6), (30, 36.4), (38, 35.6), (44, 31), (51, 22), (58, 18), (64, 24), (70, 27), (76, 20), (88, 10), (104, -1)]) }
     static func johannesburg(_ at: CGFloat) -> Sight { Sight(at, 8) { s in
         s.box(0, 3.4, 48); s.box(0, 7, 42, from: 36); s.box(0, 6, 46, from: 43); s.spire(0, 48, 53)
     } }
@@ -797,7 +804,7 @@ struct Sight {
     } }
     static func bankOfChina(_ at: CGFloat) -> Sight { Sight(at, 8, skirt: 14) { s in
         s.poly([(-6, -1), (-6, 26), (-3, 31), (-3, 37), (0, 42), (0, 46), (3, 49), (6, 44), (6, -1)]); s.spire(2, 48, 58, w: 0.6); s.spire(4, 46, 58, w: 0.6); s.d.bodies.append(CGRect(x: s.x - 5, y: s.g - 25, width: 10, height: 25))
-        s.gap([(-5.6, 2), (5.4, 13), (5.4, 12.2), (-4.8, 2)]); s.gap([(-5.6, 14), (5.4, 25), (5.4, 24.2), (-4.8, 14)])
+        s.gap([(-5.4, 6), (5.4, 15.4), (5.4, 14.6), (-4.6, 6)]); s.gap([(-5.4, 16.4), (5.4, 25.6), (5.4, 24.8), (-4.6, 16.4)])
     } }
     static func ifc(_ at: CGFloat, _ h: CGFloat = 46) -> Sight { Sight(at, 7, skirt: 14) { s in
         s.box(0, 10, h * 0.7, lit: true); s.box(0, 8.4, h * 0.9, lit: true); s.box(0, 6.6, h); for x in [-3, -1, 1, 3] as [CGFloat] { s.tri(x, 1.6, h - 1, h + 3.4) }

@@ -26,6 +26,28 @@ struct City: Identifiable, Equatable {
 
     static func == (a: City, b: City) -> Bool { a.id == b.id }
 
+    /// The ordinary city between the landmarks, which is most of what you see.
+    enum Fabric {
+        /// Downtown towers.
+        case towers
+        /// Mid-rise blocks.
+        case midrise
+        /// European streets of even height under pitched roofs and chimneys.
+        case historic
+        /// Old cities of low flat roofs and small domes.
+        case medina
+        /// Low villas with slim towers standing apart.
+        case gulf
+    }
+
+    var fabric: Fabric {
+        switch id {
+        case "jerusalem", "damascus", "marrakesh", "tunis", "samarkand", "agra", "muscat", "algiers": .medina
+        case "abuDhabi", "doha", "kuwaitCity", "manama", "riyadh", "jeddah": .gulf
+        default: region == .europe && !dense ? .historic : dense ? .towers : .midrise
+        }
+    }
+
     static func named(_ id: String) -> City? { all.first { $0.id == id } }
 
     /// The metro area the coordinates fall in (about 70 km), so suburbs get their city.
@@ -142,7 +164,7 @@ enum CitySkyline {
                 plots.append(Plot(foot: nil, zone: tx - 7 ... tx + 7, low: 8, bank: false))
             }
         }
-        streets(&d, rng: &rng, width: w, ground: g, dense: city?.dense ?? true, around: plots)
+        streets(&d, rng: &rng, width: w, ground: g, fabric: city?.fabric ?? .towers, around: plots)
         d.path = d.path.union(sights).union(mosques)
         return d
     }
@@ -157,19 +179,32 @@ enum CitySkyline {
 
     /// Ordinary buildings, shoulder to shoulder from edge to edge.
     private static func streets(_ d: inout SkylineDrawing, rng: inout SeededRandom, width w: CGFloat,
-                                ground g: CGFloat, dense: Bool, around plots: [Plot]) {
+                                ground g: CGFloat, fabric: City.Fabric, around plots: [Plot]) {
+        let dense = fabric == .towers
         var x: CGFloat = -CGFloat(rng.range(1, 7))
         while x < w + 4 {
             if let f = plots.compactMap(\.foot).first(where: { $0.lowerBound <= x && x < $0.upperBound }) { x = f.upperBound; continue }
             let next = plots.compactMap(\.foot?.lowerBound).filter { $0 > x }.min() ?? .infinity
             var bw = CGFloat(rng.range(5, 12))
             if x + bw > next - 2 { bw = next - x }
-            let mid = x + bw / 2
+            var mid = x + bw / 2
             // Taller towards downtown, with a tower now and then.
             let nearness = 1 - min(1, abs(mid - w * 0.5) / (w * 0.55))
             let usual = dense ? 13 + 15 * nearness : 8 + 7 * nearness
             var h = CGFloat(rng.range(6, Double(usual)))
-            if rng.chance(dense ? 0.4 : 0.24) { h = usual + CGFloat(rng.range(2, dense ? 14 : 8)) }
+            var tower = false
+            switch fabric {
+            case .historic:
+                h = CGFloat(rng.range(8, 11.5 + 3 * Double(nearness)))
+                if rng.chance(0.05) { h += CGFloat(rng.range(4, 7)) }
+            case .medina:
+                h = CGFloat(rng.range(4, 8.5))
+            case .gulf:
+                h = CGFloat(rng.range(4, 8))
+                if nearness > 0.2, rng.chance(0.17) { h = CGFloat(rng.range(22, 40)); bw = min(bw, CGFloat(rng.range(6, 9))); tower = true }
+            default:
+                if rng.chance(dense ? 0.4 : 0.24) { h = usual + CGFloat(rng.range(2, dense ? 14 : 8)) }
+            }
             // Stepping up with distance from a landmark.
             for p in plots {
                 let away = max(0, p.zone.lowerBound - mid, mid - p.zone.upperBound)
@@ -178,10 +213,30 @@ enum CitySkyline {
                 }
             }
             h = max(3.5, h)
+            mid = x + bw / 2
             d.box(mid, g, w: bw + 0.4, h: h)
-            // Set back or with something on the roof, so the line isn't all plain blocks.
-            if h > 12, bw > 6, rng.chance(0.4) { d.box(mid, g - h + 1, w: bw * 0.55, h: CGFloat(rng.range(3, 5)), windows: false) }
-            else if bw > 5, rng.chance(0.2) { d.box(mid + bw * 0.2, g - h + 1, w: 2, h: 2.6, windows: false) }
+            let roof = g - h
+            switch fabric {
+            case .historic:
+                // Pitched roofs, the odd chimney.
+                if bw > 5, rng.chance(0.55) {
+                    let pitch = CGFloat(rng.range(2.2, 3.4))
+                    d.poly([CGPoint(x: x - 0.1, y: roof + 0.4), CGPoint(x: mid, y: roof - pitch), CGPoint(x: x + bw + 0.3, y: roof + 0.4)])
+                    if rng.chance(0.3) { d.box(mid + bw * 0.25, roof, w: 1.2, h: pitch * 0.5 + 1.6, windows: false) }
+                } else if rng.chance(0.3) { d.box(mid - bw * 0.2, roof + 0.5, w: 1.2, h: 2.2, windows: false) }
+            case .medina:
+                // Flat roofs, now and then a small dome or a parapet.
+                if bw > 5, rng.chance(0.16) { Skyline.dome(&d.path, cx: mid, base: roof, r: min(bw * 0.34, 3)) }
+                else if rng.chance(0.2) { d.box(mid + bw * 0.25, roof + 0.5, w: bw * 0.35, h: 1.8, windows: false) }
+            case .gulf:
+                if tower, rng.chance(0.4) {
+                    d.poly([CGPoint(x: x, y: roof + 0.4), CGPoint(x: x, y: roof - 4), CGPoint(x: x + bw + 0.4, y: roof + 0.4)])
+                } else if tower { d.spire(mid, from: roof, length: CGFloat(rng.range(3, 7))) }
+            default:
+                // Set back or with something on the roof, so the line isn't all plain blocks.
+                if h > 12, bw > 6, rng.chance(0.4) { d.box(mid, roof + 1, w: bw * 0.55, h: CGFloat(rng.range(3, 5)), windows: false) }
+                else if bw > 5, rng.chance(0.2) { d.box(mid + bw * 0.2, roof + 1, w: 2, h: 2.6, windows: false) }
+            }
             x += bw
         }
         // One outline, so the overlaps can't cancel out.
@@ -214,13 +269,25 @@ enum CitySkyline {
         return d
     }
 
-    /// The hills a city sits under.
-    static func hills(city: City?, width w: CGFloat, ground g: CGFloat) -> Path {
-        (city?.sights ?? []).filter(\.isBehind).reduce(into: Path()) { p, s in
+    /// The mountains a city sits under: a far range, any close one, and their snow.
+    static func mountains(city: City?, width w: CGFloat, ground g: CGFloat) -> (far: Path, close: Path, snow: Path) {
+        var far = Path(), close = Path(), snow = Path()
+        for s in (city?.sights ?? []) where s.isBehind {
             var sketch = Sketch(rng: SeededRandom(seed: 1), x: s.at * w, g: g)
             s.draw(&sketch)
-            p.addPath(sketch.d.path)
+            let p = sketch.d.path
+            if s.isClose { close.addPath(p) } else { far.addPath(p) }
+            if let line = s.snowline {
+                snow.addPath(p.intersection(Path(CGRect(x: -100, y: g - 200, width: w + 200, height: 200 - line))))
+            }
         }
+        return (far, close, snow)
+    }
+
+    /// The hills a city sits under, as one outline.
+    static func hills(city: City?, width w: CGFloat, ground g: CGFloat) -> Path {
+        let m = mountains(city: city, width: w, ground: g)
+        var p = m.far; p.addPath(m.close); return p
     }
 
     /// The near rooftops: low and dark, with a small dome or two. Chicago gets the Bean.
@@ -236,10 +303,11 @@ enum CitySkyline {
             var bw = CGFloat(rng.range(8, 20))
             if let r = water.first(where: { $0.lowerBound > x }) { bw = min(bw, max(6, r.lowerBound - 6 - x)) }
             let h = CGFloat(rng.range(2, 7))
-            if rng.chance(0.07) {
-                Skyline.dome(&d.path, cx: x + 6, base: g - h, r: CGFloat(rng.range(3, 4.5)))
+            // Flat roofs with the odd stair head or water tank, so the line isn't all slabs.
+            if rng.chance(0.75) {
+                d.box(x + bw / 2, g, w: bw, h: h, windows: h > 4.5)
+                if bw > 9, rng.chance(0.25) { d.box(x + bw * CGFloat(rng.range(0.25, 0.75)), g - h + 0.5, w: 3, h: 2, windows: false) }
             }
-            if rng.chance(0.75) { d.box(x + bw / 2, g, w: bw, h: h, windows: false) }
             x += bw
         }
         if let bx = beanX {
