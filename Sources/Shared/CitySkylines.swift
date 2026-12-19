@@ -124,16 +124,20 @@ enum CitySkyline {
         var mosques = Path()
         if let city, !city.hasMosques {
             func free(_ x: CGFloat, _ half: CGFloat) -> Bool { placed.allSatisfy { abs($0.at * w - x) > $0.half + half } }
-            var left = rng.chance(0.5)
-            if !free(w * (left ? 0.1 : 0.9), 22) { left.toggle() }
-            let mx = w * CGFloat(left ? rng.range(0.08, 0.12) : rng.range(0.88, 0.92))
-            let tx = w * CGFloat(left ? rng.range(0.9, 0.95) : rng.range(0.05, 0.1))
-            if free(mx, 22) {
+            // Each city has its own spots for them (seeded by its name, so they stay put from
+            // day to day), anywhere clear of the landmarks: not the same corners everywhere.
+            var spot = SeededRandom(seed: city.id.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 })
+            let open = stride(from: 0.06, through: 0.94, by: 0.02).map { w * CGFloat($0) }.filter { free($0, 22) }
+            let mx = open.isEmpty ? -100 : open[Int(spot.range(0, Double(open.count))) % open.count]
+            let far = stride(from: 0.04, through: 0.96, by: 0.02).map { w * CGFloat($0) }
+                .filter { free($0, 3) && abs($0 - mx) > w * 0.3 }
+            let tx = far.isEmpty ? -100 : far[Int(spot.range(0, Double(far.count))) % far.count]
+            if mx > 0 {
                 Skyline.mosque(&mosques, cx: mx, ground: g, scale: CGFloat(rng.range(0.6, 0.75)), rng: &rng, lights: &sink)
                 let r = mosques.boundingRect
                 plots.append(Plot(foot: r.minX + 1 ... r.maxX - 1, zone: r.minX - 5 ... r.maxX + 5, low: 7, bank: false))
             }
-            if free(tx, 3) {
+            if tx > 0 {
                 Skyline.minaret(&mosques, x: tx, ground: g, height: CGFloat(rng.range(24, 32)), width: 2.6, rng: &rng)
                 plots.append(Plot(foot: nil, zone: tx - 7 ... tx + 7, low: 8, bank: false))
             }
