@@ -14,39 +14,51 @@ let orange = Palette.maghrib.glow.mix(RGB(0xFF8A3D), 0.35)
 let chicago = City.named("chicago")!
 /// The notch's streets change daily with a day seed; the icon keeps one chosen day.
 /// `RenderIcon out.png <seed>` tries another.
-let daySeed = UInt64(CommandLine.arguments.dropFirst(2).first ?? "") ?? 20_440
+let daySeed = UInt64(CommandLine.arguments.dropFirst(2).first ?? "") ?? 20_807
 let notchWidth: CGFloat = 408
-let tileScale: CGFloat = 824 / notchWidth
+/// The part of the notch's city the tile shows: the downtown, from Aon past the Hancock.
+let cropWidth: CGFloat = 260, cropCentre: CGFloat = 238
 
-/// A night sky with depth rather than a scatter of identical dots: many faint pinpricks, fewer
-/// mid stars, and a handful of bright ones with a soft halo; slightly warm or cool, thinning
-/// towards the horizon glow, and kept off the ring itself.
+/// A night sky with depth rather than an even sprinkle: many faint pinpricks, a few clear
+/// stars, and four hero stars with wide, soft glows of different sizes, all thinning out
+/// towards the warm horizon and kept off the ring itself.
 struct IconStars: View {
     var body: some View {
         Canvas { ctx, size in
-            var rng = SeededRandom(seed: 0x51A2)
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
-            var n = 0
-            while n < 150 {
-                let x = rng.next() * size.width, y = rng.next() * size.height * 0.72
-                let d = hypot(x - c.x, y - c.y)
-                if abs(d - 250) < 34 { continue }               // not on the ring
-                n += 1
-                let fade = 1 - min(1, max(0, (y / size.height - 0.35) / 0.4))   // thin out low
-                let m = pow(rng.next(), 3.2)                   // most stars faint
-                let r = 0.9 + m * 3.2
-                let alpha = (0.18 + 0.82 * m) * fade
-                let tint = rng.next()
-                let colour = tint < 0.3 ? Color(red: 1, green: 0.9, blue: 0.78)
-                    : tint < 0.6 ? Color(red: 0.84, green: 0.9, blue: 1) : Color.white
-                if m > 0.45 {
-                    let g = r * 5
-                    ctx.fill(Path(ellipseIn: CGRect(x: x - g, y: y - g, width: g * 2, height: g * 2)),
-                             with: .radialGradient(Gradient(colors: [colour.opacity(0.35 * alpha), colour.opacity(0)]),
-                                                   center: CGPoint(x: x, y: y), startRadius: 0, endRadius: g))
+            func clear(_ p: CGPoint) -> Bool { abs(hypot(p.x - c.x, p.y - c.y) - 250) > 36 }
+            func fade(_ y: CGFloat) -> Double { 1 - min(1, max(0, Double(y / size.height - 0.3) / 0.32)) }
+            func star(_ p: CGPoint, r: CGFloat, alpha: Double, colour: Color, glow: CGFloat = 0, glowAlpha: Double = 0) {
+                let a = alpha * fade(p.y)
+                guard a > 0.02 else { return }
+                if glow > 0 {
+                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - glow, y: p.y - glow, width: glow * 2, height: glow * 2)),
+                             with: .radialGradient(Gradient(stops: [.init(color: colour.opacity(glowAlpha * a), location: 0),
+                                                                    .init(color: colour.opacity(glowAlpha * a * 0.3), location: 0.25),
+                                                                    .init(color: colour.opacity(0), location: 1)]),
+                                                   center: p, startRadius: 0, endRadius: glow))
                 }
-                ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
-                         with: .color(colour.opacity(alpha)))
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(colour.opacity(a)))
+            }
+            let warm = Color(red: 1, green: 0.88, blue: 0.74), cool = Color(red: 0.82, green: 0.88, blue: 1)
+            var rng = SeededRandom(seed: 0x51A2)
+            // Pinpricks: many, tiny and faint, so the sky has texture without noise.
+            var n = 0
+            while n < 90 {
+                let p = CGPoint(x: rng.next() * size.width, y: rng.next() * size.height * 0.62)
+                let r = 0.7 + CGFloat(rng.next()) * 0.7, a = 0.16 + rng.next() * 0.3
+                if clear(p) { star(p, r: r, alpha: a, colour: rng.chance(0.5) ? .white : cool); n += 1 }
+            }
+            // A few clear stars.
+            n = 0
+            while n < 9 {
+                let p = CGPoint(x: rng.next() * size.width, y: rng.next() * size.height * 0.55)
+                if clear(p) { star(p, r: 1.7, alpha: 0.75, colour: rng.chance(0.4) ? warm : .white, glow: 7, glowAlpha: 0.35); n += 1 }
+            }
+            // Four hero stars, each with its own size and glow.
+            for (x, y, r, g, col) in [(0.2, 0.18, 2.6, 26.0, cool), (0.78, 0.12, 2.2, 20.0, Color.white),
+                                      (0.33, 0.37, 1.9, 16.0, warm), (0.87, 0.41, 2.0, 18.0, Color.white)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Color)] {
+                star(CGPoint(x: x * size.width, y: y * size.height), r: r, alpha: 1, colour: col, glow: g, glowAlpha: 0.45)
             }
         }
     }
@@ -73,15 +85,17 @@ struct HaloIcon: View {
                     .shadow(color: orange.color.opacity(0.8), radius: 16)
                     .shadow(color: orange.color.opacity(0.45), radius: 52)
                     .frame(width: 500, height: 500)
-                // The city, exactly as the notch draws it, enlarged to the tile from the bottom.
+                // The city, exactly as the notch draws it (448 pt wide with 62 pt of headroom),
+                // cropped to the downtown around Willis and the Hancock so it reads at Dock size.
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     Landscape(palette: palette, seed: daySeed, horizon: 62, city: chicago)
-                        .frame(width: notchWidth + 40, height: 62 + 30)
-                        .frame(width: notchWidth, height: 92)
+                        .frame(width: notchWidth + 40, height: 62 + 22)
+                        .offset(x: (notchWidth + 40) / 2 - cropCentre)
+                        .frame(width: cropWidth, height: 84)
                         .clipped()
-                        .scaleEffect(tileScale, anchor: .bottom)
-                        .frame(width: 824, height: 92 * tileScale, alignment: .bottom)
+                        .scaleEffect(824 / cropWidth, anchor: .bottom)
+                        .frame(width: 824, height: 84 * 824 / cropWidth, alignment: .bottom)
                 }
             }
             .frame(width: 824, height: 824)
