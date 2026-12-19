@@ -745,7 +745,7 @@ private struct SetupCard: View {
             }
             VStack(alignment: .leading, spacing: 9) {
                 menuRow("location", "Prayer Times", "Your location, calculation method and Asr.")
-                menuRow("paintpalette", "Look", "The notch's style, and which city stands in it.")
+                menuRow("paintpalette", "Style", "How the notch looks, and which city stands in it.")
                 menuRow("switch.2", "Options", "Reminders, sound, full screen and open at login.")
             }
             .padding(.top, 14)

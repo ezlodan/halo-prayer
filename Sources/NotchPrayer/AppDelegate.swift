@@ -187,18 +187,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         madhabItem.submenu = madhabs
         menu.addItem(madhabItem)
 
-        // How Halo looks.
+        // How Halo looks (the skyline's city is in here too) and how it behaves.
         menu.addItem(.separator())
-        menu.addItem(.sectionHeader(title: "Look"))
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu()
         menu.addItem(styleItem)
-        let skylineItem = NSMenuItem(title: "Skyline", action: nil, keyEquivalent: "")
-        skylineItem.submenu = skylineMenu()
-        menu.addItem(skylineItem)
-
-        // How Halo behaves: every on/off switch in one place.
-        menu.addItem(.separator())
         let optionsItem = NSMenuItem(title: "Options", action: nil, keyEquivalent: "")
         let options = NSMenu()
         let reminders = NSMenuItem(title: "Halo Reminders", action: #selector(toggleReminders), keyEquivalent: "")
@@ -316,6 +309,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         styles.addItem(StayOpenMenuRow.item("City on the Water", isOn: { n.state.waterfront }, onHover: showOpen) {
             withAnimation(Motion.standard) { n.state.waterfront = true }
         })
+        let skylineItem = NSMenuItem(title: "Skyline City", action: nil, keyEquivalent: "")
+        skylineItem.submenu = skylineMenu()
+        styles.addItem(skylineItem)
 
         // Same names as the setup guide.
         styles.addItem(.sectionHeader(title: "Closed Notch"))
