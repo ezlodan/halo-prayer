@@ -68,7 +68,7 @@ struct Landscape: View {
             dark = p.hills[3].mix(RGB(0x020208), 0.55 * night)
         }
         func at(_ t: Double) -> RGB { sky.mix(dark, t) }
-        static let hills = 0.26, closeHills = 0.34, far = 0.4, mid = 0.6, ground = 0.74, near = 0.86
+        static let hills = 0.32, closeHills = 0.38, far = 0.45, mid = 0.62, ground = 0.75, near = 0.86
     }
 
     /// Lit windows on one grid for the whole city, so floors line up and overlapping parts of a
@@ -136,20 +136,18 @@ struct Landscape: View {
     /// The mountains behind the city: the far range, any close one, and snow on the peaks
     /// that catches the low sun (rose at dusk, faint at night).
     private func drawHills(_ c: inout GraphicsContext, _ layers: SkylineCache.Layers, depth: Depth, ground g: CGFloat, night: Double) {
+        // Rock is greyed a little, so a warm sky never turns a mountain into a glowing slab.
+        func rock(_ t: Double) -> RGB { let v = depth.at(t); return v.mix(RGB(r: (v.r + v.g + v.b) / 3, g: (v.r + v.g + v.b) / 3, b: (v.r + v.g + v.b) / 3), 0.3) }
         for (path, t) in [(layers.hills, Depth.hills), (layers.closeHills, Depth.closeHills)] where !path.isEmpty {
-            c.fill(path, with: .linearGradient(Gradient(colors: [depth.at(t).color, depth.at(t * 0.55).color]),
+            c.fill(path, with: .linearGradient(Gradient(colors: [rock(t).color, rock(t * 0.7).color]),
                                                startPoint: CGPoint(x: 0, y: g - 30), endPoint: CGPoint(x: 0, y: g)))
         }
         if !layers.snow.isEmpty {
             // Snow is the mountain's own colour lifted towards white (towards the glow at dusk),
             // softly fading out at the snowline rather than ending in a hard edge.
-            let rock = depth.at(Depth.hills)
-            let snow = rock.mix(RGB(0xF4F6FA).mix(palette.glow, 0.35), 0.42 - 0.3 * night)
-            for (path, line) in layers.snow {
-                c.fill(path, with: .linearGradient(Gradient(colors: [snow.color, snow.color, rock.color]),
-                                                   startPoint: CGPoint(x: 0, y: path.boundingRect.minY),
-                                                   endPoint: CGPoint(x: 0, y: g - line)))
-            }
+            let base = rock(Depth.hills)
+            let snow = base.mix(RGB(0xF4F6FA).mix(palette.glow, 0.3), 0.5 - 0.36 * night)
+            for (path, _) in layers.snow { c.fill(path, with: .color(snow.color)) }
         }
     }
 

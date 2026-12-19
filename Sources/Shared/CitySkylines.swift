@@ -248,11 +248,13 @@ enum CitySkyline {
     static func backdrop(city: City?, rng: inout SeededRandom, width w: CGFloat, ground g: CGFloat) -> SkylineDrawing {
         var d = SkylineDrawing()
         var x: CGFloat = -CGFloat(rng.range(0, 6))
+        // Under a far range the haze city stays low, so the mountains stand clear of it.
+        let range = city?.sights.contains { $0.isBehind && !$0.isClose } ?? false
         while x < w {
             let bw = CGFloat(rng.range(4, 9))
             let nearness = 1 - min(1, abs(x - w * 0.5) / (w * 0.55))
             let dense = city?.dense ?? false
-            var h = CGFloat(rng.range(9, 14 + (dense ? 18 : 7) * nearness))
+            var h = CGFloat(rng.range(9, 14 + (dense ? 18 : 7) * nearness)) * (range ? 0.62 : 1)
             // A big city's far towers crowd the haze, so the skyline reads as one dense mass.
             if rng.chance(dense ? 0.3 : 0.16) { h += CGFloat(rng.range(4, dense ? 12 : 8)) }
             if rng.chance(0.1) {
@@ -278,7 +280,18 @@ enum CitySkyline {
             let p = sketch.d.path
             if s.isClose { close.addPath(p) } else { far.addPath(p) }
             if let line = s.snowline {
-                let cap = p.intersection(Path(CGRect(x: -100, y: g - 200, width: w + 200, height: 200 - line)))
+                // Above the snowline, with a ragged lower edge where it runs down the gullies.
+                var edge = Path()
+                edge.move(to: CGPoint(x: -100, y: g - 200))
+                var ex: CGFloat = -100, i = 0
+                while ex <= w + 100 {
+                    let dip: CGFloat = [0, 2.2, 0.6, 3.4, 1, 1.8][i % 6]
+                    edge.addLine(to: CGPoint(x: ex, y: g - line + dip))
+                    ex += 2.6; i += 1
+                }
+                edge.addLine(to: CGPoint(x: w + 100, y: g - 200))
+                edge.closeSubpath()
+                let cap = p.intersection(edge)
                 if !cap.isEmpty { snow.append((cap, line)) }
             }
         }
