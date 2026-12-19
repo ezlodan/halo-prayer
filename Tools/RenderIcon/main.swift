@@ -21,18 +21,20 @@ struct HaloIcon: View {
                     Circle().stroke(orange.color, lineWidth: 30)
                     Circle().stroke(orange.mix(RGB(0xFFF1DC), 0.55).color, lineWidth: 9).blur(radius: 2)
                 }
-                .frame(width: 500, height: 500)
+                .frame(width: 520, height: 520)
+                .offset(y: 40)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // The app's skyline (the one for anywhere without a city), drawn at notch scale and
                 // enlarged, standing in front of the ring's lower part.
-                Landscape(palette: palette, seed: 7, horizon: 150, city: nil)
-                    .frame(width: 412, height: 210)
-                    .scaleEffect(2, anchor: .bottom)
-                    .frame(width: 824, height: 420, alignment: .bottom)
+                // Enlarged 2.6x, its ground kept to a slim strip so the city fills the bottom and
+                // covers the ring's lowest part on purpose.
+                Landscape(palette: palette, seed: 7, horizon: 185, city: nil)
+                    .frame(width: 824 / 2.6, height: 210)
+                    .scaleEffect(2.6, anchor: .bottom)
+                    .frame(width: 824, height: 546, alignment: .bottom)
             }
             .frame(width: 824, height: 824)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(.white.opacity(0.1), lineWidth: 2))
             .shadow(color: .black.opacity(0.35), radius: 14, y: 10)
         }
         .frame(width: 1024, height: 1024)
