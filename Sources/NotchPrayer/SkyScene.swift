@@ -11,6 +11,7 @@ struct SkyScene: View {
     let schedule: DaySchedule
     let palette: Palette
     @ViewState private var labelWidth: CGFloat = 100
+    @ViewState private var nowLabelWidth: CGFloat = 80
 
     var body: some View {
         let t = scrub.time ?? store.now
@@ -50,6 +51,17 @@ struct SkyScene: View {
                     .opacity(away ? 0.28 : 0)
                     .animation(Motion.quick, value: away)
                     .position(home)
+
+                // Its time card: "Now · 9:41 PM" in the same glass pill, kept inside the window and
+                // out of the way while the moved sun's own label would sit on top of it.
+                let nowHalf = nowLabelWidth / 2 + 2
+                let nowX = min(max(home.x, nowHalf), max(nowHalf, geo.size.width - nowHalf))
+                let labelX = min(max(sun.x, half), max(half, geo.size.width - half))
+                let clash = abs(nowX - labelX) < nowHalf + half + 4 && abs(home.y - sun.y) < 22
+                SunLabel(text: "Now · \(store.timeString(store.now))", snapped: true, visible: away && !clash)
+                    .opacity(0.75)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { nowLabelWidth = $0 }
+                    .position(x: nowX, y: max(9, home.y - 19))
 
                 CelestialOrb(rise: rise, palette: palette, moonPhase: MoonPhase.fraction(at: t),
                              grabbed: scrub.isActive, snapped: scrub.snapped != nil)
