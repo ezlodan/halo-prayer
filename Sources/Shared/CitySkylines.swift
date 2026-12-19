@@ -283,11 +283,20 @@ enum CitySkyline {
                 // Above the snowline, with a ragged lower edge where it runs down the gullies.
                 var edge = Path()
                 edge.move(to: CGPoint(x: -100, y: g - 200))
-                var ex: CGFloat = -100, i = 0
+                var ex: CGFloat = -100
+                var r = SeededRandom(seed: UInt64(abs(Int(s.at * 1000))) &+ 77)
                 while ex <= w + 100 {
-                    let dip: CGFloat = [0, 2.2, 0.6, 3.4, 1, 1.8][i % 6]
-                    edge.addLine(to: CGPoint(x: ex, y: g - line + dip))
-                    ex += 2.6; i += 1
+                    // Uneven steps, mostly shallow, now and then a long tongue down a gully.
+                    let tongue = r.chance(0.12)
+                    let step = CGFloat(r.range(1.6, 5.5))
+                    let dip = tongue ? CGFloat(r.range(3, 6)) : CGFloat(r.range(-1, 1.6))
+                    if tongue {
+                        edge.addLine(to: CGPoint(x: ex + step * 0.4, y: g - line + dip))
+                        edge.addLine(to: CGPoint(x: ex + step * 0.6, y: g - line + dip * 0.8))
+                    } else {
+                        edge.addLine(to: CGPoint(x: ex + step * 0.5, y: g - line + dip))
+                    }
+                    ex += step
                 }
                 edge.addLine(to: CGPoint(x: w + 100, y: g - 200))
                 edge.closeSubpath()
