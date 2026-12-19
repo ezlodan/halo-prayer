@@ -128,9 +128,7 @@ struct Landscape: View {
             if night > 0 {
                 // Moonlight catches the landmarks' edges, so at night they still lead the skyline
                 // instead of sinking behind the lit streets.
-                let moon = palette.haze.mix(RGB(0xFFFFFF), 0.6)
-                c.fill(mid.landmarks, with: .color(midColor.mix(moon, 0.22).color.opacity(night)))
-                c.stroke(mid.landmarks, with: .color(moon.color.opacity(0.8 * night)), lineWidth: 1.2)
+                moonlight(&c, mid.landmarks, body: midColor, ground: g, night: night)
                 c.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night)))
             }
             for (p, on) in wakingWindows(mid.bodies, seed: seed &+ 99) { c.fill(p, with: .color(lamp.opacity(0.95 * on))) }
@@ -183,6 +181,19 @@ struct Landscape: View {
             layer.opacity = alpha
             body(&layer)
         }
+    }
+
+    /// At night the landmarks stay in front of the lit streets: a touch lighter than the
+    /// buildings around them, with a faint moonlit edge above the ground line.
+    private func moonlight(_ ctx: inout GraphicsContext, _ landmarks: Path, body: RGB, ground: CGFloat, night: Double) {
+        guard !landmarks.isEmpty else { return }
+        let moon = palette.haze.mix(RGB(0xFFFFFF), 0.55)
+        ctx.fill(landmarks, with: .color(body.mix(moon, 0.16).color.opacity(night)))
+        var edge = ctx
+        edge.clip(to: Path(CGRect(x: -10, y: -200, width: 4000, height: ground - 1.5 + 200)))
+        edge.clip(to: landmarks)
+        // Drawn inside the silhouette only, so a spire never gets wider than itself.
+        edge.stroke(landmarks, with: .color(moon.color.opacity(0.45 * night)), lineWidth: 1)
     }
 
     private func draw(_ ctx: inout GraphicsContext, size: CGSize, time: Double) {
@@ -295,7 +306,10 @@ struct Landscape: View {
         ctx.fill(layers.far.path, with: .linearGradient(Gradient(colors: [palette.hills[0].mix(palette.haze, 0.6).color, palette.haze.color]),
                                                         startPoint: CGPoint(x: 0, y: water - 40), endPoint: CGPoint(x: 0, y: water)))
         ctx.fill(skyline.path, with: .color(building.color))
-        if night > 0 { ctx.fill(windows, with: .color(lamp.opacity(0.85 * night))) }
+        if night > 0 {
+            moonlight(&ctx, skyline.landmarks, body: building, ground: water, night: night)
+            ctx.fill(windows, with: .color(lamp.opacity(0.85 * night)))
+        }
         for (p, on) in waking { ctx.fill(p, with: .color(lamp.opacity(0.95 * on))) }
     }
 }
