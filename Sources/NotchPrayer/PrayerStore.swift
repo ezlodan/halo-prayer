@@ -133,16 +133,22 @@ final class PrayerStore: ObservableObject {
         return Motion.slowTime + Motion.fadeTime
     }
 
-    /// Menu: "Open at Each Prayer". Off, a new prayer only pulses the light.
+    /// Menu: "Open at Each Prayer". Off (the default), a new prayer is marked by the light
+    /// pulsing twice, like a breath, and the notch stays closed.
     static var opensAtPrayer: Bool {
-        get { UserDefaults.standard.object(forKey: "opensAtPrayer") as? Bool ?? true }
+        get { UserDefaults.standard.object(forKey: "opensAtPrayer") as? Bool ?? false }
         set { UserDefaults.standard.set(newValue, forKey: "opensAtPrayer") }
     }
 
     /// The light pulses first, then the notch opens for the prayer.
     private func announce(_ kind: PrayerKind) {
         arrivalWork?.cancel()
-        guard Self.opensAtPrayer else { swell(); return }
+        guard Self.opensAtPrayer else {
+            let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { _ = self?.swell() } }
+            arrivalWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + swell(), execute: work)
+            return
+        }
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.open(for: kind) } }
         arrivalWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + swell(), execute: work)
