@@ -126,10 +126,12 @@ struct Landscape: View {
         risen(&ctx, by: rise.mid, alpha: rise.midAlpha, above: g + 2, width: w) { c in
             c.fill(mid.path, with: .color(midColor.color))
             if night > 0 {
-                c.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night)))
                 // Moonlight catches the landmarks' edges, so at night they still lead the skyline
                 // instead of sinking behind the lit streets.
-                c.stroke(mid.landmarks, with: .color(palette.haze.mix(RGB(0xFFFFFF), 0.5).color.opacity(0.5 * night)), lineWidth: 0.8)
+                let moon = palette.haze.mix(RGB(0xFFFFFF), 0.6)
+                c.fill(mid.landmarks, with: .color(midColor.mix(moon, 0.22).color.opacity(night)))
+                c.stroke(mid.landmarks, with: .color(moon.color.opacity(0.8 * night)), lineWidth: 1.2)
+                c.fill(litWindows(mid.bodies, seed: seed &+ 77, chance: 0.22), with: .color(lamp.opacity(0.85 * night)))
             }
             for (p, on) in wakingWindows(mid.bodies, seed: seed &+ 99) { c.fill(p, with: .color(lamp.opacity(0.95 * on))) }
         }
