@@ -79,10 +79,9 @@ final class NotchState: ObservableObject {
         didSet { UserDefaults.standard.set(glassFade, forKey: "style.glassFade") }
     }
 
-    /// Scenery: the city in depth (default) or the city on the water.
-    @Published var waterfront = UserDefaults.standard.bool(forKey: "style.waterfront") {
-        didSet { UserDefaults.standard.set(waterfront, forKey: "style.waterfront") }
-    }
+    /// Scenery: always the city on the water. (The city-in-depth option was removed; only the
+    /// welcome intro still raises the city in layers.)
+    let waterfront = true
 
     /// Whose skyline: where you are by default, or one picked in the menu.
     @Published var skyline = UserDefaults.standard.string(forKey: "style.skyline") ?? SkylineChoice.automatic {
