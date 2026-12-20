@@ -6,6 +6,10 @@
   One line per item: "- Title: one short sentence." The part after ": " is optional.
 -->
 
+## 0.2.5 · 20 Dec 2026
+- Balanced corners: The open notch and its cards now share concentric corners, with even space all round.
+- Updates you can trust: Halo keeps a record if an update check ever fails, so problems get fixed fast.
+
 ## 0.2.4 · 20 Dec 2026
 - Lighter still: The water scene redraws less often, so your Mac does about a third less work while the notch is open.
 - Calmer for Reduce Motion: With Reduce Motion on, the scene holds still.
