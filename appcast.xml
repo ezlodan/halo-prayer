@@ -3,6 +3,18 @@
     <channel>
         <title>Halo Prayer</title>
         <item>
+            <title>0.2.1</title>
+            <pubDate>Sat, 19 Dec 2026 23:01:16 -0600</pubDate>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>0.2.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<h3>Halo 0.2.1</h3>
+<p>Fixes Halo quitting on its own when a reminder sound played as the Mac went to sleep.</p>
+]]></description>
+            <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.1/Halo-Prayer-0.2.1.zip" length="3234508" type="application/octet-stream" sparkle:edSignature="PwjZvF/jQjSNWjY8bc9nkTdcAwbjEN304c1JyWqzw+O8kXHXvr3FV615e4cMAHGz+1nWTNPXlrx6WstYPsMlCw=="/>
+        </item>
+        <item>
             <title>0.2.0</title>
             <pubDate>Sat, 19 Dec 2026 12:16:19 -0600</pubDate>
             <sparkle:version>3</sparkle:version>
