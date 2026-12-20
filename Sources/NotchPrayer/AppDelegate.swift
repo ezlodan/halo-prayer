@@ -309,12 +309,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         })
 
         styles.addItem(.sectionHeader(title: "Scenery"))
-        styles.addItem(StayOpenMenuRow.item("City Skyline", isOn: { !n.state.waterfront }, onHover: showOpen) {
-            withAnimation(Motion.standard) { n.state.waterfront = false }
-        })
-        styles.addItem(StayOpenMenuRow.item("City on the Water", isOn: { n.state.waterfront }, onHover: showOpen) {
-            withAnimation(Motion.standard) { n.state.waterfront = true }
-        })
         let skylineItem = NSMenuItem(title: "Skyline City", action: nil, keyEquivalent: "")
         skylineItem.submenu = skylineMenu()
         styles.addItem(skylineItem)
