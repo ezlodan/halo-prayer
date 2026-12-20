@@ -111,7 +111,10 @@ struct NotchRootView: View {
                     FlatLineView(palette: palette).transition(Motion.collapsedLayer)
                 } else if !expanded {
                     switch state.closedStyle {
-                    case .detailed: CollapsedView(palette: palette).transition(Motion.collapsedLayer)
+                    case .detailed:
+                        // Stepped aside for the menu bar: only the line around the notch stays.
+                        if state.wingsAside { MinimalCollapsedView(palette: palette).transition(Motion.collapsedLayer) }
+                        else { CollapsedView(palette: palette).transition(Motion.collapsedLayer) }
                     case .minimal: MinimalCollapsedView(palette: palette).transition(Motion.collapsedLayer)
                     case .tiny: TinyCollapsedView(palette: palette).transition(Motion.collapsedLayer)
                     }

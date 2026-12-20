@@ -71,6 +71,8 @@ final class NotchState: ObservableObject {
 
     /// Set by the app delegate: pops the location menu at the pointer.
     var showLocationMenu: (() -> Void)?
+    /// Halo's own menu, where the pointer is.
+    var showMenu: (() -> Void)?
 
     /// Default style: from the horizon down, the open notch fades into Liquid Glass.
     @Published var glassFade = UserDefaults.standard.object(forKey: "style.glassFade") as? Bool ?? true {
@@ -95,7 +97,11 @@ final class NotchState: ObservableObject {
 
     /// Minimal and Tiny leave the hardware notch as it is and only add a line of light.
     /// Without a hardware notch nothing black is drawn over the menu bar: only a line of light.
-    var isBare: Bool { closedStyle != .detailed || !hasNotch }
+    /// Detailed only: the pointer is in the menu bar over a wing, so the wings step aside (the
+    /// notch shows the Minimal line meanwhile) and the menu bar icons under them can be seen and
+    /// clicked. Clicks already pass through the closed notch.
+    @Published var wingsAside = false
+    var isBare: Bool { closedStyle != .detailed || !hasNotch || wingsAside }
 }
 
 /// The time the sun is showing. Hover the arc (or the sun) to pick it up; it then follows the
@@ -275,8 +281,16 @@ final class NotchPanel: NSPanel {
 }
 
 /// Lets clicks land on the first try even though the panel never becomes key.
+/// A right-click (or Control-click) anywhere on the open notch brings up Halo's menu, Quit included.
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    var onSecondaryClick: (() -> Void)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func rightMouseDown(with event: NSEvent) {
+        if let onSecondaryClick { onSecondaryClick() } else { super.rightMouseDown(with: event) }
+    }
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control), let onSecondaryClick { onSecondaryClick() } else { super.mouseDown(with: event) }
+    }
 }
 
 @MainActor
@@ -395,6 +409,7 @@ final class NotchController {
             .environmentObject(backdrop)
             .environmentObject(niyyah)
         let host = FirstMouseHostingView(rootView: root)
+        host.onSecondaryClick = { [weak self] in self?.state.showMenu?() }
         host.frame = NSRect(origin: .zero, size: Self.canvas)
         panel.contentView = host
     }
@@ -632,6 +647,36 @@ final class NotchController {
                       height: n.height + 1)
     }
 
+    /// Detailed's wings sit over the menu bar. While the pointer is in the menu bar over a wing
+    /// (or just beside it), they fade away so the icons beneath are usable; they come back a
+    /// moment after the pointer leaves, so passing across the bar doesn't flicker them.
+    private var wingsBackAt: Date?
+    private func updateWingsAside(mouse: NSPoint) {
+        guard state.hasNotch, state.closedStyle == .detailed, !state.isExpanded else {
+            wingsBackAt = nil
+            if state.wingsAside, !state.isExpanded { withAnimation(Motion.standard) { state.wingsAside = false } }
+            else if state.wingsAside { state.wingsAside = false }
+            return
+        }
+        let n = state.notchSize
+        let reach = NotchState.wing + 24
+        let band = NSRect(x: screenFrame.midX - n.width / 2 - reach, y: screenFrame.maxY - n.height - NotchState.chin,
+                          width: n.width + reach * 2, height: n.height + NotchState.chin + 1)
+        let core = NSRect(x: screenFrame.midX - n.width / 2, y: screenFrame.maxY - n.height,
+                          width: n.width, height: n.height + 1)
+        let over = band.contains(mouse) && !core.contains(mouse)
+        if over {
+            wingsBackAt = nil
+            if !state.wingsAside { withAnimation(Motion.standard) { state.wingsAside = true } }
+        } else if state.wingsAside {
+            if let at = wingsBackAt {
+                if Date() >= at { wingsBackAt = nil; withAnimation(Motion.standard) { state.wingsAside = false } }
+            } else {
+                wingsBackAt = Date().addingTimeInterval(0.6)
+            }
+        }
+    }
+
     /// True while any app shows a menu on screen (menus live at the pop-up menu window level).
     private static var isMenuOpen: Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
@@ -661,6 +706,7 @@ final class NotchController {
         let hot = hotRect()
         let inside = hot.contains(mouse)
         let near = hot.insetBy(dx: -90, dy: -70).contains(mouse)
+        updateWingsAside(mouse: mouse)
         setPollRate(fast: near || state.isExpanded || scrub.time != nil || openWork != nil || closeWork != nil)
 
         if state.isExpanded {
