@@ -492,12 +492,37 @@ enum SkylineCache {
         var nearRng = SeededRandom(seed: seed &+ 4242)
         let mid = CitySkyline.build(city: city, rng: &rng, width: w, ground: g)
         let ranges = CitySkyline.mountains(city: city, width: w, ground: g)
-        let layers = Layers(hills: ranges.far, closeHills: ranges.close, snow: ranges.snow,
-                            far: CitySkyline.backdrop(city: city, rng: &farRng, width: w, ground: g - 2),
-                            mid: mid,
-                            near: CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9, water: mid.water))
+        let layers = Layers(hills: flat(ranges.far), closeHills: flat(ranges.close),
+                            snow: ranges.snow.map { (flat($0.0), $0.1) },
+                            far: flat(CitySkyline.backdrop(city: city, rng: &farRng, width: w, ground: g - 2)),
+                            mid: flat(mid),
+                            near: flat(CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9, water: mid.water)))
         if store.count > 8 { store.removeAll() }
         store[key] = layers
         return layers
+    }
+
+    /// The skylines are built with path unions, subtractions and intersections, which SwiftUI
+    /// keeps as a recipe and works out again (a polygon clip) every time the path is drawn,
+    /// measured or clipped to: 24 times a second while open, most of Halo's CPU. Walking the
+    /// elements once turns the recipe into a plain outline that draws as is.
+    private static func flat(_ path: Path) -> Path {
+        var out = Path()
+        path.forEach { e in
+            switch e {
+            case .move(let p): out.move(to: p)
+            case .line(let p): out.addLine(to: p)
+            case .quadCurve(let p, let c): out.addQuadCurve(to: p, control: c)
+            case .curve(let p, let c1, let c2): out.addCurve(to: p, control1: c1, control2: c2)
+            case .closeSubpath: out.closeSubpath()
+            }
+        }
+        return out
+    }
+
+    private static func flat(_ d: SkylineDrawing) -> SkylineDrawing {
+        var d = d
+        d.path = flat(d.path)
+        return d
     }
 }
