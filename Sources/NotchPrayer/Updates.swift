@@ -478,6 +478,8 @@ struct UpdateView: View {
         }
         .frame(width: Self.width, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
+        // The sky runs right up under the (hidden) title bar: no black band above it.
+        .ignoresSafeArea()
         .background(Color.black)
         .environment(\.colorScheme, .dark)
         .animation(Motion.standard, value: model.phase)
