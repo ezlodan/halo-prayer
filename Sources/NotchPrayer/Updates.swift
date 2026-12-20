@@ -473,11 +473,11 @@ struct UpdateView: View {
             VStack(alignment: .leading, spacing: 0) {
                 heading
                 content
-                footer.padding(.top, 26)
+                footer.padding(.top, hasNotes ? 26 : 20)
             }
             .padding(.horizontal, Self.inset)
             .padding(.top, 2)
-            .padding(.bottom, 26)
+            .padding(.bottom, 28)
         }
         .frame(width: Self.width, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
@@ -485,6 +485,13 @@ struct UpdateView: View {
         .environment(\.colorScheme, .dark)
         .animation(Motion.standard, value: model.phase)
         .onAppear { withAnimation(Motion.slow) { appeared = true } }
+    }
+
+    private var hasNotes: Bool {
+        switch model.phase {
+        case .checking, .upToDate, .failed: false
+        default: true
+        }
     }
 
     // MARK: Scene
