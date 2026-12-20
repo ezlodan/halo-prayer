@@ -1,5 +1,9 @@
 import AVFoundation
+import AppKit
 import os
+#if canImport(HaloCatch)
+import HaloCatch
+#endif
 
 /// The intro's choir: one soft "aah" chord whose loudness and brightness follow the sun. It is
 /// handed that curve (`IntroDay.voice`) and has no timings of its own. Made entirely from
@@ -38,6 +42,36 @@ final class IntroSound: @unchecked Sendable {
 
     private static let rate: Double = 44_100
     private static let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!
+
+    // MARK: Staying quiet when the Mac can't play
+
+    /// While the Mac is going to sleep, asleep, or just waking, there's no audio output to play
+    /// into, and starting a sound then used to crash Halo. Sounds are simply skipped.
+    private static let quiet = OSAllocatedUnfairLock(initialState: (asleep: false, until: 0.0))
+    private static var isQuiet: Bool {
+        quiet.withLock { $0.asleep || ProcessInfo.processInfo.systemUptime < $0.until }
+    }
+    private static let watching: Void = {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification] {
+            center.addObserver(forName: name, object: nil, queue: nil) { _ in IntroSound.quiet.withLock { $0.asleep = true } }
+        }
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+            center.addObserver(forName: name, object: nil, queue: nil) { _ in
+                IntroSound.quiet.withLock { $0.asleep = false; $0.until = ProcessInfo.processInfo.systemUptime + 3 }
+            }
+        }
+    }()
+
+    init() {
+        _ = Self.watching
+        // A new output device (headphones in or out, a display's speakers) stops the engine:
+        // let go of it, and the next sound starts afresh.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async { self.generation += 1; self.release() }
+        }
+    }
 
     // Everything below is only touched on `queue`.
     private let queue = DispatchQueue(label: "intro.sound", qos: .userInitiated)
@@ -94,6 +128,7 @@ final class IntroSound: @unchecked Sendable {
     /// that has already passed, it joins in at the right place; the opening is silent.
     func play(zero: TimeInterval, log: (@Sendable (String) -> Void)? = nil) {
         queue.async { [self] in
+            guard !Self.isQuiet else { Self.note("Not playing: the Mac is asleep or just waking.", log); release(); return }
             guard let buffer, engine.isRunning else {
                 Self.note("Not playing: \(buffer == nil ? "nothing rendered" : "the audio engine isn't running").", log)
                 return
@@ -133,8 +168,21 @@ final class IntroSound: @unchecked Sendable {
         guard let rest = Self.tail(of: sound, from: from) else { release(); return from }
         playedFrom = from
         player.volume = 1
-        player.scheduleBuffer(rest)
-        player.play(at: AVAudioTime(hostTime: AVAudioTime.hostTime(forSeconds: at)))
+        // The output must have run at least once before a sound can start at a set time; give a
+        // just-started device a moment, and if it never runs (asleep, unplugged), skip the sound.
+        var waited = 0
+        while player.lastRenderTime == nil, waited < 10 { Thread.sleep(forTimeInterval: 0.03); waited += 1 }
+        guard engine.isRunning, player.lastRenderTime != nil, !Self.isQuiet else {
+            Self.note("Not playing: the audio output isn't running.", nil); release(); return from
+        }
+        // Even so, AVFoundation can still refuse at the last instant; a skipped sound is fine,
+        // a crash is not.
+        var reason: NSString?
+        let started = HaloTry({
+            self.player.scheduleBuffer(rest)
+            self.player.play(at: AVAudioTime(hostTime: AVAudioTime.hostTime(forSeconds: at)))
+        }, &reason)
+        guard started else { Self.note("Not playing: \((reason as String?) ?? "the audio output refused").", nil); release(); return from }
 
         generation += 1
         let mine = generation
@@ -151,12 +199,11 @@ final class IntroSound: @unchecked Sendable {
             player.volume = x * x
             Thread.sleep(forTimeInterval: seconds / Double(steps))
         }
-        player.stop()
+        _ = HaloTry({ self.player.stop() }, nil)
     }
 
     private func release() {
-        player.stop()
-        engine.stop()
+        _ = HaloTry({ self.player.stop(); self.engine.stop() }, nil)
         buffer = nil
     }
 
