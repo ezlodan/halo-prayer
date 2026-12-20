@@ -152,7 +152,18 @@ gh release create "v$VERSION" "$DMG" "$ZIP" --repo "$REPO" --target main --lates
 Download **Halo-Prayer.dmg**, open it and drag Halo into Applications. Already have Halo 0.2.0 or later? It updates itself."
 put_on_main appcast.xml "Update feed for Halo $VERSION"
 
+# raw.githubusercontent.com caches the feed for up to 5 minutes, so a Halo opened in that time
+# still sees the old one. Wait until the public feed serves this version before calling it out.
+FEED="https://raw.githubusercontent.com/$REPO/main/appcast.xml"
+echo "Waiting for the public feed to show $VERSION (its cache lasts up to 5 minutes)…"
+for _ in $(seq 1 40); do
+  if curl -fsSL -H "Cache-Control: no-cache" "$FEED?$(date +%s)" | grep -q "<sparkle:shortVersionString>$VERSION<"; then
+    curl -fsSL "$FEED" | grep -q "<sparkle:shortVersionString>$VERSION<" && break
+  fi
+  sleep 10
+done
+
 echo
 echo "Halo $VERSION (build $BUILD) is out: https://github.com/$REPO/releases/tag/v$VERSION"
-echo "Installed copies pick it up within a day, or at once from Check for Updates…"
+echo "Every Halo finds it the next time it opens (or within 6 hours), or at once from Check for Updates…"
 echo "This Mac's checkout now differs from main only by those four files: git pull when convenient."
