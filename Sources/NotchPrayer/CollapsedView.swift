@@ -24,7 +24,7 @@ struct CollapsedView: View {
                     case nil: pair(name, left)
                     }
                     Color.clear.frame(width: state.notchSize.width)
-                    pair(session.text.isEmpty ? "Niyyah" : session.text, store.countdown(to: session.end), trailingSide: true)
+                    pair(session.text.isEmpty ? "Niyyah" : session.text, store.countdown(to: session.end))
                 } else {
                     // "Suhoor ends in | 41m" and "Iftar in | 2h 14m", read across the notch.
                     switch state.fast {
@@ -68,8 +68,7 @@ struct CollapsedView: View {
 
     /// Two lights share the notch at its usual width: each wing then has what it is over how
     /// long is left.
-    /// The right-hand pair sits a little further out, clear of the notch's rounded corner.
-    private func pair(_ title: String, _ time: String, trailingSide: Bool = false) -> some View {
+    private func pair(_ title: String, _ time: String) -> some View {
         VStack(spacing: 0) {
             Text(title)
                 .font(.system(size: 9.5, weight: .semibold, design: .rounded))
@@ -86,8 +85,8 @@ struct CollapsedView: View {
         .lineLimit(1)
         .truncationMode(.tail)
         .animation(Motion.standard, value: time)
-        .padding(.leading, trailingSide ? 9 : 5)
-        .padding(.trailing, trailingSide ? 1 : 4)
+        .padding(.leading, 5)
+        .padding(.trailing, 4)
         .frame(width: NotchState.wing)
     }
 }
