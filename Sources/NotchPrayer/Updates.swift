@@ -14,7 +14,8 @@ struct ReleaseNote: Hashable {
         if let r = line.range(of: ": ") {
             title = String(line[..<r.lowerBound])
             let rest = line[r.upperBound...].trimmingCharacters(in: .whitespaces)
-            detail = rest.isEmpty ? nil : rest
+            // Its own sentence under the title, so it starts with a capital.
+            detail = rest.isEmpty ? nil : rest.prefix(1).uppercased() + rest.dropFirst()
         } else {
             title = line
             detail = nil
