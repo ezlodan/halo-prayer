@@ -384,8 +384,8 @@ struct NiyyahView: View {
                 if niyyah.finished != nil { endCards } else { HoldCard() }
             }
             .transition(.opacity)
-            .frame(height: ExpandedView.cards)
-            .padding(.horizontal, NotchState.openInset)
+            .frame(height: 57)
+            .padding(.horizontal, 12)
             .padding(.top, 8)
         }
     }
