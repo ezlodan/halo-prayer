@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         notch = NotchController(store: store)
         notch.show()
         notch.state.showLocationMenu = { [weak self] in self?.popLocationMenu() }
+        notch.state.showMenu = { [weak self] in self?.openMenuAtPointer() }
         let firstRun = OnboardingWindow.needed
         notch.niyyah.restore()
         // `--niyyah <seconds in> <length> <text>`: one under way; `--niyyah-side`: its set-up.
@@ -115,6 +116,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.action = #selector(openMenu)
         statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         for p in [placement, stylePreview, regionPreview] { p.notch = notch }
+    }
+
+    /// From a right-click on the open notch: the same menu, where the pointer is.
+    private func openMenuAtPointer() {
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
     private let menu = NSMenu()
