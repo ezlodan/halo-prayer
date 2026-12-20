@@ -158,6 +158,12 @@ final class HaloUpdater: NSObject, ObservableObject, SPUUserDriver {
         do {
             try u.start()
             updater = u
+            // Every launch looks for an update too (Sparkle alone waits for its schedule), so
+            // anyone opening Halo sees a new version right away. Quietly: no window unless one is found.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak u] in
+                guard let u, u.canCheckForUpdates else { return }
+                u.checkForUpdatesInBackground()
+            }
         } catch {
             NSLog("Updater: \(error)")
         }
@@ -265,7 +271,7 @@ final class HaloUpdater: NSObject, ObservableObject, SPUUserDriver {
     // MARK: SPUUserDriver
 
     func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) {
-        // Info.plist already turns daily checks on; this is only asked if that's missing.
+        // Info.plist already turns checks on (every 6 hours and at launch); this is only asked if that is missing.
         reply(SUUpdatePermissionResponse(automaticUpdateChecks: true, sendSystemProfile: false))
     }
 
