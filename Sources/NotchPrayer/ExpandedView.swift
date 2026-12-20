@@ -29,7 +29,10 @@ struct ExpandedView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .frame(height: state.notchSize.height)
-            .padding(.horizontal, 14)
+            // Prayer | Niyyah is wider than its side of the notch at the usual inset, so that
+            // side runs closer to the edge and the pill stays clear of the hardware notch.
+            .padding(.leading, 14)
+            .padding(.trailing, 4)
 
             if let today = store.today {
               ZStack(alignment: .top) {

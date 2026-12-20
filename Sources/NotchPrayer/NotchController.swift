@@ -262,6 +262,8 @@ final class NotchPanel: NSPanel {
         applySpaces()
         isMovable = false
         hidesOnDeactivate = false
+        // With a Dock icon, Hide (or Hide Others in another app) would otherwise hide the notch.
+        canHide = false
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
     }
@@ -665,12 +667,14 @@ final class NotchController {
             return
         }
         let n = state.notchSize
-        let reach = NotchState.wing + 24
-        let band = NSRect(x: screenFrame.midX - n.width / 2 - reach, y: screenFrame.maxY - n.height - NotchState.chin,
-                          width: n.width + reach * 2, height: n.height + NotchState.chin + 1)
+        // The whole menu bar row: the icons under a wing can't be seen to aim at, so the wings
+        // step aside as soon as the pointer is anywhere in the bar.
+        let band = NSRect(x: screenFrame.minX, y: screenFrame.maxY - n.height - NotchState.chin,
+                          width: screenFrame.width, height: n.height + NotchState.chin + 1)
         let core = NSRect(x: screenFrame.midX - n.width / 2, y: screenFrame.maxY - n.height,
                           width: n.width, height: n.height + 1)
-        let over = band.contains(mouse) && !core.contains(mouse)
+        // A menu opened from an icon under a wing keeps them aside, so they don't cover its icon.
+        let over = (band.contains(mouse) && !core.contains(mouse)) || (state.wingsAside && Self.isMenuOpen)
         if over {
             wingsBackAt = nil
             if !state.wingsAside { withAnimation(Motion.standard) { state.wingsAside = true } }
@@ -698,6 +702,8 @@ final class NotchController {
         // A fullscreen app is in front: the notch is away, so the pointer at the top of the
         // screen (reaching for that app's menu bar) mustn't open it or tap the trackpad.
         guard isOnScreen else {
+            wingsBackAt = nil
+            if state.wingsAside { state.wingsAside = false }
             openWork?.cancel(); openWork = nil
             closeWork?.cancel(); closeWork = nil
             if state.isHovering {

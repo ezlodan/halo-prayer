@@ -3,6 +3,7 @@ import CoreLocation
 /// Thin wrapper around CLLocationManager that asks once and reports a single fix.
 final class LocationService: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
+    private var retries = 0
     var onUpdate: ((CLLocation) -> Void)?
     var onDenied: (() -> Void)?
 
@@ -16,7 +17,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         switch manager.authorizationStatus {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
-        case .authorizedAlways, .authorized:
+        case .authorizedAlways, .authorized, .authorizedWhenInUse:
+            retries = 0
             manager.requestLocation()
         default:
             onDenied?()
@@ -25,7 +27,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         switch manager.authorizationStatus {
-        case .authorizedAlways, .authorized:
+        case .authorizedAlways, .authorized, .authorizedWhenInUse:
             manager.requestLocation()
         case .denied, .restricted:
             onDenied?()
@@ -40,6 +42,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // A transient failure keeps the last saved location; nothing else to do.
+        // Often no network yet at login: try again a few times, keeping the last saved place meanwhile.
+        guard retries < 4 else { return }
+        retries += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { manager.requestLocation() }
     }
 }

@@ -112,9 +112,14 @@ struct NotchRootView: View {
                 } else if !expanded {
                     switch state.closedStyle {
                     case .detailed:
-                        // Stepped aside for the menu bar: only the line around the notch stays.
-                        if state.wingsAside { MinimalCollapsedView(palette: palette).transition(Motion.collapsedLayer) }
-                        else { CollapsedView(palette: palette).transition(Motion.collapsedLayer) }
+                        // Stepped aside for the menu bar: the wings fade and the black shrinks to
+                        // the hardware notch. Faded, never swapped for another view, so nothing
+                        // can be left behind mid-transition.
+                        CollapsedView(palette: palette)
+                            .opacity(state.wingsAside ? 0 : 1)
+                            // Out quickly; back only once the black has grown under them again.
+                            .animation(state.wingsAside ? Motion.quick : Motion.standard.delay(0.15), value: state.wingsAside)
+                            .transition(Motion.collapsedLayer)
                     case .minimal: MinimalCollapsedView(palette: palette).transition(Motion.collapsedLayer)
                     case .tiny: TinyCollapsedView(palette: palette).transition(Motion.collapsedLayer)
                     }
@@ -176,6 +181,10 @@ struct GlassNotchBase: View {
     let tint: RGB
     var visible = true
 
+    /// The closed outline the glass grows from. Not `isBare`: the wings stepping aside for the
+    /// menu bar mustn't rebuild the (hidden) glass.
+    private var closedBare: Bool { state.closedStyle != .detailed || !state.hasNotch }
+
     var body: some View {
         if let image = backdrop.image {
             if visible {
@@ -185,7 +194,7 @@ struct GlassNotchBase: View {
             }
         } else {
             ZStack {
-                SystemGlass(closed: NotchShape(topRadius: state.isBare ? 0 : 7, bottomRadius: state.isBare ? 12 : NotchState.closedRadius),
+                SystemGlass(closed: NotchShape(topRadius: closedBare ? 0 : 7, bottomRadius: closedBare ? 12 : NotchState.closedRadius),
                             open: NotchShape(topRadius: 14, bottomRadius: NotchState.openRadius),
                             closedHeight: state.collapsedSize.height, openHeight: state.expandedSize.height,
                             tint: tint, visible: visible)

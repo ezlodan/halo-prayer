@@ -16,7 +16,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let updater = HaloUpdater()
     private let updateDot = NSView()
 
+    /// One Halo at a time: an older copy (a previous build, a second launch) would draw a second
+    /// notch over this one, each with its own settings.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let me = NSRunningApplication.current
+        for other in NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            where other.processIdentifier != me.processIdentifier { other.terminate() }
+        if Self.showsInDock { NSApp.setActivationPolicy(.regular) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        setUpMainMenu()
         notch = NotchController(store: store)
         notch.show()
         notch.state.showLocationMenu = { [weak self] in self?.popLocationMenu() }
@@ -230,6 +240,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         fullScreen.state = NotchPanel.showsInFullScreen ? .on : .off
         fullScreen.toolTip = "Keep Halo over apps and videos in full screen."
         options.addItem(fullScreen)
+        let dock = NSMenuItem(title: "Show in Dock", action: #selector(toggleDock), keyEquivalent: "")
+        dock.target = self
+        dock.state = Self.showsInDock ? .on : .off
+        dock.toolTip = "Gives Halo a Dock icon, so it can be quit from the Dock and appears in Force Quit (⌥⌘⎋)."
+        options.addItem(dock)
         options.addItem(.separator())
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
@@ -482,6 +497,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 fail.runModal()
             }
         }
+    }
+
+    /// On by default (iz's call): Halo is a regular app with a Dock icon, which lists it in Force
+    /// Quit and gives it Halo ▸ Quit in the menu bar. Off, it lives only in the notch and menu bar.
+    static var showsInDock: Bool {
+        get { UserDefaults.standard.object(forKey: "app.showsInDock") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "app.showsInDock") }
+    }
+
+    @objc private func toggleDock() {
+        Self.showsInDock.toggle()
+        NSApp.setActivationPolicy(Self.showsInDock ? .regular : .accessory)
+    }
+
+    /// The menu bar shown while Halo is the active app (only with a Dock icon): Halo ▸ Quit.
+    private func setUpMainMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "Halo")
+        appMenu.addItem(NSMenuItem(title: "About Halo", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""))
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "Hide Halo", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "Quit Halo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+        // Copy and paste in the text fields (Set City, setup, the niyyah).
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
+        edit.addItem(.separator())
+        edit.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        edit.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        edit.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        edit.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editItem.submenu = edit
+        main.addItem(editItem)
+        NSApp.mainMenu = main
+    }
+
+    /// Right-clicking the Dock icon shows Halo's menu (Quit included); clicking it opens the notch for a moment.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        menuNeedsUpdate(menu)
+        return menu
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        notch.peek(quietly: true)
+        return false
     }
 
     @objc private func toggleLogin() {

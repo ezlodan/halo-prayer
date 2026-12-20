@@ -62,8 +62,9 @@ final class TrackpadActuator {
         // Hibernation leaves the connection dead while still calling itself open, so a tap that
         // fails connects afresh: at most once a second, as there may be no trackpad to find.
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastConnect > 1, let fresh = connect?() else { return false }
+        guard now - lastConnect > 1 else { return false }
         lastConnect = now
+        guard let fresh = connect?() else { return false }
         actuator = fresh
         let ok = actuate(fresh, waveform, 0, strength, length) == 0
         HapticLog.note("trackpad", ok ? "reconnected" : "reconnected, but the tap failed")
