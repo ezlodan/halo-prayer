@@ -98,7 +98,7 @@ struct Stars: View {
         var rng = SeededRandom(seed: 0x9E3779B97F4A7C15)
         return (0..<44).map { _ in
             Speck(x: rng.next(), y: rng.next(), r: 0.45 + rng.next() * 0.9,
-                  phase: rng.next() * .pi * 2, speed: 0.25 + rng.next() * 0.5)
+                  phase: rng.next() * .pi * 2, speed: 0.63 + rng.next() * 0.94)
         }
     }()
 
@@ -120,12 +120,16 @@ struct Stars: View {
     private func sky(at t: Double) -> some View {
         Canvas { ctx, size in
             for s in Self.specks {
-                // A slow, gentle shimmer: each star eases between full and about two-thirds, at its
-                // own pace of 8 to 25 seconds, with a faint second beat so none looks mechanical.
-                let twinkle = 0.82 + 0.13 * sin(t * s.speed + s.phase) + 0.05 * sin(t * s.speed * 2.7 + s.phase * 1.3)
+                // A slow twinkle you can see: each star breathes between full and about a
+                // third, at its own pace of 4 to 10 seconds, with a faint second beat so none
+                // looks mechanical. The brighter stars dip less, so the sky never empties.
+                let beat = 0.5 + 0.5 * sin(t * s.speed + s.phase)
+                let flicker = 0.5 + 0.5 * sin(t * s.speed * 2.7 + s.phase * 1.3)
+                let depth = s.r > 1.1 ? 0.45 : 0.7
+                let twinkle = 1 - depth * (0.8 * beat * beat + 0.2 * flicker)
                 let rect = CGRect(x: s.x * size.width, y: 0.08 * size.height + s.y * size.height * 0.5,
                                   width: s.r * 2, height: s.r * 2)
-                ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.75 * amount * twinkle)))
+                ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.85 * amount * twinkle)))
             }
         }
     }

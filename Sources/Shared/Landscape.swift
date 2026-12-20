@@ -75,33 +75,45 @@ struct Landscape: View {
     }
 
     /// Lit windows on one grid for the whole city, so floors line up and overlapping parts of a
-    /// building never double up. Each building has its own occupancy and its floors are lit in
-    /// runs, like offices and flats, not an even sprinkle. Too slim for two windows across: dark.
-    /// The windows come in groups, each breathing at its own slow pace (see `fillWindows`); the
-    /// last two groups are the dimmer windows. Built once per city, day and size.
+    /// building never double up. The light is spread evenly along the whole skyline: every
+    /// building gets about the same share (a little more or less, never all or nothing), floors
+    /// are lit in runs like offices and flats, and even a slim or low building shows a window or
+    /// two, so no stretch of the city goes dark while another is ablaze.
+    /// The windows come in groups that twinkle out of step (see `fillWindows`); the last
+    /// groups are the dimmer windows. Built once per city, day and size.
     private func litWindows(_ bodies: [CGRect], seed: UInt64, chance: Double, size: CGSize = CGSize(width: 1, height: 1.3)) -> LitWindows {
-        let key = "\(seed)|\(city?.id ?? "-")|\(bodies.count)|\(Int(bodies.first?.minX ?? 0))|\(Int(bodies.last?.maxX ?? 0))|\(chance)"
+        let key = "\(seed)|\(city?.id ?? "-")|\(bodies.count)|\(Int(bodies.first?.minX ?? 0))|\(Int(bodies.last?.maxX ?? 0))|\(Int(bodies.first?.maxY ?? 0))|\(chance)|\(size.width)"
         return LitWindows.cached(key) {
             var groups = Array(repeating: Path(), count: LitWindows.groups)
             var taken = Set<Int>()
             var r = SeededRandom(seed: seed)
             let dx: CGFloat = 2.4, dy: CGFloat = 3
+            func add(_ row: Int, _ col: Int) {
+                let rect = CGRect(x: CGFloat(col) * dx, y: CGFloat(row) * dy, width: size.width, height: size.height)
+                groups[Int(r.next() * Double(LitWindows.groups)) % LitWindows.groups].addRect(rect)
+            }
             for body in bodies {
-                let c0 = Int(ceil((body.minX + 1.1) / dx)), c1 = Int(floor((body.maxX - 1.1 - size.width) / dx))
-                let r0 = Int(ceil((body.minY + 2) / dy)), r1 = Int(floor((body.maxY - 3) / dy))
-                let busy = chance * r.range(0.35, 1.65)
-                guard c1 > c0, r1 >= r0 else { continue }
+                let c0 = Int(ceil((body.minX + 0.8) / dx)), c1 = Int(floor((body.maxX - 0.8 - size.width) / dx))
+                let r0 = Int(ceil((body.minY + 1.6) / dy)), r1 = Int(floor((body.maxY - 3) / dy))
+                guard c1 >= c0, r1 >= r0 else { continue }
+                let busy = chance * r.range(0.75, 1.25)
+                var free: [(Int, Int)] = []
+                var lit = 0
                 for row in r0...r1 {
-                    // A floor is mostly lit or mostly dark.
-                    let floor = r.chance(0.55) ? busy * 1.5 : busy * 0.3
+                    // A floor is mostly lit or only sparsely lit, never wholly dark.
+                    let floor = min(0.9, r.chance(0.65) ? busy * 1.3 : busy * 0.45)
                     for col in c0...c1 {
                         let key = row &* 100_003 &+ col
                         guard !taken.contains(key) else { continue }
                         taken.insert(key)
-                        guard r.chance(floor) else { continue }
-                        let rect = CGRect(x: CGFloat(col) * dx, y: CGFloat(row) * dy, width: size.width, height: size.height)
-                        groups[Int(r.next() * Double(LitWindows.groups)) % LitWindows.groups].addRect(rect)
+                        if r.chance(floor) { add(row, col); lit += 1 } else { free.append((row, col)) }
                     }
+                }
+                // However small, a building that has room for windows keeps a light on.
+                let want = (Double(lit + free.count) * chance * 0.5).rounded(.down)
+                while Double(lit) < max(1, want), !free.isEmpty {
+                    let (row, col) = free.remove(at: Int(r.next() * Double(free.count)) % free.count)
+                    add(row, col); lit += 1
                 }
             }
             var all = Path()
@@ -110,20 +122,20 @@ struct Landscape: View {
         }
     }
 
-    /// Fills the windows. At night (`time` given) they twinkle slowly and subtly: each group eases
-    /// a little down and back up over 8 to 20 seconds, out of step with the others, and one group
-    /// stays steady, so the city looks lived in rather than blinking.
+    /// Fills the windows. At night (`time` given) they twinkle: slowly and softly, but enough to
+    /// see. Each group of windows has its own pace (about 5 to 12 seconds) and spends most of it
+    /// steady, then dims to about a third and comes back up, out of step with the others; one group
+    /// never changes. So at any moment a few windows across the city are visibly fading or
+    /// returning, like lights going off and on in flats, without the city ever blinking.
     private func fillWindows(_ c: inout GraphicsContext, _ w: LitWindows, clip: Path?, alpha: Double, time: Double?) {
         let lamp = Color(hex: 0xFFD08A)
         c.drawLayer { l in
             if let clip { l.clip(to: clip) }
             for (k, g) in w.groups.enumerated() {
-                let base = k < LitWindows.groups - 2 ? 1.0 : 0.55
+                let base = k < LitWindows.groups - 3 ? 1.0 : 0.6
                 var breath = 1.0
                 if let time, k > 0 {
-                    let speed = 2 * Double.pi / (8 + 1.7 * Double(k))
-                    let wave = 0.5 + 0.5 * sin(time * speed + Double(k) * 2.4)
-                    breath = 1 - 0.32 * wave * wave
+                    breath = 1 - 0.65 * LitWindows.dip(time, period: 5 + 0.62 * Double(k), phase: Double(k) * 2.4)
                 }
                 l.fill(g, with: .color(lamp.opacity(alpha * base * breath)))
             }
@@ -352,10 +364,18 @@ struct Landscape: View {
 
 /// A city's lit windows, in groups that twinkle out of step.
 struct LitWindows {
-    static let groups = 8
+    static let groups = 12
     let groups: [Path]
     let all: Path
     static let empty = LitWindows(groups: [], all: Path())
+
+    /// 0 most of the time, easing up to 1 and back once a `period`: a smooth dip that takes
+    /// a little over a third of it, so a light fades down and comes back.
+    static func dip(_ t: Double, period: Double, phase: Double) -> Double {
+        let wave = 0.5 + 0.5 * sin(t * 2 * .pi / period + phase)
+        let x = max(0, wave - 0.7) / 0.3
+        return x * x * (3 - 2 * x)
+    }
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var store: [String: LitWindows] = [:]
