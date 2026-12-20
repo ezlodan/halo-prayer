@@ -64,14 +64,20 @@ struct NotchRootView: View {
                             .transition(Motion.reveal)
                     }
                 }
-                // From the horizon down, the sky dissolves into the glass beneath.
-                .mask(LinearGradient(stops: glassFade
-                                     ? [.init(color: .white, location: 0), .init(color: .white, location: 0.46),
-                                        .init(color: .white.opacity(0.6), location: 0.56),
-                                        .init(color: .white.opacity(0.22), location: 0.7),
-                                        .init(color: .clear, location: 0.84)]
-                                     : [0, 0.46, 0.56, 0.7, 0.84].map { .init(color: .white, location: $0) },
-                                     startPoint: .top, endPoint: .bottom))
+                // From the horizon down, the sky dissolves into the glass beneath. Solid fades an
+                // opaque layer over the same gradient rather than swapping the gradient's stops:
+                // switched to all-white stops while open, the mask left the sky narrower than the
+                // outline, with a black strip down one side.
+                .mask {
+                    ZStack {
+                        LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.46),
+                                               .init(color: .white.opacity(0.6), location: 0.56),
+                                               .init(color: .white.opacity(0.22), location: 0.7),
+                                               .init(color: .clear, location: 0.84)],
+                                       startPoint: .top, endPoint: .bottom)
+                        Color.white.opacity(glassFade ? 0 : 1)
+                    }
+                }
             }
             .frame(width: outer.width, height: outer.height)
             // Clipped here, on the layer that is always present, so the glass grows with the

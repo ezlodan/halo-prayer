@@ -957,7 +957,7 @@ extension Sight {
     static func haram(_ at: CGFloat) -> Sight { Sight(at, 30) { s in
         s.box(0, 62, 7); for i in 0..<10 { s.hole(CGFloat(i) * 6 - 27, 3.2, 5) }
         for (x, h) in [(-27, 34), (-22, 34), (-9.5, 30), (9.5, 30), (22, 34), (27, 34)] as [Sketch.P] { s.haramMinaret(x, h) }
-        s.box(0, 11, 14); s.gap([(-4.8, 10.4), (4.8, 10.4), (4.8, 11.5), (-4.8, 11.5)])
+        s.box(0, 12, 17); s.gap([(-5.2, 12.6), (5.2, 12.6), (5.2, 14), (-5.2, 14)])
     }.joined() }
     /// Al-Masjid an-Nabawi: the long hall, the dome over the Prophet's resting place ﷺ, the
     /// courtyard umbrellas, and seven of its minarets.

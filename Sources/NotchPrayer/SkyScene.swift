@@ -119,12 +119,16 @@ struct SceneGround: View, Animatable {
             .id(city?.id)
             .transition(.opacity)
             .frame(width: size.width + 40, height: rise + (size.height - horizonY) + below)
-            .mask(LinearGradient(stops: glassFade
-                                 ? [.init(color: .white, location: 0), .init(color: .white, location: 0.36),
-                                    .init(color: .white.opacity(0.35), location: 0.46),
-                                    .init(color: .clear, location: 0.56)]
-                                 : [0, 0.36, 0.46, 0.56].map { .init(color: .white, location: $0) },
-                                 startPoint: .top, endPoint: .bottom))
+            // Same as the sky's mask: the gradient stays, and Solid fades an opaque layer over it.
+            .mask {
+                ZStack {
+                    LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.36),
+                                           .init(color: .white.opacity(0.35), location: 0.46),
+                                           .init(color: .clear, location: 0.56)],
+                                   startPoint: .top, endPoint: .bottom)
+                    Color.white.opacity(glassFade ? 0 : 1)
+                }
+            }
             .offset(x: -20, y: horizonY - rise)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .allowsHitTesting(false)
