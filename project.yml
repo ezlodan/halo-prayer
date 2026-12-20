@@ -19,7 +19,7 @@ targets:
   Halo:
     type: application
     platform: macOS
-    sources: [Sources/NotchPrayer, Sources/Shared, Sources/HaloCatch, { path: Support/AppIcon.icns, buildPhase: resources }]
+    sources: [Sources/NotchPrayer, Sources/Shared, Sources/HaloCatch, { path: Support/AppIcon.icns, buildPhase: resources }, { path: Support/WhatsNew.md, buildPhase: resources }]
     settings:
       # The Objective-C exception catcher (a module of its own in the Swift package build).
       SWIFT_OBJC_BRIDGING_HEADER: Sources/HaloCatch/include/HaloCatch.h
