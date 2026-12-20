@@ -102,6 +102,8 @@ final class PrayerStore: ObservableObject {
         let previous = now
         let current = Clock.now
         now = current
+        // After sleep, prayers that passed meanwhile aren't announced hours late.
+        let live = current.timeIntervalSince(previous) < 5
 
         if let today, !Calendar.current.isDate(today.day, inSameDayAs: current) {
             recompute()
@@ -110,11 +112,11 @@ final class PrayerStore: ObservableObject {
         for schedule in [today, tomorrow].compactMap({ $0 }) {
             for kind in PrayerKind.prayers {
                 let t = schedule[kind]
-                if previous < t && t <= current { announce(kind) }
+                if live && previous < t && t <= current { announce(kind) }
             }
         }
         // Sunrise and the end of Isha only pulse.
-        if let today, (previous < today[.sunrise] && today[.sunrise] <= current)
+        if live, let today, (previous < today[.sunrise] && today[.sunrise] <= current)
             || (!today.window(at: previous).isWaiting && today.window(at: current).isWaiting) {
             swell()
         }
@@ -170,6 +172,8 @@ final class PrayerStore: ObservableObject {
         isManualLocation = false
         defaults.set(false, forKey: Keys.manual)
         locationDenied = false
+        placeName = "Locating…"
+        countryCode = nil
         location.request()
     }
 
@@ -208,7 +212,7 @@ final class PrayerStore: ObservableObject {
         apply(coordinate: loc.coordinate, name: placeName == "Locating…" ? "Current location" : placeName, country: countryCode)
         CLGeocoder().reverseGeocodeLocation(loc) { [weak self] marks, _ in
             Task { @MainActor in
-                guard let self, let mark = marks?.first else { return }
+                guard let self, !self.isManualLocation, let mark = marks?.first else { return }
                 self.apply(coordinate: loc.coordinate,
                            name: mark.locality ?? mark.administrativeArea ?? "Current location",
                            country: mark.isoCountryCode)

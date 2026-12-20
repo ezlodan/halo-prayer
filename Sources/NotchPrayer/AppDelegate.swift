@@ -18,6 +18,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         startingUpdater: (Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? "SPARKLE_PUBLIC_KEY") != "SPARKLE_PUBLIC_KEY",
         updaterDelegate: nil, userDriverDelegate: nil)
 
+    /// One Halo at a time: an older copy (a previous build, a second launch) would draw a second
+    /// notch over this one, each with its own settings.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let me = NSRunningApplication.current
+        for other in NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            where other.processIdentifier != me.processIdentifier { other.terminate() }
+        if Self.showsInDock { NSApp.setActivationPolicy(.regular) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         setUpMainMenu()
         notch = NotchController(store: store)
@@ -489,13 +498,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         appMenu.addItem(NSMenuItem(title: "Quit Halo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
         main.addItem(appItem)
+        // Copy and paste in the text fields (Set City, setup, the niyyah).
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
+        edit.addItem(.separator())
+        edit.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        edit.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        edit.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        edit.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editItem.submenu = edit
+        main.addItem(editItem)
         NSApp.mainMenu = main
     }
 
-    /// Clicking the Dock icon brings up Halo's menu where the pointer is.
+    /// Right-clicking the Dock icon shows Halo's menu (Quit included); clicking it opens the notch for a moment.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        menuNeedsUpdate(menu)
+        return menu
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        openMenuAtPointer()
-        return true
+        notch.peek(quietly: true)
+        return false
     }
 
     @objc private func toggleLogin() {
