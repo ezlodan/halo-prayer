@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import ServiceManagement
+import Sparkle
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -10,6 +11,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let reminders = Reminders()
     private let onboarding = OnboardingWindow()
     private let widget = WidgetBridge()
+    /// Sparkle: checks the appcast once a day, and on "Check for Updates…". Updates are signed
+    /// with Halo's own key, so only a build from this project installs.
+    /// A build without Halo's key (`./release.sh keys` not run) leaves the updater off.
+    private let updater = SPUStandardUpdaterController(
+        startingUpdater: (Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? "SPARKLE_PUBLIC_KEY") != "SPARKLE_PUBLIC_KEY",
+        updaterDelegate: nil, userDriverDelegate: nil)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         notch = NotchController(store: store)
@@ -135,7 +142,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(place)
         menu.addItem(.separator())
 
-        // Calculation method
+        // Prayer times: where, and how they're calculated.
+        menu.addItem(.sectionHeader(title: "Prayer Times"))
+
+        let locationItem = NSMenuItem(title: "Location", action: nil, keyEquivalent: "")
+        let locations = NSMenu()
+        let current = NSMenuItem(title: "Use Current Location", action: #selector(useCurrentLocation), keyEquivalent: "")
+        current.target = self
+        current.state = store.isManualLocation ? .off : .on
+        locations.addItem(current)
+        let city = NSMenuItem(title: "Choose City…", action: #selector(setCity), keyEquivalent: "")
+        city.target = self
+        locations.addItem(city)
+        locations.delegate = placement
+        locationItem.submenu = locations
+        menu.addItem(locationItem)
+
         let methodItem = NSMenuItem(title: "Calculation Method", action: nil, keyEquivalent: "")
         let methods = NSMenu()
         for choice in MethodChoice.allCases {
@@ -152,7 +174,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         methodItem.submenu = methods
         menu.addItem(methodItem)
 
-        // Madhab
         let madhabItem = NSMenuItem(title: "Asr Time", action: nil, keyEquivalent: "")
         let madhabs = NSMenu()
         for (title, value) in [("Standard (Shafiʿi, Maliki, Hanbali)", 1), ("Hanafi (later Asr)", 2)] {
@@ -166,39 +187,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         madhabItem.submenu = madhabs
         menu.addItem(madhabItem)
 
-        menu.addItem(.separator())
-        let current = NSMenuItem(title: "Use Current Location", action: #selector(useCurrentLocation), keyEquivalent: "")
-        current.target = self
-        current.state = store.isManualLocation ? .off : .on
-        menu.addItem(current)
-        let city = NSMenuItem(title: "Choose City…", action: #selector(setCity), keyEquivalent: "")
-        city.target = self
-        menu.addItem(city)
-
+        // How Halo looks (the skyline's city is in here too) and how it behaves.
         menu.addItem(.separator())
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu()
         menu.addItem(styleItem)
-        let skylineItem = NSMenuItem(title: "Skyline", action: nil, keyEquivalent: "")
-        skylineItem.submenu = skylineMenu()
-        menu.addItem(skylineItem)
+        let optionsItem = NSMenuItem(title: "Options", action: nil, keyEquivalent: "")
+        let options = NSMenu()
         let reminders = NSMenuItem(title: "Halo Reminders", action: #selector(toggleReminders), keyEquivalent: "")
         reminders.target = self
         reminders.state = Reminders.isOn ? .on : .off
         reminders.toolTip = "A soft signal 10 and 5 minutes before each prayer's time ends."
-        menu.addItem(reminders)
-        let ramadan = NSMenuItem(title: "Preview Ramadan", action: #selector(toggleRamadan), keyEquivalent: "")
-        ramadan.target = self
-        ramadan.state = Ramadan.previewStart != nil ? .on : .off
-        ramadan.toolTip = "Treats today as 27 Ramadan, in the last ten nights."
-        menu.addItem(ramadan)
+        options.addItem(reminders)
+        let sound = NSMenuItem(title: "Sound Effects", action: #selector(toggleSound), keyEquivalent: "")
+        sound.target = self
+        sound.state = IntroSound.isOn ? .on : .off
+        sound.toolTip = "The soft choir in the intro and reminders. Haptics stay on."
+        options.addItem(sound)
+        let opens = NSMenuItem(title: "Open at Each Prayer", action: #selector(toggleOpensAtPrayer), keyEquivalent: "")
+        opens.target = self
+        opens.state = PrayerStore.opensAtPrayer ? .on : .off
+        opens.toolTip = "Halo opens for a few seconds when a new prayer begins."
+        options.addItem(opens)
+        let fullScreen = NSMenuItem(title: "Show in Full Screen", action: #selector(toggleFullScreen), keyEquivalent: "")
+        fullScreen.target = self
+        fullScreen.state = NotchPanel.showsInFullScreen ? .on : .off
+        fullScreen.toolTip = "Keep Halo over apps and videos in full screen."
+        options.addItem(fullScreen)
+        options.addItem(.separator())
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(login)
+        options.addItem(login)
+        options.delegate = placement
+        optionsItem.submenu = options
+        menu.addItem(optionsItem)
+
+        let ramadan = NSMenuItem(title: "Preview Ramadan", action: #selector(toggleRamadan), keyEquivalent: "")
+        ramadan.target = self
+        ramadan.state = Ramadan.previewStart != nil ? .on : .off
+        ramadan.toolTip = "Shows Halo as it will look in Ramadan (Suhoor and Iftar, the last ten nights) by treating today as 27 Ramadan. Turn it off to go back."
+        menu.addItem(ramadan)
         let welcome = NSMenuItem(title: "Run Setup Again…", action: #selector(showWelcome), keyEquivalent: "")
         welcome.target = self
         menu.addItem(welcome)
+        let update = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        update.target = self
+        menu.addItem(update)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Halo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
@@ -274,6 +309,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         styles.addItem(StayOpenMenuRow.item("City on the Water", isOn: { n.state.waterfront }, onHover: showOpen) {
             withAnimation(Motion.standard) { n.state.waterfront = true }
         })
+        let skylineItem = NSMenuItem(title: "Skyline City", action: nil, keyEquivalent: "")
+        skylineItem.submenu = skylineMenu()
+        styles.addItem(skylineItem)
 
         // Same names as the setup guide.
         styles.addItem(.sectionHeader(title: "Closed Notch"))
@@ -291,9 +329,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let n = notch!
         let here = store.city
         let menu = NSMenu()
-        menu.delegate = stylePreview
+        // Inside the Style menu, which already holds the notch open: closing this one only
+        // drops the city being previewed, it doesn't close the notch.
+        menu.delegate = regionPreview
         func row(_ title: String, _ choice: String) -> NSMenuItem {
-            StayOpenMenuRow.item(title, isOn: { n.state.skyline == choice }, onHover: { n.showSkyline(choice) }) {
+            StayOpenMenuRow.item(title, isOn: { n.state.skyline == choice }, onHover: { n.setPreview(open: true, immediately: true); n.showSkyline(choice) }) {
                 n.state.skyline = choice
             }
         }
@@ -370,6 +410,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleReminders() { Reminders.isOn.toggle() }
+
+    @objc private func toggleSound() { IntroSound.isOn.toggle() }
+
+    @objc private func checkForUpdates() {
+        NSApp.activate(ignoringOtherApps: true)
+        updater.checkForUpdates(nil)
+    }
+
+    @objc private func toggleOpensAtPrayer() { PrayerStore.opensAtPrayer.toggle() }
+
+    @objc private func toggleFullScreen() {
+        NotchPanel.showsInFullScreen.toggle()
+        notch.applySpaces()
+    }
 
     @objc private func showWelcome() { onboarding.show(store: store, notch: notch) }
 
@@ -454,6 +508,9 @@ final class StayOpenMenuRow: NSView {
         addTrackingArea(t); tracking = t
     }
     override func mouseEntered(with event: NSEvent) { needsDisplay = true; onHover?() }
+    /// Runs the hover action when the menu highlights this row (keyboard, or a submenu where
+    /// the tracking area missed the pointer).
+    func hover() { onHover?() }
     override func mouseExited(with event: NSEvent) { needsDisplay = true }
 
     override func mouseUp(with event: NSEvent) {
@@ -495,8 +552,12 @@ class MenuPlacement: NSObject, NSMenuDelegate {
 @MainActor
 final class StylePreview: MenuPlacement {
     func menuWillOpen(_ menu: NSMenu) { notch?.setPreview(open: true, immediately: true) }
+    /// Crossing a "Closed Notch" row on the way into Skyline City mustn't close the notch.
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        if item?.submenu != nil { notch?.setPreview(open: true) }
+    }
     func menuDidClose(_ menu: NSMenu) {
-        notch?.showSkyline(nil)
+        notch?.showSkyline(nil, immediately: true)
         notch?.endPreview()
     }
 }
@@ -504,6 +565,7 @@ final class StylePreview: MenuPlacement {
 /// A region's cities: each shows in the notch under the pointer, and the picked one again after.
 @MainActor
 final class RegionPreview: MenuPlacement {
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) { (item?.view as? StayOpenMenuRow)?.hover() }
     func menuDidClose(_ menu: NSMenu) {
         notch?.showSkyline(nil)
         menu.supermenu?.items.forEach { $0.view?.needsDisplay = true }

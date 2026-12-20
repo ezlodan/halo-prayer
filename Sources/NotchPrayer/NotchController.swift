@@ -66,7 +66,7 @@ final class NotchState: ObservableObject {
     }
 
     var expandedSize: CGSize {
-        CGSize(width: max(432, notchSize.width + Self.openWing * 2 + 20), height: notchSize.height + 240)
+        CGSize(width: max(408, notchSize.width + Self.openWing * 2 + 20), height: notchSize.height + 216)
     }
 
     /// Set by the app delegate: pops the location menu at the pointer.
@@ -94,7 +94,8 @@ final class NotchState: ObservableObject {
     }
 
     /// Minimal and Tiny leave the hardware notch as it is and only add a line of light.
-    var isBare: Bool { closedStyle != .detailed }
+    /// Without a hardware notch nothing black is drawn over the menu bar: only a line of light.
+    var isBare: Bool { closedStyle != .detailed || !hasNotch }
 }
 
 /// The time the sun is showing. Hover the arc (or the sun) to pick it up; it then follows the
@@ -109,15 +110,23 @@ final class ScrubModel: ObservableObject {
     /// The sky's frame in canvas coordinates, reported by the view.
     var sceneFrame: CGRect = .zero
 
-    private var grabbed = false
-    private var pinned: Marker?
+    @Published private(set) var grabbed = false
+    /// Where the sun is heading when it isn't held by hand (a hovered card's time), so text
+    /// shows the destination at once instead of counting through the times on the way.
+    @Published private(set) var goal: Date?
+    /// The prayer card being hovered, if any.
+    @Published private(set) var pinned: Marker?
     private var lastHalfHour: Int?
     private var lastAbove: Bool?
 
     /// How close (pt) to the arc or the sun the cursor must come to pick the sun up.
     static let grabDistance: CGFloat = 9
 
-    func pin(_ m: Marker?) { pinned = m }
+    func pin(_ m: Marker?) { if pinned != m { pinned = m } }
+
+    /// The sun is being dragged by hand (not sent to a hovered card): text and lines keep up
+    /// with it directly instead of easing.
+    var isDragging: Bool { grabbed && time != nil }
 
     /// The sun's speed, in seconds of the day per second, and when it last moved.
     private var velocity = 0.0
@@ -150,7 +159,7 @@ final class ScrubModel: ObservableObject {
                 let onSun = hypot(local.x - sun.x, local.y - sun.y) <= Self.grabDistance + 5
                 if (onArc || onSun) && sceneFrame.insetBy(dx: -4, dy: -6).contains(p) {
                     grabbed = true
-                    pinned = nil
+                    if pinned != nil { pinned = nil }
                     Haptics.grab()
                 }
             } else if !sceneFrame.insetBy(dx: -10, dy: -14).contains(p) {
@@ -158,7 +167,7 @@ final class ScrubModel: ObservableObject {
             }
         } else {
             grabbed = false
-            pinned = nil
+            if pinned != nil { pinned = nil }
         }
 
         var target: Date?
@@ -178,6 +187,10 @@ final class ScrubModel: ObservableObject {
             snap = pinned
         }
 
+        // Gliding home after a card is left counts too: the text goes straight back to now
+        // instead of passing through every prayer on the way.
+        let g = grabbed ? nil : (target ?? (time != nil ? store.now : nil))
+        if goal != g { goal = g }
         let active = target != nil
         if isActive != active {
             withAnimation(Motion.quick) { isActive = active }
@@ -210,7 +223,8 @@ final class ScrubModel: ObservableObject {
 
     func reset() {
         grabbed = false
-        pinned = nil
+        if goal != nil { goal = nil }
+        if pinned != nil { pinned = nil }
         if time != nil { time = nil }
         if snapped != nil { snapped = nil }
         if isActive { isActive = false }
@@ -233,13 +247,24 @@ final class NotchPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = false
         level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
-        // On every desktop, but never over a fullscreen app: with `.fullScreenAuxiliary` the panel
-        // sat on top of fullscreen spaces and kept them from being truly fullscreen.
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        applySpaces()
         isMovable = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
+    }
+
+    /// Menu: "Show in Full Screen". Off (the default), Halo stays on ordinary desktops and steps
+    /// away while an app is fullscreen; on, it stays over fullscreen apps too.
+    static var showsInFullScreen: Bool {
+        get { UserDefaults.standard.bool(forKey: "showInFullScreen") }
+        set { UserDefaults.standard.set(newValue, forKey: "showInFullScreen") }
+    }
+
+    func applySpaces() {
+        collectionBehavior = Self.showsInFullScreen
+            ? [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+            : [.canJoinAllSpaces, .stationary, .ignoresCycle]
     }
 
     // Never steal keyboard focus from whatever the user is typing in.
@@ -294,6 +319,71 @@ final class NotchController {
             .store(in: &bag)
 
         setPollRate(fast: false)
+
+        // Leaving .fullScreenAuxiliary off isn't enough on its own: macOS can still keep a
+        // join-all-spaces panel this high over a fullscreen app (seen on macOS 27, where the
+        // closed progress line showed in the black strip). So Halo also checks for itself.
+        let ws = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkFullScreenSoon() }
+            }
+        }
+        checkFullScreenSoon()
+    }
+
+    /// True while a fullscreen app fills the notch's screen and Halo should step aside.
+    private var fullScreenAway = false
+    private var fullScreenWork: DispatchWorkItem?
+
+    /// Checks now and again once the space-switch animation has settled.
+    private func checkFullScreenSoon() {
+        refreshFullScreen()
+        fullScreenWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.refreshFullScreen() } }
+        fullScreenWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: w)
+    }
+
+    private func refreshFullScreen() {
+        guard let panel else { return }
+        let away = !NotchPanel.showsInFullScreen && Self.fullScreenAppIsUp(on: targetScreen())
+        guard away != fullScreenAway else { return }
+        fullScreenAway = away
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.2
+            panel.animator().alphaValue = away ? 0 : 1
+        }
+    }
+
+    /// A fullscreen space: some other app's normal window covers the whole screen below the
+    /// notch band, and Finder's desktop window isn't on screen. Finder's desktop is on every
+    /// ordinary desktop, even behind a zoomed window, and absent on fullscreen spaces. (The
+    /// wallpaper is no tell: on macOS 27 WindowManager keeps it on screen on fullscreen spaces
+    /// too.) Owner names need no Screen Recording permission; window titles would.
+    private static func fullScreenAppIsUp(on screen: NSScreen?) -> Bool {
+        guard let screen,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
+                as? [[String: Any]] else { return false }
+        let me = ProcessInfo.processInfo.processIdentifier
+        let f = screen.frame, inset = screen.safeAreaInsets.top
+        // CG window bounds are top-left based on the primary display.
+        let primaryTop = NSScreen.screens.first?.frame.maxY ?? f.maxY
+        let top = primaryTop - f.maxY
+        var covered = false
+        for w in list {
+            let owner = w[kCGWindowOwnerName as String] as? String ?? ""
+            let layer = w[kCGWindowLayer as String] as? Int ?? 0
+            if owner == "Finder", layer < 0 { return false }
+            guard layer == 0,
+                  (w[kCGWindowOwnerPID as String] as? Int32) != me,
+                  let b = w[kCGWindowBounds as String] as? [String: CGFloat],
+                  let x = b["X"], let y = b["Y"], let width = b["Width"], let height = b["Height"] else { continue }
+            if abs(x - f.minX) < 2, width >= f.width - 2, y <= top + inset + 2, y + height >= top + f.height - 2 {
+                covered = true
+            }
+        }
+        return covered
     }
 
     private func installHost() {
@@ -386,7 +476,7 @@ final class NotchController {
 
     /// Shows a skyline while the pointer is on its name in the menu; nil goes back to the chosen
     /// one. Passing over names on the way to another doesn't flash through them.
-    func showSkyline(_ choice: String?) {
+    func showSkyline(_ choice: String?, immediately: Bool = false) {
         pendingSkyline?.cancel()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
@@ -395,7 +485,7 @@ final class NotchController {
             }
         }
         pendingSkyline = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (choice == nil ? 0 : 0.12), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (immediately ? 0 : 0.12), execute: work)
     }
     private var pendingSkyline: DispatchWorkItem?
 
@@ -491,7 +581,8 @@ final class NotchController {
     func reposition() {
         guard let panel, let screen = targetScreen() else { return }
         let f = screen.frame
-        if screen.safeAreaInsets.top > 0,
+        // `--no-notch` shows what a Mac without a notch gets.
+        if screen.safeAreaInsets.top > 0, !ProcessInfo.processInfo.arguments.contains("--no-notch"),
            let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             state.notchSize = CGSize(width: f.width - left.width - right.width, height: screen.safeAreaInsets.top)
             state.hasNotch = true
@@ -529,14 +620,28 @@ final class NotchController {
                           height: size.height + pad + 1)
         }
         let n = state.notchSize
+        // No notch: only the screen's top edge over the line, like a hot corner, so the menu bar
+        // under it still works.
+        if !state.hasNotch {
+            let w = FlatLineView.width + 24
+            return NSRect(x: screenFrame.midX - w / 2, y: screenFrame.maxY - 3, width: w, height: 4)
+        }
         return NSRect(x: screenFrame.midX - n.width / 2,
                       y: screenFrame.maxY - n.height,
                       width: n.width,
                       height: n.height + 1)
     }
 
+    /// True while any app shows a menu on screen (menus live at the pop-up menu window level).
+    private static var isMenuOpen: Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
+                as? [[String: Any]] else { return false }
+        let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
+        return list.contains { ($0[kCGWindowLayer as String] as? Int) == menuLevel }
+    }
+
     /// False while a fullscreen app has the screen: the panel stays off those spaces.
-    private var isOnScreen: Bool { panel?.isOnActiveSpace ?? false }
+    private var isOnScreen: Bool { (panel?.isOnActiveSpace ?? false) && !fullScreenAway }
 
     private func trackPointer() {
         // A fullscreen app is in front: the notch is away, so the pointer at the top of the
@@ -577,7 +682,14 @@ final class NotchController {
         if inside {
             closeWork?.cancel(); closeWork = nil
             if !state.isHovering && openWork == nil {
-                let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.setHovering(true) } }
+                let w = DispatchWorkItem { [weak self] in
+                    MainActor.assumeIsolated {
+                        // A menu is open (another app's, or a menu bar item's): the pointer is
+                        // working that menu, so Halo stays closed rather than cover it.
+                        guard let self, !Self.isMenuOpen else { self?.openWork = nil; return }
+                        self.setHovering(true)
+                    }
+                }
                 openWork = w
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: w)
             }
@@ -606,6 +718,13 @@ final class NotchController {
             }
         }
         syncMouseEvents()
+    }
+
+    /// After the "Show in Full Screen" toggle: join or leave fullscreen spaces now.
+    func applySpaces() {
+        panel?.applySpaces()
+        panel?.orderFrontRegardless()
+        checkFullScreenSoon()
     }
 
     private func syncMouseEvents() {

@@ -407,6 +407,8 @@ struct NiyyahView: View {
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.65))
+                    .contentTransition(.numericText())
+                    .animation(Motion.quick, value: niyyah.minutes)
             }
             .fixedSize()
         }
@@ -414,7 +416,7 @@ struct NiyyahView: View {
 
     private func running(_ s: NiyyahSession) -> some View {
         let ended = niyyah.finished != nil
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(s.text.isEmpty ? "Niyyah" : s.text)
                     .font(.system(size: s.text.count > 22 ? 16 : 21, weight: .bold, design: .rounded))
@@ -426,6 +428,8 @@ struct NiyyahView: View {
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.7))
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(Motion.standard, value: ended ? "" : store.countdown(to: s.end))
                     .fixedSize()
             }
             .frame(height: 28)
@@ -501,6 +505,7 @@ private struct IntentionField: View {
         .font(.system(size: 15, weight: .medium, design: .rounded))
         .overlay(alignment: .bottom) {
             Rectangle().fill(.white.opacity(niyyah.isEditing ? 0.5 : 0.18)).frame(height: 0.75).offset(y: 4)
+                .animation(Motion.quick, value: niyyah.isEditing)
         }
     }
 }
@@ -585,6 +590,16 @@ struct NiyyahScene: View {
                     .opacity(sun > 0.001 ? 1 : 0)
                     .frame(width: geo.size.width, height: geo.size.height)
                 PrayerStops(stops: stops(start: start, length: length, reach: reach, size: geo.size), size: geo.size)
+                // A quiet hint until the sun is first moved: that's how a length is chosen.
+                Label("Move the sun to set a time", systemImage: "hand.draw")
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .fixedSize()
+                    .position(x: geo.size.width / 2, y: geo.size.height * 0.4)
+                    .opacity(running == nil && !moved && !niyyah.isHolding ? 1 : 0)
+                    .animation(Motion.standard, value: moved)
+                    .animation(Motion.quick, value: niyyah.isHolding)
+                    .allowsHitTesting(false)
                 CelestialOrb(rise: 1, palette: .niyyah(warmth: niyyah.warmth), moonPhase: 0, grabbed: dragging, snapped: false)
                     .modifier(OnNiyyahArc(fraction: sun, size: geo.size))
             }
@@ -594,7 +609,7 @@ struct NiyyahScene: View {
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { g in
                     guard running == nil, !niyyah.isHolding else { return }
-                    if !dragging { dragging = true; niyyah.isEditing = false; Haptics.grab() }
+                    if !dragging { dragging = true; moved = true; niyyah.isEditing = false; Haptics.grab() }
                     niyyah.choose(reach: NiyyahArc.fraction(x: g.location.x, geo.size))
                 }
                 .onEnded { _ in dragging = false })
@@ -611,6 +626,7 @@ struct NiyyahScene: View {
     }
 
     @ViewState private var dragging = false
+    @ViewState private var moved = false
 }
 
 /// The prayers along the arc: a mark on it for each, and its name and time in one row under the

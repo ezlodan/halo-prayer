@@ -63,7 +63,7 @@ struct ExpandedView: View {
     }
 
     /// Both sides share these heights, so the city stands in the same place on each.
-    static let header: CGFloat = 42, scene: CGFloat = 108
+    static let header: CGFloat = 38, scene: CGFloat = 94
 
     /// The city and the light over it, behind either side.
     private func ground(_ today: DaySchedule) -> some View {
@@ -113,7 +113,7 @@ struct ExpandedView: View {
     }
 
     private func hero(high: Bool) -> some View {
-        let t = scrub.time ?? store.now
+        let t = scrub.goal ?? scrub.time ?? store.now
         let window = store.window(at: t)
         let accent = palette.accentColor
         let title: String = {
@@ -124,7 +124,7 @@ struct ExpandedView: View {
             }
         }()
         let symbol = scrub.snapped == .lastThird ? "moon.stars" : (window?.kind.symbol ?? "sun.max")
-        return VStack(alignment: .leading, spacing: 9) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .semibold))
@@ -142,12 +142,33 @@ struct ExpandedView: View {
                     .contentTransition(.numericText())
             }
             .animation(Motion.standard, value: title)
-            // The minutes and "has begun" ease over; while the sun is moving they just keep up.
-            .animation(Motion.standard, value: scrub.time == nil ? trailing(t, window: window) : "")
+            // The minutes and "has begun" ease over, also when a card is hovered; only while the
+            // sun is dragged by hand do they just keep up.
+            .animation(Motion.standard, value: scrub.isDragging ? "" : trailing(t, window: window))
 
-            GlowBar(progress: window?.progress(at: t) ?? 0, color: palette.light(for: window), height: 3, trackOpacity: 0.16,
-                    animated: !scrub.isActive && scrub.time == nil)
+            // Always the prayer's progress, as before. While a prayer card is hovered it shows the
+            // way to that prayer (or since it) instead.
+            let span = journey(to: scrub.pinned)
+            GlowBar(progress: span?.fill ?? window?.progress(at: t) ?? 0, color: palette.light(for: window), height: 3,
+                    trackOpacity: 0.16, animated: !scrub.isDragging)
+                .opacity(span?.past == true ? 0.45 : 1)
+                .animation(Motion.quick, value: span?.past == true)
         }
+    }
+
+    /// The hovered card against now. The current prayer: how far through it. One still to come:
+    /// how much of the wait for it, counted from the start of the current prayer, is behind you.
+    /// One already gone: a dim full line, read with "3h ago".
+    private func journey(to m: Marker?) -> (fill: Double, past: Bool)? {
+        guard let m, let d = store.today else { return nil }
+        let now = store.now
+        // As on the card: after Isha, the last third is tonight's.
+        guard let target = m == .lastThird && now >= d[.isha] ? d.lastThird : d.time(m) else { return nil }
+        guard let current = store.window(at: now) else { return nil }
+        if case .prayer(let k) = m, k == current.kind, !current.isWaiting { return (current.progress(at: now), false) }
+        guard target > now else { return (1, true) }
+        let from = min(current.start, now)
+        return (min(1, max(0, now.timeIntervalSince(from) / max(1, target.timeIntervalSince(from)))), false)
     }
 
     private func trailing(_ t: Date, window: PrayerWindow?) -> String {

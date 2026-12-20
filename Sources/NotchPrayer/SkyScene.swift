@@ -11,6 +11,7 @@ struct SkyScene: View {
     let schedule: DaySchedule
     let palette: Palette
     @ViewState private var labelWidth: CGFloat = 100
+    @ViewState private var nowLabelWidth: CGFloat = 80
 
     var body: some View {
         let t = scrub.time ?? store.now
@@ -42,6 +43,26 @@ struct SkyScene: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = $0 }
                     .position(x: min(max(sun.x, half), max(half, geo.size.width - half)), y: max(9, sun.y - 19))
 
+                // While the sun is moved away, a faint ghost of it keeps its place at "now".
+                let home = path.point(store.now)
+                let away = scrub.time.map { abs($0.timeIntervalSince(store.now)) > 120 } ?? false
+                CelestialOrb(rise: smoothstep(-5, 5, path.horizonY - home.y), palette: palette,
+                             moonPhase: MoonPhase.fraction(at: store.now), grabbed: false, snapped: false)
+                    .opacity(away ? 0.28 : 0)
+                    .animation(Motion.quick, value: away)
+                    .position(home)
+
+                // Its card: just "Now", in the same glass pill, kept inside the window and
+                // out of the way while the moved sun's own label would sit on top of it.
+                let nowHalf = nowLabelWidth / 2 + 2
+                let nowX = min(max(home.x, nowHalf), max(nowHalf, geo.size.width - nowHalf))
+                let labelX = min(max(sun.x, half), max(half, geo.size.width - half))
+                let clash = abs(nowX - labelX) < nowHalf + half + 4 && abs(home.y - sun.y) < 22
+                SunLabel(text: "Now", snapped: true, visible: away && !clash)
+                    .opacity(0.75)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { nowLabelWidth = $0 }
+                    .position(x: nowX, y: max(9, home.y - 19))
+
                 CelestialOrb(rise: rise, palette: palette, moonPhase: MoonPhase.fraction(at: t),
                              grabbed: scrub.isActive, snapped: scrub.snapped != nil)
                     .position(sun)
@@ -54,7 +75,8 @@ struct SkyScene: View {
     private func label(_ t: Date) -> String {
         if let m = scrub.snapped {
             let title = m == .lastThird ? "Last third" : m.title
-            return "\(title) · \(store.timeString(t))"
+            // The card's own time while it's hovered; once it's left, the pill fades with the sun.
+            return "\(title) · \(store.timeString(scrub.pinned != nil ? (scrub.goal ?? t) : t))"
         }
         return store.timeString(t)
     }

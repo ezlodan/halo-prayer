@@ -6,19 +6,20 @@ options:
   deploymentTarget: { macOS: "14.0" }
 packages:
   adhan-swift: { url: https://github.com/batoulapps/adhan-swift.git, from: 1.4.0 }
+  Sparkle: { url: https://github.com/sparkle-project/Sparkle, from: 2.6.0 }
 settings:
   base:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_IDENTITY: Apple Development
-    MARKETING_VERSION: 0.1.0
-    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.2.0
+    CURRENT_PROJECT_VERSION: 3
     HALO_APP_GROUP: $(DEVELOPMENT_TEAM).com.weeklybuild.halo
 targets:
   Halo:
     type: application
     platform: macOS
-    sources: [Sources/NotchPrayer, Sources/Shared]
+    sources: [Sources/NotchPrayer, Sources/Shared, { path: Support/AppIcon.icns, buildPhase: resources }]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.weeklybuild.notchprayer
       PRODUCT_NAME: Halo Prayer
@@ -29,6 +30,7 @@ targets:
       ENABLE_APP_SANDBOX: NO
     dependencies:
       - { package: adhan-swift, product: Adhan }
+      - { package: Sparkle, product: Sparkle }
       - target: HaloWidget
   HaloWidget:
     type: app-extension
@@ -51,6 +53,15 @@ targets:
     settings: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual }
     dependencies:
       - { package: adhan-swift, product: Adhan }
+  RenderIcon:
+    type: tool
+    platform: macOS
+    sources:
+      - Tools/RenderIcon
+      - Sources/Shared
+    settings: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual }
+    dependencies:
+      - { package: adhan-swift, product: Adhan }
   ExportSkylines:
     type: tool
     platform: macOS
@@ -60,7 +71,18 @@ targets:
     settings: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual }
     dependencies:
       - { package: adhan-swift, product: Adhan }
+  RenderSkylines:
+    type: tool
+    platform: macOS
+    sources:
+      - Tools/RenderSkylines
+      - Sources/Shared
+    settings: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual }
+    dependencies:
+      - { package: adhan-swift, product: Adhan }
 schemes:
   Halo: { build: { targets: { Halo: all } } }
   RenderWidgets: { build: { targets: { RenderWidgets: all } } }
   ExportSkylines: { build: { targets: { ExportSkylines: all } } }
+  RenderIcon: { build: { targets: { RenderIcon: all } } }
+  RenderSkylines: { build: { targets: { RenderSkylines: all } } }
