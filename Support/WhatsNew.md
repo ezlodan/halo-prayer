@@ -6,6 +6,13 @@
   One line per item: "- Title: one short sentence." The part after ": " is optional.
 -->
 
+## 0.2.3 · 20 Dec 2026
+- Original corners: The open notch has its rounder corners and softer cards back.
+- Lighter on your Mac: With the notch open, Halo uses about half the CPU it did, and looks exactly the same.
+- Updates right away: Halo looks for a new version every time it opens, and every few hours after that.
+- Tidier inside: Old experiments and unused code are gone, and What's New reads more clearly.
+- Fixes from 0.2.2: No late alerts for prayers that passed while your Mac slept, location retries when the network isn't up yet and never overrides a city you picked, copy and paste work in text fields, and Hide no longer hides the notch.
+
 ## 0.2.2 · 20 Dec 2026
 - Out of the way: Detailed steps aside whenever your pointer is in the menu bar, so icons under it stay usable.
 - Easy to quit: Halo is in the Dock and Force Quit, and right-clicking the Dock icon or the open notch gives you Quit.
