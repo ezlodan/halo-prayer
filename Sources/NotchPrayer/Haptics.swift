@@ -62,8 +62,9 @@ final class TrackpadActuator {
         // Hibernation leaves the connection dead while still calling itself open, so a tap that
         // fails connects afresh: at most once a second, as there may be no trackpad to find.
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastConnect > 1, let fresh = connect?() else { return false }
+        guard now - lastConnect > 1 else { return false }
         lastConnect = now
+        guard let fresh = connect?() else { return false }
         actuator = fresh
         let ok = actuate(fresh, waveform, 0, strength, length) == 0
         HapticLog.note("trackpad", ok ? "reconnected" : "reconnected, but the tap failed")
@@ -198,11 +199,6 @@ enum Haptics {
     static func open() { play(3, fallback: .alignment) }
     /// A prayer begins and the notch opens for it.
     static func arrive() { play(5, fallback: .levelChange) }
-
-    static func confirm() {
-        play(6, fallback: .levelChange, minGap: 0)
-        later(0.1, 3, .generic)
-    }
 }
 
 /// The intro's one haptic: the click of a dial, always the same.
@@ -210,18 +206,12 @@ enum Haptics {
 enum IntroHaptics {
     private static let queue = DispatchQueue(label: "intro.haptics", qos: .userInteractive)
 
-    /// Set by `--haptic-test` to print what fires, and at what system uptime.
-    static var log: (@Sendable (TimeInterval, String) -> Void)?
-
     /// Short and crisp, about 30% under the strongest the trackpad makes (strength 2 is clamped
     /// to amplitude 70; 1 plays 48). Fires off the main thread, so drawing can't delay it.
     static func click(_ n: Int) {
-        let log = log
         queue.async {
-            let at = ProcessInfo.processInfo.systemUptime
             let fired = TrackpadActuator.shared.fire(6, strength: 0.45, length: 1)
             HapticLog.note("intro click \(n)", fired ? "id 6, strength 0.45" : "public API fallback")
-            log?(at, "click \(n)")
             guard !fired else { return }
             DispatchQueue.main.async {
                 NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)

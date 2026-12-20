@@ -58,8 +58,6 @@ struct IntroDay {
     let to: Date
 
     static let margin: TimeInterval = 35 * 60
-    /// Elevation (in points) at which the sun clears the skyline.
-    static let clearance: CGFloat = 34
 
     init(schedule d: DaySchedule) {
         rise = d[.sunrise]

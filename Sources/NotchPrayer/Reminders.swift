@@ -61,14 +61,6 @@ enum HaloSignal {
             }
         }
     }
-
-    /// `--reminder-test`: the three signals, one after the other.
-    static func test() async {
-        for signal in [HaloSignal.prayer(strong: false), .prayer(strong: true), .niyyah] {
-            print(signal); signal.play()
-            try? await Task.sleep(for: .seconds(5))
-        }
-    }
 }
 
 /// Signals ten minutes before the current prayer's time ends, and again, twice, at five.

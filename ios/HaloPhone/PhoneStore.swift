@@ -277,7 +277,7 @@ final class PhoneStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func share() {
         guard hasLocation else { return }
         HaloSettings(latitude: latitude, longitude: longitude, place: placeName, country: countryCode,
-                     method: method.rawValue, madhab: madhab.rawValue, waterfront: true, skyline: skyline,
+                     method: method.rawValue, madhab: madhab.rawValue, skyline: skyline,
                      timeZone: zone.identifier).save(to: defaults)
         WidgetCenter.shared.reloadAllTimelines()
     }

@@ -27,7 +27,7 @@ final class WidgetBridge {
         let settings = HaloSettings(latitude: d.double(forKey: "lat"), longitude: d.double(forKey: "lon"),
                                     place: d.string(forKey: "place") ?? "", country: d.string(forKey: "country"),
                                     method: d.string(forKey: "method") ?? "", madhab: d.integer(forKey: "madhab"),
-                                    waterfront: d.bool(forKey: "style.waterfront"), skyline: d.string(forKey: "style.skyline"))
+                                    skyline: d.string(forKey: "style.skyline"))
         guard settings != HaloSettings.load(from: shared) else { return }
         settings.save(to: shared)
         WidgetCenter.shared.reloadAllTimelines()

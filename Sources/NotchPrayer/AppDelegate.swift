@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 import ServiceManagement
-import Sparkle
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -11,17 +10,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let reminders = Reminders()
     private let onboarding = OnboardingWindow()
     private let widget = WidgetBridge()
-    /// Sparkle: checks the appcast once a day, and on "Check for Updates…". Updates are signed
-    /// with Halo's own key, so only a build from this project installs.
-    /// A build without Halo's key (`./release.sh keys` not run) leaves the updater off.
-    private let updater = SPUStandardUpdaterController(
-        startingUpdater: (Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? "SPARKLE_PUBLIC_KEY") != "SPARKLE_PUBLIC_KEY",
-        updaterDelegate: nil, userDriverDelegate: nil)
+    /// Sparkle, in Halo's own window (Updates.swift): checks the appcast once a day, and on
+    /// "Check for Updates…". Updates are signed with Halo's own key, so only a build from this
+    /// project installs.
+    private let updater = HaloUpdater()
+    private let updateDot = NSView()
+
+    /// One Halo at a time: an older copy (a previous build, a second launch) would draw a second
+    /// notch over this one, each with its own settings.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let me = NSRunningApplication.current
+        for other in NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            where other.processIdentifier != me.processIdentifier { other.terminate() }
+        if Self.showsInDock { NSApp.setActivationPolicy(.regular) }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        setUpMainMenu()
         notch = NotchController(store: store)
         notch.show()
         notch.state.showLocationMenu = { [weak self] in self?.popLocationMenu() }
+        notch.state.showMenu = { [weak self] in self?.openMenuAtPointer() }
         let firstRun = OnboardingWindow.needed
         notch.niyyah.restore()
         // `--niyyah <seconds in> <length> <text>`: one under way; `--niyyah-side`: its set-up.
@@ -29,8 +38,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = args.firstIndex(of: "--niyyah"), i + 3 < args.count, let a = Double(args[i + 1]), let b = Double(args[i + 2]) {
             notch.niyyah.preview(elapsed: a, length: b, text: args[i + 3])
         }
-        // `--toggle-ramadan`: the same as its menu item.
-        if args.contains("--toggle-ramadan") { DispatchQueue.main.async { self.toggleRamadan() } }
         if args.contains("--niyyah-side") { notch.niyyah.isShowing = true }
         if let i = args.firstIndex(of: "--niyyah-minutes"), i + 1 < args.count, let m = Int(args[i + 1]) { notch.niyyah.preset(minutes: m) }
         // `--niyyah-type`: puts the cursor in the intention field for half a second.
@@ -60,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.start(requestLocation: !firstRun)
         setUpStatusItem()
         widget.start()
+        startUpdater(firstRun: firstRun)
 
         if firstRun {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
@@ -70,18 +78,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        // `--run-setup`: choose Run Setup Again from the menu, for checking the opening's log.
-        if CommandLine.arguments.contains("--run-setup") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    let menu = self.menu
-                    self.menuNeedsUpdate(menu)
-                    guard let i = menu.items.firstIndex(where: { $0.action == #selector(self.showWelcome) }) else { return }
-                    menu.performActionForItem(at: i)
-                }
-            }
-        }
         // `--menu-test <item> [<item>]`: opens the menu and walks into those submenus with the
         // arrow keys, then prints where every window is. For checking nothing covers the notch.
         if let i = CommandLine.arguments.firstIndex(of: "--menu-test") {
@@ -115,6 +111,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.action = #selector(openMenu)
         statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         for p in [placement, stylePreview, regionPreview] { p.notch = notch }
+        // A small dot in Halo's orange on the icon while an update waits.
+        if let button = statusItem.button {
+            updateDot.wantsLayer = true
+            updateDot.layer?.backgroundColor = NSColor(red: 0.96, green: 0.62, blue: 0.30, alpha: 1).cgColor
+            updateDot.layer?.cornerRadius = 2.5
+            let top = button.isFlipped ? 3 : button.bounds.maxY - 8
+            updateDot.frame = NSRect(x: button.bounds.maxX - 7, y: top, width: 5, height: 5)
+            updateDot.autoresizingMask = button.isFlipped ? [.minXMargin, .maxYMargin] : [.minXMargin, .minYMargin]
+            updateDot.isHidden = true
+            button.addSubview(updateDot)
+        }
+    }
+
+    /// From a right-click on the open notch: the same menu, where the pointer is.
+    private func openMenuAtPointer() {
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
     private let menu = NSMenu()
@@ -214,6 +226,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         fullScreen.state = NotchPanel.showsInFullScreen ? .on : .off
         fullScreen.toolTip = "Keep Halo over apps and videos in full screen."
         options.addItem(fullScreen)
+        let dock = NSMenuItem(title: "Show in Dock", action: #selector(toggleDock), keyEquivalent: "")
+        dock.target = self
+        dock.state = Self.showsInDock ? .on : .off
+        dock.toolTip = "Gives Halo a Dock icon, so it can be quit from the Dock and appears in Force Quit (⌥⌘⎋)."
+        options.addItem(dock)
         options.addItem(.separator())
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
@@ -231,8 +248,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let welcome = NSMenuItem(title: "Run Setup Again…", action: #selector(showWelcome), keyEquivalent: "")
         welcome.target = self
         menu.addItem(welcome)
-        let update = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        // An update put off with "Later" waits here, with a dot on the menu bar icon.
+        let update = NSMenuItem(title: updater.waiting.map { "Update to Halo \($0)…" } ?? "Check for Updates…",
+                                action: #selector(checkForUpdates), keyEquivalent: "")
         update.target = self
+        if updater.waiting != nil {
+            update.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: "Update available")
+        }
         menu.addItem(update)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Halo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -296,19 +318,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Rows keep the menu open when clicked, so several options can be tried in one go.
         styles.addItem(.sectionHeader(title: "Open Notch Background"))
         styles.addItem(StayOpenMenuRow.item("Frosted Glass", isOn: { n.state.glassFade }, onHover: showOpen) {
-            withAnimation(Motion.standard) { n.state.glassFade = true }; n.updateBackdrop()
+            withAnimation(Motion.standard) { n.state.glassFade = true }
         })
         styles.addItem(StayOpenMenuRow.item("Solid", isOn: { !n.state.glassFade }, onHover: showOpen) {
-            withAnimation(Motion.standard) { n.state.glassFade = false }; n.updateBackdrop()
+            withAnimation(Motion.standard) { n.state.glassFade = false }
         })
 
         styles.addItem(.sectionHeader(title: "Scenery"))
-        styles.addItem(StayOpenMenuRow.item("City Skyline", isOn: { !n.state.waterfront }, onHover: showOpen) {
-            withAnimation(Motion.standard) { n.state.waterfront = false }
-        })
-        styles.addItem(StayOpenMenuRow.item("City on the Water", isOn: { n.state.waterfront }, onHover: showOpen) {
-            withAnimation(Motion.standard) { n.state.waterfront = true }
-        })
         let skylineItem = NSMenuItem(title: "Skyline City", action: nil, keyEquivalent: "")
         skylineItem.submenu = skylineMenu()
         styles.addItem(skylineItem)
@@ -415,7 +431,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func checkForUpdates() {
         NSApp.activate(ignoringOtherApps: true)
-        updater.checkForUpdates(nil)
+        updater.checkForUpdates()
+    }
+
+    private func startUpdater(firstRun: Bool) {
+        updater.store = store
+        let niyyah = notch.niyyah
+        updater.isBusy = { niyyah.session != nil }
+        updater.onWaitingChange = { [weak self] v in self?.updateDot.isHidden = v == nil }
+        updater.start()
+        // Not over the welcome: a first run has nothing new to show anyway.
+        updater.launched(firstRun: firstRun)
+        if let i = CommandLine.arguments.firstIndex(of: "--update-preview") {
+            let what = i + 1 < CommandLine.arguments.count ? CommandLine.arguments[i + 1] : "available"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                MainActor.assumeIsolated { self?.updater.preview(what) }
+            }
+        }
     }
 
     @objc private func toggleOpensAtPrayer() { PrayerStore.opensAtPrayer.toggle() }
@@ -451,6 +483,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 fail.runModal()
             }
         }
+    }
+
+    /// On by default (iz's call): Halo is a regular app with a Dock icon, which lists it in Force
+    /// Quit and gives it Halo ▸ Quit in the menu bar. Off, it lives only in the notch and menu bar.
+    static var showsInDock: Bool {
+        get { UserDefaults.standard.object(forKey: "app.showsInDock") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "app.showsInDock") }
+    }
+
+    @objc private func toggleDock() {
+        Self.showsInDock.toggle()
+        NSApp.setActivationPolicy(Self.showsInDock ? .regular : .accessory)
+    }
+
+    /// The menu bar shown while Halo is the active app (only with a Dock icon): Halo ▸ Quit.
+    private func setUpMainMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "Halo")
+        appMenu.addItem(NSMenuItem(title: "About Halo", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""))
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "Hide Halo", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "Quit Halo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+        // Copy and paste in the text fields (Set City, setup, the niyyah).
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
+        edit.addItem(.separator())
+        edit.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        edit.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        edit.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        edit.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editItem.submenu = edit
+        main.addItem(editItem)
+        NSApp.mainMenu = main
+    }
+
+    /// Right-clicking the Dock icon shows Halo's menu (Quit included); clicking it opens the notch for a moment.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        menuNeedsUpdate(menu)
+        return menu
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        notch.peek(quietly: true)
+        return false
     }
 
     @objc private func toggleLogin() {

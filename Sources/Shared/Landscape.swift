@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// The scenery under the sun path. By default, the city in depth: a hazy far city, the main
-/// skyline with its landmarks and mosques, and low dark rooftops in front, all on flat
-/// ground. The Waterfront style instead stands the skyline on water:
+/// The scenery under the sun path: the city on the water (the welcome intro alone raises the
+/// city in depth, layer by layer):
 /// today's skyline standing crisp on the waterline, mirrored in calm
 /// water below. The reflection is softened and broken into slowly drifting ripples, lit
 /// windows smear into the water at night, and the sun or moon lays a column of glints across
@@ -17,7 +16,9 @@ struct Landscape: View {
     /// The sun's (or moon's) x in this view, and whether it is above the horizon.
     var orbX: CGFloat? = nil
     var orbAbove = true
-    var waterfront = false
+    /// The welcome intro's city in depth (far haze, skyline, near roofs, raised layer by layer)
+    /// in place of the city on the water everyone else sees.
+    var inDepth = false
     /// The welcome intro raises the three city layers from below the horizon, each with its
     /// own offset (pt, downwards) and opacity. Settled is all zero and fully opaque.
     var rise: LayerRise = .settled
@@ -35,10 +36,12 @@ struct Landscape: View {
 
     var body: some View {
         Group {
-            if waterfront && still {
+            if !inDepth && still {
                 Canvas { ctx, size in draw(&ctx, size: size, time: 0) }
-            } else if waterfront {
-                TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { tl in
+            } else if !inDepth {
+                // 15 fps, the same clock as the stars: the ripples and glints move a fraction of a
+                // point a frame, and every frame is also the window server recompositing the glass.
+                TimelineView(.animation(minimumInterval: 1.0 / 15.0)) { tl in
                     let time = tl.date.timeIntervalSinceReferenceDate
                     Canvas { ctx, size in
                         draw(&ctx, size: size, time: time)
@@ -75,33 +78,45 @@ struct Landscape: View {
     }
 
     /// Lit windows on one grid for the whole city, so floors line up and overlapping parts of a
-    /// building never double up. Each building has its own occupancy and its floors are lit in
-    /// runs, like offices and flats, not an even sprinkle. Too slim for two windows across: dark.
-    /// The windows come in groups, each breathing at its own slow pace (see `fillWindows`); the
-    /// last two groups are the dimmer windows. Built once per city, day and size.
+    /// building never double up. The light is spread evenly along the whole skyline: every
+    /// building gets about the same share (a little more or less, never all or nothing), floors
+    /// are lit in runs like offices and flats, and even a slim or low building shows a window or
+    /// two, so no stretch of the city goes dark while another is ablaze.
+    /// The windows come in groups that twinkle out of step (see `fillWindows`); the last
+    /// groups are the dimmer windows. Built once per city, day and size.
     private func litWindows(_ bodies: [CGRect], seed: UInt64, chance: Double, size: CGSize = CGSize(width: 1, height: 1.3)) -> LitWindows {
-        let key = "\(seed)|\(city?.id ?? "-")|\(bodies.count)|\(Int(bodies.first?.minX ?? 0))|\(Int(bodies.last?.maxX ?? 0))|\(chance)"
+        let key = "\(seed)|\(city?.id ?? "-")|\(bodies.count)|\(Int(bodies.first?.minX ?? 0))|\(Int(bodies.last?.maxX ?? 0))|\(Int(bodies.first?.maxY ?? 0))|\(chance)|\(size.width)"
         return LitWindows.cached(key) {
             var groups = Array(repeating: Path(), count: LitWindows.groups)
             var taken = Set<Int>()
             var r = SeededRandom(seed: seed)
             let dx: CGFloat = 2.4, dy: CGFloat = 3
+            func add(_ row: Int, _ col: Int) {
+                let rect = CGRect(x: CGFloat(col) * dx, y: CGFloat(row) * dy, width: size.width, height: size.height)
+                groups[Int(r.next() * Double(LitWindows.groups)) % LitWindows.groups].addRect(rect)
+            }
             for body in bodies {
-                let c0 = Int(ceil((body.minX + 1.1) / dx)), c1 = Int(floor((body.maxX - 1.1 - size.width) / dx))
-                let r0 = Int(ceil((body.minY + 2) / dy)), r1 = Int(floor((body.maxY - 3) / dy))
-                let busy = chance * r.range(0.35, 1.65)
-                guard c1 > c0, r1 >= r0 else { continue }
+                let c0 = Int(ceil((body.minX + 0.8) / dx)), c1 = Int(floor((body.maxX - 0.8 - size.width) / dx))
+                let r0 = Int(ceil((body.minY + 1.6) / dy)), r1 = Int(floor((body.maxY - 3) / dy))
+                guard c1 >= c0, r1 >= r0 else { continue }
+                let busy = chance * r.range(0.75, 1.25)
+                var free: [(Int, Int)] = []
+                var lit = 0
                 for row in r0...r1 {
-                    // A floor is mostly lit or mostly dark.
-                    let floor = r.chance(0.55) ? busy * 1.5 : busy * 0.3
+                    // A floor is mostly lit or only sparsely lit, never wholly dark.
+                    let floor = min(0.9, r.chance(0.65) ? busy * 1.3 : busy * 0.45)
                     for col in c0...c1 {
                         let key = row &* 100_003 &+ col
                         guard !taken.contains(key) else { continue }
                         taken.insert(key)
-                        guard r.chance(floor) else { continue }
-                        let rect = CGRect(x: CGFloat(col) * dx, y: CGFloat(row) * dy, width: size.width, height: size.height)
-                        groups[Int(r.next() * Double(LitWindows.groups)) % LitWindows.groups].addRect(rect)
+                        if r.chance(floor) { add(row, col); lit += 1 } else { free.append((row, col)) }
                     }
+                }
+                // However small, a building that has room for windows keeps a light on.
+                let want = (Double(lit + free.count) * chance * 0.5).rounded(.down)
+                while Double(lit) < max(1, want), !free.isEmpty {
+                    let (row, col) = free.remove(at: Int(r.next() * Double(free.count)) % free.count)
+                    add(row, col); lit += 1
                 }
             }
             var all = Path()
@@ -110,20 +125,20 @@ struct Landscape: View {
         }
     }
 
-    /// Fills the windows. At night (`time` given) they twinkle slowly and subtly: each group eases
-    /// a little down and back up over 8 to 20 seconds, out of step with the others, and one group
-    /// stays steady, so the city looks lived in rather than blinking.
+    /// Fills the windows. At night (`time` given) they twinkle: slowly and softly, but enough to
+    /// see. Each group of windows has its own pace (about 5 to 12 seconds) and spends most of it
+    /// steady, then dims to about a third and comes back up, out of step with the others; one group
+    /// never changes. So at any moment a few windows across the city are visibly fading or
+    /// returning, like lights going off and on in flats, without the city ever blinking.
     private func fillWindows(_ c: inout GraphicsContext, _ w: LitWindows, clip: Path?, alpha: Double, time: Double?) {
         let lamp = Color(hex: 0xFFD08A)
         c.drawLayer { l in
             if let clip { l.clip(to: clip) }
             for (k, g) in w.groups.enumerated() {
-                let base = k < LitWindows.groups - 2 ? 1.0 : 0.55
+                let base = k < LitWindows.groups - 3 ? 1.0 : 0.6
                 var breath = 1.0
                 if let time, k > 0 {
-                    let speed = 2 * Double.pi / (8 + 1.7 * Double(k))
-                    let wave = 0.5 + 0.5 * sin(time * speed + Double(k) * 2.4)
-                    breath = 1 - 0.32 * wave * wave
+                    breath = 1 - 0.65 * LitWindows.dip(time, period: 5 + 0.62 * Double(k), phase: Double(k) * 2.4)
                 }
                 l.fill(g, with: .color(lamp.opacity(alpha * base * breath)))
             }
@@ -277,9 +292,7 @@ struct Landscape: View {
 
         // Reflection: the skyline flipped about the waterline and slightly squashed, then cut
         // into thin horizontal ripples that drift sideways.
-        let flip = CGAffineTransform(translationX: 0, y: water)
-            .scaledBy(x: 1, y: -0.72)
-            .translatedBy(x: 0, y: -water)
+        let flip = SkylineCache.flip(about: water)
         ctx.drawLayer { layer in
             var ripples = Path()
             var y = water + 0.6
@@ -295,7 +308,7 @@ struct Landscape: View {
             layer.clip(to: ripples)
             layer.addFilter(.blur(radius: 0.5))
             layer.opacity = 0.55
-            layer.fill(skyline.path.applying(flip), with: .color(building.mix(surface, 0.25).color))
+            layer.fill(layers.reflection, with: .color(building.mix(surface, 0.25).color))
             if night > 0 {
                 // Each window becomes a short vertical smear of light.
                 var smears = Path()
@@ -352,10 +365,18 @@ struct Landscape: View {
 
 /// A city's lit windows, in groups that twinkle out of step.
 struct LitWindows {
-    static let groups = 8
+    static let groups = 12
     let groups: [Path]
     let all: Path
     static let empty = LitWindows(groups: [], all: Path())
+
+    /// 0 most of the time, easing up to 1 and back once a `period`: a smooth dip that takes
+    /// a little over a third of it, so a light fades down and comes back.
+    static func dip(_ t: Double, period: Double, phase: Double) -> Double {
+        let wave = 0.5 + 0.5 * sin(t * 2 * .pi / period + phase)
+        let x = max(0, wave - 0.7) / 0.3
+        return x * x * (3 - 2 * x)
+    }
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var store: [String: LitWindows] = [:]
@@ -367,41 +388,8 @@ struct LitWindows {
     }
 }
 
-/// Generates a skyline of domes, minarets and low houses. Same seed, same skyline.
+/// Mosques, minarets and domes the city skylines and landmarks are built from.
 enum Skyline {
-    static func build(rng: inout SeededRandom, width: CGFloat, ground: CGFloat, lights: inout [CGPoint]) -> Path {
-        var p = Path()
-
-        // Low houses scattered along the hill.
-        var x = CGFloat(rng.range(0, 20))
-        while x < width {
-            if rng.chance(0.55) {
-                let w = CGFloat(rng.range(7, 16)), h = CGFloat(rng.range(4, 10))
-                p.addRect(CGRect(x: x, y: ground - h, width: w, height: h + 2))
-                if rng.chance(0.3) { dome(&p, cx: x + w / 2, base: ground - h, r: w * 0.32) }
-                if rng.chance(0.5) { lights.append(CGPoint(x: x + w * CGFloat(rng.range(0.25, 0.75)), y: ground - h * 0.5)) }
-            }
-            x += CGFloat(rng.range(10, 26))
-        }
-
-        // One or two mosques, kept away from the very edges.
-        let count = rng.chance(0.45) ? 2 : 1
-        var used: [CGFloat] = []
-        for _ in 0..<count {
-            var cx = CGFloat(rng.range(0.14, 0.86)) * width
-            if let other = used.first, abs(other - cx) < 90 { cx = other < width / 2 ? other + 110 : other - 110 }
-            used.append(cx)
-            mosque(&p, cx: cx, ground: ground, scale: CGFloat(rng.range(0.75, 1.15)), rng: &rng, lights: &lights)
-        }
-
-        // Sometimes a lone tower or minaret on its own.
-        if rng.chance(0.5) {
-            let tx = CGFloat(rng.range(0.05, 0.95)) * width
-            minaret(&p, x: tx, ground: ground, height: CGFloat(rng.range(20, 32)), width: 3.2, rng: &rng)
-        }
-        return p
-    }
-
     static func mosque(_ p: inout Path, cx: CGFloat, ground: CGFloat, scale s: CGFloat,
                                rng: inout SeededRandom, lights: inout [CGPoint]) {
         let hallW = CGFloat(rng.range(34, 52)) * s
@@ -490,7 +478,16 @@ enum Skyline {
 /// Skylines are generated once per day/city/width and reused; the scene redraws often
 /// (scrubbing changes the colours every frame) but the shapes never change within a day.
 enum SkylineCache {
-    struct Layers { let hills, closeHills: Path; let snow: [(Path, CGFloat)]; let far, mid, near: SkylineDrawing }
+    struct Layers {
+        let hills, closeHills: Path; let snow: [(Path, CGFloat)]; let far, mid, near: SkylineDrawing
+        /// The main skyline mirrored in the water, worked out once instead of every frame.
+        let reflection: Path
+    }
+
+    /// The reflection: flipped about the waterline and slightly squashed.
+    static func flip(about water: CGFloat) -> CGAffineTransform {
+        CGAffineTransform(translationX: 0, y: water).scaledBy(x: 1, y: -0.72).translatedBy(x: 0, y: -water)
+    }
     private static let lock = NSLock()
     nonisolated(unsafe) private static var store: [String: Layers] = [:]
 
@@ -506,12 +503,39 @@ enum SkylineCache {
         var nearRng = SeededRandom(seed: seed &+ 4242)
         let mid = CitySkyline.build(city: city, rng: &rng, width: w, ground: g)
         let ranges = CitySkyline.mountains(city: city, width: w, ground: g)
-        let layers = Layers(hills: ranges.far, closeHills: ranges.close, snow: ranges.snow,
-                            far: CitySkyline.backdrop(city: city, rng: &farRng, width: w, ground: g - 2),
-                            mid: mid,
-                            near: CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9, water: mid.water))
+        let flatMid = flat(mid)
+        let layers = Layers(hills: flat(ranges.far), closeHills: flat(ranges.close),
+                            snow: ranges.snow.map { (flat($0.0), $0.1) },
+                            far: flat(CitySkyline.backdrop(city: city, rng: &farRng, width: w, ground: g - 2)),
+                            mid: flatMid,
+                            near: flat(CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9, water: mid.water)),
+                            reflection: flatMid.path.applying(flip(about: g)))
         if store.count > 8 { store.removeAll() }
         store[key] = layers
         return layers
+    }
+
+    /// The skylines are built with path unions, subtractions and intersections, which SwiftUI
+    /// keeps as a recipe and works out again (a polygon clip) every time the path is drawn,
+    /// measured or clipped to: 24 times a second while open, most of Halo's CPU. Walking the
+    /// elements once turns the recipe into a plain outline that draws as is.
+    private static func flat(_ path: Path) -> Path {
+        var out = Path()
+        path.forEach { e in
+            switch e {
+            case .move(let p): out.move(to: p)
+            case .line(let p): out.addLine(to: p)
+            case .quadCurve(let p, let c): out.addQuadCurve(to: p, control: c)
+            case .curve(let p, let c1, let c2): out.addCurve(to: p, control1: c1, control2: c2)
+            case .closeSubpath: out.closeSubpath()
+            }
+        }
+        return out
+    }
+
+    private static func flat(_ d: SkylineDrawing) -> SkylineDrawing {
+        var d = d
+        d.path = flat(d.path)
+        return d
     }
 }

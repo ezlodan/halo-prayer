@@ -51,6 +51,13 @@ final class NotchState: ObservableObject {
     static let chin: CGFloat = 5
     /// Bottom corner radius of the closed (detailed) shape, in step with the slim chin.
     static let closedRadius: CGFloat = 9.5
+    /// Open: the bottom corner radius of the outline, the same as a macOS window's.
+    static let openRadius: CGFloat = 26
+    /// Open: the gap between the card row and the outline, the same at the sides and the bottom.
+    static let cardSide: CGFloat = 12, cardBottom: CGFloat = 12
+    /// Open: the card row's height, and its cards' corner radius. Concentric with the outline's
+    /// corners: inner radius = outer radius - gap.
+    static let cardHeight: CGFloat = 57, cardRadius: CGFloat = openRadius - cardSide
     /// The name and countdown sit this far below the menu-bar band's centre, so they look
     /// centred in the whole black shape (notch + chin).
     static let textDrop: CGFloat = 1
@@ -66,20 +73,17 @@ final class NotchState: ObservableObject {
     }
 
     var expandedSize: CGSize {
-        CGSize(width: max(408, notchSize.width + Self.openWing * 2 + 20), height: notchSize.height + 216)
+        CGSize(width: max(408, notchSize.width + Self.openWing * 2 + 20), height: notchSize.height + 209 + Self.cardBottom)
     }
 
     /// Set by the app delegate: pops the location menu at the pointer.
     var showLocationMenu: (() -> Void)?
+    /// Halo's own menu, where the pointer is.
+    var showMenu: (() -> Void)?
 
-    /// Default style: from the horizon down, the open notch fades into Liquid Glass.
+    /// Default style (Frosted Glass): from the horizon down, the open notch fades into frosted glass.
     @Published var glassFade = UserDefaults.standard.object(forKey: "style.glassFade") as? Bool ?? true {
         didSet { UserDefaults.standard.set(glassFade, forKey: "style.glassFade") }
-    }
-
-    /// Scenery: the city in depth (default) or the city on the water.
-    @Published var waterfront = UserDefaults.standard.bool(forKey: "style.waterfront") {
-        didSet { UserDefaults.standard.set(waterfront, forKey: "style.waterfront") }
     }
 
     /// Whose skyline: where you are by default, or one picked in the menu.
@@ -95,7 +99,11 @@ final class NotchState: ObservableObject {
 
     /// Minimal and Tiny leave the hardware notch as it is and only add a line of light.
     /// Without a hardware notch nothing black is drawn over the menu bar: only a line of light.
-    var isBare: Bool { closedStyle != .detailed || !hasNotch }
+    /// Detailed only: the pointer is in the menu bar over a wing, so the wings step aside (the
+    /// notch shows the Minimal line meanwhile) and the menu bar icons under them can be seen and
+    /// clicked. Clicks already pass through the closed notch.
+    @Published var wingsAside = false
+    var isBare: Bool { closedStyle != .detailed || !hasNotch || wingsAside }
 }
 
 /// The time the sun is showing. Hover the arc (or the sun) to pick it up; it then follows the
@@ -250,6 +258,8 @@ final class NotchPanel: NSPanel {
         applySpaces()
         isMovable = false
         hidesOnDeactivate = false
+        // With a Dock icon, Hide (or Hide Others in another app) would otherwise hide the notch.
+        canHide = false
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
     }
@@ -275,8 +285,16 @@ final class NotchPanel: NSPanel {
 }
 
 /// Lets clicks land on the first try even though the panel never becomes key.
+/// A right-click (or Control-click) anywhere on the open notch brings up Halo's menu, Quit included.
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    var onSecondaryClick: (() -> Void)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func rightMouseDown(with event: NSEvent) {
+        if let onSecondaryClick { onSecondaryClick() } else { super.rightMouseDown(with: event) }
+    }
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control), let onSecondaryClick { onSecondaryClick() } else { super.mouseDown(with: event) }
+    }
 }
 
 @MainActor
@@ -287,7 +305,6 @@ final class NotchController {
     let state = NotchState()
     let pointer = PointerModel()
     let scrub = ScrubModel()
-    let backdrop = GlassBackdrop()
     let niyyah = NiyyahModel()
 
     private var panel: NotchPanel!
@@ -392,9 +409,9 @@ final class NotchController {
             .environmentObject(state)
             .environmentObject(pointer)
             .environmentObject(scrub)
-            .environmentObject(backdrop)
             .environmentObject(niyyah)
         let host = FirstMouseHostingView(rootView: root)
+        host.onSecondaryClick = { [weak self] in self?.state.showMenu?() }
         host.frame = NSRect(origin: .zero, size: Self.canvas)
         panel.contentView = host
     }
@@ -443,7 +460,7 @@ final class NotchController {
     }
 
     /// `--preview-open`: hold the notch open, going through the same path as a real arrival so
-    /// mouse events and the glass backdrop follow.
+    /// mouse events follow.
     func holdOpen() {
         withAnimation(Motion.open) { if niyyah.isShowing { state.isPreviewing = true } else { state.isArrival = true } }
         syncMouseEvents()
@@ -632,8 +649,50 @@ final class NotchController {
                       height: n.height + 1)
     }
 
+    /// Detailed's wings sit over the menu bar. While the pointer is in the menu bar over a wing
+    /// (or just beside it), they fade away so the icons beneath are usable; they come back a
+    /// moment after the pointer leaves, so passing across the bar doesn't flicker them.
+    private var wingsBackAt: Date?
+    private func updateWingsAside(mouse: NSPoint) {
+        guard state.hasNotch, state.closedStyle == .detailed, !state.isExpanded else {
+            wingsBackAt = nil
+            if state.wingsAside, !state.isExpanded { withAnimation(Motion.standard) { state.wingsAside = false } }
+            else if state.wingsAside { state.wingsAside = false }
+            return
+        }
+        let n = state.notchSize
+        // The whole menu bar row: the icons under a wing can't be seen to aim at, so the wings
+        // step aside as soon as the pointer is anywhere in the bar.
+        let band = NSRect(x: screenFrame.minX, y: screenFrame.maxY - n.height - NotchState.chin,
+                          width: screenFrame.width, height: n.height + NotchState.chin + 1)
+        let core = NSRect(x: screenFrame.midX - n.width / 2, y: screenFrame.maxY - n.height,
+                          width: n.width, height: n.height + 1)
+        // A menu opened from an icon under a wing keeps them aside, so they don't cover its icon.
+        let over = (band.contains(mouse) && !core.contains(mouse)) || (state.wingsAside && Self.isMenuOpen)
+        if over {
+            wingsBackAt = nil
+            if !state.wingsAside { withAnimation(Motion.standard) { state.wingsAside = true } }
+        } else if state.wingsAside {
+            if let at = wingsBackAt {
+                if Date() >= at { wingsBackAt = nil; withAnimation(Motion.standard) { state.wingsAside = false } }
+            } else {
+                wingsBackAt = Date().addingTimeInterval(0.6)
+            }
+        }
+    }
+
     /// True while any app shows a menu on screen (menus live at the pop-up menu window level).
+    /// Asked of the window server at most 4 times a second (the poll can run at 60 Hz).
+    private static var menuCheckedAt: TimeInterval = 0
+    private static var menuWasOpen = false
     private static var isMenuOpen: Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - menuCheckedAt < 0.25 { return menuWasOpen }
+        menuCheckedAt = now
+        menuWasOpen = checkMenuOpen()
+        return menuWasOpen
+    }
+    private static func checkMenuOpen() -> Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
                 as? [[String: Any]] else { return false }
         let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
@@ -647,6 +706,8 @@ final class NotchController {
         // A fullscreen app is in front: the notch is away, so the pointer at the top of the
         // screen (reaching for that app's menu bar) mustn't open it or tap the trackpad.
         guard isOnScreen else {
+            wingsBackAt = nil
+            if state.wingsAside { state.wingsAside = false }
             openWork?.cancel(); openWork = nil
             closeWork?.cancel(); closeWork = nil
             if state.isHovering {
@@ -661,6 +722,7 @@ final class NotchController {
         let hot = hotRect()
         let inside = hot.contains(mouse)
         let near = hot.insetBy(dx: -90, dy: -70).contains(mouse)
+        updateWingsAside(mouse: mouse)
         setPollRate(fast: near || state.isExpanded || scrub.time != nil || openWork != nil || closeWork != nil)
 
         if state.isExpanded {
@@ -729,21 +791,7 @@ final class NotchController {
 
     private func syncMouseEvents() {
         panel?.ignoresMouseEvents = !state.isExpanded
-        updateBackdrop()
         scheduleTrim()
     }
 
-    /// The custom refracting glass is off by default: it needs Screen Recording and costs
-    /// ~18% CPU while open. Opt in with `defaults write com.weeklybuild.notchprayer glassBackend refract`.
-    func updateBackdrop() {
-        let refract = UserDefaults.standard.string(forKey: "glassBackend") == "refract"
-        guard state.isExpanded, state.glassFade, refract, let screen = targetScreen() else {
-            backdrop.stop(); return
-        }
-        let size = state.expandedSize
-        let w = size.width + 14 * 2
-        let rect = NSRect(x: screenFrame.midX - w / 2, y: screenFrame.maxY - size.height,
-                          width: w, height: size.height)
-        backdrop.start(rect: rect, screen: screen, flare: 14, bottomRadius: 30)
-    }
 }

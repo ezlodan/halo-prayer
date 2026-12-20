@@ -169,36 +169,6 @@ enum IntroHapticTrack {
         }
     }
 
-    /// `--sound-test`: the intro's sound alone, with no window or haptics, twice: as on a first
-    /// run and then a replay.
-    static func soundTest() async {
-        setvbuf(stdout, nil, _IOLBF, 0)
-        guard let score = score(OnboardingView.fallbackSchedule) else { return }
-        for _ in 1...2 {
-            await IntroSound.shared.prepare(score) { print($0) }
-            IntroSound.shared.play(zero: ProcessInfo.processInfo.systemUptime + 0.1) { print($0) }
-            try? await Task.sleep(for: .seconds(IntroSound.isOn ? score.length + 1 : 0.1))
-        }
-    }
-
-    /// `--haptic-test`: the intro's haptics and sound, with no window, printing each actuation.
-    static func test() async {
-        setvbuf(stdout, nil, _IOLBF, 0)
-        print("Rest a finger on the trackpad.",
-              TrackpadActuator.shared.isAvailable ? "Trackpad actuator: active." : "Trackpad actuator: unavailable, using the public API.")
-        let store = PrayerStore()
-        store.start(requestLocation: false)
-        try? await Task.sleep(for: .seconds(1))
-        if let score = score(store.today ?? OnboardingView.fallbackSchedule) {
-            await IntroSound.shared.prepare(score) { print($0) }
-        }
-        let start = Date(), zero = ProcessInfo.processInfo.systemUptime
-        IntroHaptics.log = { print(String(format: "%.3fs ", $0 - zero), $1) }
-        IntroSound.shared.play(zero: zero) { print($0) }
-        await play(start: { start }, skipping: { false },
-                   schedule: { store.today ?? OnboardingView.fallbackSchedule })
-        try? await Task.sleep(for: .milliseconds(300))
-    }
 }
 
 // MARK: - Root
@@ -450,7 +420,7 @@ private struct IntroScene: View {
 
             Landscape(palette: palette, seed: daySeed, horizon: headroom, city: city,
                       orbX: (sunUp >= moonUp ? sun.x : moon.x) + 20, orbAbove: sunUp > 0 || moonUp > 0,
-                      waterfront: false, rise: layerRise)
+                      inDepth: true, rise: layerRise)
                 .frame(width: size.width + 40, height: headroom + size.height - horizonY)
                 .offset(x: -20, y: horizonY - headroom)
         }

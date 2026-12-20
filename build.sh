@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds NotchPrayer.app (release) next to this script and optionally launches it.
+# Builds Halo Prayer.app (release) next to this script and optionally launches it.
 #   ./build.sh          build only
 #   ./build.sh run      build, then (re)launch
 set -euo pipefail
@@ -16,6 +16,7 @@ cp "$BIN" "$APP/Contents/MacOS/NotchPrayer"
 cp Support/Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 cp Support/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp Support/WhatsNew.md "$APP/Contents/Resources/WhatsNew.md"
 # Sparkle (the updater) ships inside the app; it is signed first, then the app around it.
 mkdir -p "$APP/Contents/Frameworks"
 ditto "$BINDIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"

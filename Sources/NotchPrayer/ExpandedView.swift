@@ -29,7 +29,10 @@ struct ExpandedView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .frame(height: state.notchSize.height)
-            .padding(.horizontal, 14)
+            // Prayer | Niyyah is wider than its side of the notch at the usual inset, so that
+            // side runs closer to the edge and the pill stays clear of the hardware notch.
+            .padding(.leading, 14)
+            .padding(.trailing, 4)
 
             if let today = store.today {
               ZStack(alignment: .top) {
@@ -48,7 +51,8 @@ struct ExpandedView: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 4)
                 PrayerCards(schedule: today, accent: palette.accentColor)
-                    .padding(.horizontal, 12)
+                    .frame(height: NotchState.cardHeight)
+                    .padding(.horizontal, NotchState.cardSide)
                     .padding(.top, 8)
                }
                .transition(.opacity)
@@ -74,15 +78,18 @@ struct ExpandedView: View {
         let heat = showsNiyyah ? niyyah.heat : 0
         return ZStack(alignment: .top) {
             // Light spreading up the sky from behind the city.
-            RadialGradient(colors: [Color(hex: 0xFFC068), Color(hex: 0xFF7A22).opacity(0.55), Color(hex: 0xD04A14).opacity(0.22), .clear],
-                           center: .center, startRadius: 0, endRadius: 210)
-                .frame(width: 440, height: 440)
-                .scaleEffect(x: 1.15, y: 0.5 + 0.25 * heat)
-                .offset(y: size.height * SunPath.horizonRatio - 220)
-                .opacity(heat)
-                .blendMode(.plusLighter)
-                .frame(width: size.width, height: size.height, alignment: .top)
-                .allowsHitTesting(false)
+            // Only there while it shows: at zero it would still be blended every frame.
+            if heat > 0.001 {
+                RadialGradient(colors: [Color(hex: 0xFFC068), Color(hex: 0xFF7A22).opacity(0.55), Color(hex: 0xD04A14).opacity(0.22), .clear],
+                               center: .center, startRadius: 0, endRadius: 210)
+                    .frame(width: 440, height: 440)
+                    .scaleEffect(x: 1.15, y: 0.5 + 0.25 * heat)
+                    .offset(y: size.height * SunPath.horizonRatio - 220)
+                    .opacity(heat)
+                    .blendMode(.plusLighter)
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .allowsHitTesting(false)
+            }
             SceneGround(palette: prayerPalette, schedule: today, size: size,
                         orbX: showsNiyyah ? NiyyahArc.point(niyyah.sun(at: store.now), size).x : sun.x,
                         orbAbove: showsNiyyah || sun.y < path.horizonY,
@@ -248,14 +255,14 @@ struct PrayerCards: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.vertical, 7)
-        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 11, style: .continuous),
+        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: NotchState.cardRadius, style: .continuous),
                                  tint: isCurrent ? accent : nil))
         // Denser than the clear glass around it: a dark body under the cards' own glass.
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.black.opacity(0.22)))
+        .background(RoundedRectangle(cornerRadius: NotchState.cardRadius, style: .continuous).fill(.black.opacity(0.22)))
         .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: NotchState.cardRadius, style: .continuous)
                 .strokeBorder(accent.opacity(isCurrent ? 0.6 : 0), lineWidth: 1)
         )
         .offset(y: isHovered ? -2 : 0)

@@ -88,6 +88,7 @@ struct SkyScene: View {
 struct SceneGround: View, Animatable {
     @EnvironmentObject var store: PrayerStore
     @EnvironmentObject var state: NotchState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let palette: Palette
     let schedule: DaySchedule
     let size: CGSize
@@ -97,7 +98,7 @@ struct SceneGround: View, Animatable {
     var candle: Double
     /// The sleeping city (0) to the lit one (1).
     var warmth: Double
-    /// Experimental style: let the ground fade out so the glass below shows through.
+    /// Frosted Glass: the ground fades out so the glass below shows through.
     var glassFade = false
 
     nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<Double, Double>> {
@@ -112,8 +113,8 @@ struct SceneGround: View, Animatable {
         let city = SkylineChoice.city(state.skylinePreview ?? state.skyline, here: store.city)
         Landscape(palette: palette.mix(.niyyah(warmth: warmth), candle),
                   seed: UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400))),
-                  horizon: rise, city: city, orbX: orbX + 20, orbAbove: orbAbove, waterfront: state.waterfront,
-                  wake: warmth, wakeAlpha: candle)
+                  horizon: rise, city: city, orbX: orbX + 20, orbAbove: orbAbove,
+                  wake: warmth, wakeAlpha: candle, still: reduceMotion)
             // One skyline fades into another.
             .id(city?.id)
             .transition(.opacity)

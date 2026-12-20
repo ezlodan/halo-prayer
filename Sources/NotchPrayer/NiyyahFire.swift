@@ -68,7 +68,21 @@ enum Molten {
 /// rush into the niyyah's bar. Drawn only during the hold and the burst.
 struct Motes: View {
     @EnvironmentObject var niyyah: NiyyahModel
+
+    var body: some View {
+        let active = niyyah.level > 0 && niyyah.session == nil && niyyah.finished == nil || niyyah.burstAt != nil
+        GeometryReader { g in
+            // Only the fire itself follows the 60 Hz pointer, so nothing re-renders while it's out.
+            if active { MotesFire(origin: g.frame(in: .named("canvas")).origin) }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private struct MotesFire: View {
+    @EnvironmentObject var niyyah: NiyyahModel
     @EnvironmentObject var pointer: PointerModel
+    let origin: CGPoint
 
     private struct Mote { let edge: CGPoint; let from, size, sway, along, phase: Double }
     private static let motes: [Mote] = {
@@ -84,11 +98,7 @@ struct Motes: View {
     }()
 
     var body: some View {
-        let active = niyyah.level > 0 && niyyah.session == nil && niyyah.finished == nil || niyyah.burstAt != nil
-        GeometryReader { g in
-            if active {
-                let origin = g.frame(in: .named("canvas")).origin
-                TimelineView(.animation) { tl in
+        TimelineView(.animation) { tl in
                     Canvas { ctx, size in
                         // At the cursor, or the card's middle if it isn't over the notch.
                         let card = niyyah.cardFrame.offsetBy(dx: -origin.x, dy: -origin.y)
@@ -104,9 +114,6 @@ struct Motes: View {
                                   time: time, burst: burst)
                     }
                 }
-            }
-        }
-        .allowsHitTesting(false)
     }
 
     /// Cooling colour: white-hot, yellow, orange, then a dull red.
