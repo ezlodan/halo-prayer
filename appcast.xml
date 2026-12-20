@@ -3,6 +3,27 @@
     <channel>
         <title>Halo Prayer</title>
         <item>
+            <title>0.2.2</title>
+            <pubDate>Sun, 20 Dec 2026 12:16:20 -0600</pubDate>
+            <sparkle:version>5</sparkle:version>
+            <sparkle:shortVersionString>0.2.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<style>body{font:13px -apple-system,sans-serif;line-height:1.45}ul{padding-left:1.1em}li{margin:0 0 .5em}b{font-weight:600}</style>
+<h3>What's new in Halo 0.2.2</h3>
+<ul>
+  <li><b>Out of the way</b> Detailed steps aside whenever your pointer is in the menu bar, so icons under it stay usable.</li>
+  <li><b>Easy to quit</b> Halo is in the Dock and Force Quit, and right-clicking the Dock icon or the open notch gives you Quit.</li>
+  <li><b>One Halo</b> an older copy closes when a new one starts, so notches never stack.</li>
+  <li><b>Night skyline</b> lights spread across every building, and windows and stars gently twinkle.</li>
+  <li><b>City on the water</b> the open notch always shows the waterfront.</li>
+  <li><b>Updates, in Halo's style</b> a new window shows what's new and updates in one click.</li>
+  <li><b>Polish</b> rounder corners, the Prayer and Niyyah switch clears the notch, and a batch of fixes.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.2/Halo-Prayer-0.2.2.zip" length="3310637" type="application/octet-stream" sparkle:edSignature="BiejVNX1337s8O9HgkRSqX3vpvWZIZctn8LREUEaVHk8n50H242sYFjtsSSPuT2vc+33Cdw7sANQTBxBbYn8AA=="/>
+        </item>
+        <item>
             <title>0.2.1</title>
             <pubDate>Sat, 19 Dec 2026 23:01:16 -0600</pubDate>
             <sparkle:version>4</sparkle:version>
