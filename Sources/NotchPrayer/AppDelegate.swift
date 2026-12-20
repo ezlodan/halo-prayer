@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 import ServiceManagement
-import Sparkle
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -11,12 +10,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let reminders = Reminders()
     private let onboarding = OnboardingWindow()
     private let widget = WidgetBridge()
-    /// Sparkle: checks the appcast once a day, and on "Check for Updates…". Updates are signed
-    /// with Halo's own key, so only a build from this project installs.
-    /// A build without Halo's key (`./release.sh keys` not run) leaves the updater off.
-    private let updater = SPUStandardUpdaterController(
-        startingUpdater: (Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? "SPARKLE_PUBLIC_KEY") != "SPARKLE_PUBLIC_KEY",
-        updaterDelegate: nil, userDriverDelegate: nil)
+    /// Sparkle, in Halo's own window (Updates.swift): checks the appcast once a day, and on
+    /// "Check for Updates…". Updates are signed with Halo's own key, so only a build from this
+    /// project installs.
+    private let updater = HaloUpdater()
+    private let updateDot = NSView()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         notch = NotchController(store: store)
@@ -61,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.start(requestLocation: !firstRun)
         setUpStatusItem()
         widget.start()
+        startUpdater(firstRun: firstRun)
 
         if firstRun {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
@@ -116,6 +115,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.action = #selector(openMenu)
         statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         for p in [placement, stylePreview, regionPreview] { p.notch = notch }
+        // A small dot in Halo's orange on the icon while an update waits.
+        if let button = statusItem.button {
+            updateDot.wantsLayer = true
+            updateDot.layer?.backgroundColor = NSColor(red: 0.96, green: 0.62, blue: 0.30, alpha: 1).cgColor
+            updateDot.layer?.cornerRadius = 2.5
+            let top = button.isFlipped ? 3 : button.bounds.maxY - 8
+            updateDot.frame = NSRect(x: button.bounds.maxX - 7, y: top, width: 5, height: 5)
+            updateDot.autoresizingMask = button.isFlipped ? [.minXMargin, .maxYMargin] : [.minXMargin, .minYMargin]
+            updateDot.isHidden = true
+            button.addSubview(updateDot)
+        }
     }
 
     /// From a right-click on the open notch: the same menu, where the pointer is.
@@ -237,8 +247,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let welcome = NSMenuItem(title: "Run Setup Again…", action: #selector(showWelcome), keyEquivalent: "")
         welcome.target = self
         menu.addItem(welcome)
-        let update = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        // An update put off with "Later" waits here, with a dot on the menu bar icon.
+        let update = NSMenuItem(title: updater.waiting.map { "Update to Halo \($0)…" } ?? "Check for Updates…",
+                                action: #selector(checkForUpdates), keyEquivalent: "")
         update.target = self
+        if updater.waiting != nil {
+            update.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: "Update available")
+        }
         menu.addItem(update)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Halo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -415,7 +430,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func checkForUpdates() {
         NSApp.activate(ignoringOtherApps: true)
-        updater.checkForUpdates(nil)
+        updater.checkForUpdates()
+    }
+
+    private func startUpdater(firstRun: Bool) {
+        updater.store = store
+        let niyyah = notch.niyyah
+        updater.isBusy = { niyyah.session != nil }
+        updater.onWaitingChange = { [weak self] v in self?.updateDot.isHidden = v == nil }
+        updater.start()
+        // Not over the welcome: a first run has nothing new to show anyway.
+        updater.launched(firstRun: firstRun)
+        if let i = CommandLine.arguments.firstIndex(of: "--update-preview") {
+            let what = i + 1 < CommandLine.arguments.count ? CommandLine.arguments[i + 1] : "available"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                MainActor.assumeIsolated { self?.updater.preview(what) }
+            }
+        }
     }
 
     @objc private func toggleOpensAtPrayer() { PrayerStore.opensAtPrayer.toggle() }
