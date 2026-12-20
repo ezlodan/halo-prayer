@@ -51,7 +51,8 @@ struct ExpandedView: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 4)
                 PrayerCards(schedule: today, accent: palette.accentColor)
-                    .padding(.horizontal, 12)
+                    .frame(height: NotchState.cardHeight)
+                    .padding(.horizontal, NotchState.cardSide)
                     .padding(.top, 8)
                }
                .transition(.opacity)
@@ -254,14 +255,14 @@ struct PrayerCards: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.vertical, 7)
-        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 11, style: .continuous),
+        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: NotchState.cardRadius, style: .continuous),
                                  tint: isCurrent ? accent : nil))
         // Denser than the clear glass around it: a dark body under the cards' own glass.
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.black.opacity(0.22)))
+        .background(RoundedRectangle(cornerRadius: NotchState.cardRadius, style: .continuous).fill(.black.opacity(0.22)))
         .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: NotchState.cardRadius, style: .continuous)
                 .strokeBorder(accent.opacity(isCurrent ? 0.6 : 0), lineWidth: 1)
         )
         .offset(y: isHovered ? -2 : 0)
