@@ -397,6 +397,9 @@ final class HaloUpdater: NSObject, ObservableObject, SPUUserDriver {
     private func makeWindow() {
         let view = UpdateView(model: self, store: store)
         let host = NSHostingView(rootView: view)
+        // The sky runs right up under the (hidden) title bar, and the window is exactly as tall
+        // as its content: no title-bar band above the sky or below the buttons.
+        host.safeAreaRegions = []
         let size = host.fittingSize
         let w = UpdateWindow(contentRect: NSRect(origin: .zero, size: size),
                              styleMask: [.titled, .closable, .fullSizeContentView],
@@ -478,8 +481,6 @@ struct UpdateView: View {
         }
         .frame(width: Self.width, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
-        // The sky runs right up under the (hidden) title bar: no black band above it.
-        .ignoresSafeArea()
         .background(Color.black)
         .environment(\.colorScheme, .dark)
         .animation(Motion.standard, value: model.phase)
