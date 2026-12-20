@@ -465,10 +465,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Off by default: Halo lives in the notch and the menu bar. On, it is a regular app with a
-    /// Dock icon, which also lists it in Force Quit and gives it Halo ▸ Quit in the menu bar.
+    /// On by default (iz's call): Halo is a regular app with a Dock icon, which lists it in Force
+    /// Quit and gives it Halo ▸ Quit in the menu bar. Off, it lives only in the notch and menu bar.
     static var showsInDock: Bool {
-        get { UserDefaults.standard.bool(forKey: "app.showsInDock") }
+        get { UserDefaults.standard.object(forKey: "app.showsInDock") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "app.showsInDock") }
     }
 
