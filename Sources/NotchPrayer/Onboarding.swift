@@ -837,8 +837,7 @@ private struct StyleTile<Preview: View>: View {
                     preview()
                 }
                 .frame(height: 34)
-                // Concentric with the option card around it: 12 - 8 padding.
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 HStack {
                     Text(title)
                         .font(.system(size: 12.5, weight: .semibold))

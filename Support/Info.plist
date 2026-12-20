@@ -37,6 +37,6 @@
 	<key>SUPublicEDKey</key>
 	<string>ioP+XnsRj/R9ySBVHKvVWkcy2CgHrA3UGAY/ehkT4v4=</string>
 	<key>SUScheduledCheckInterval</key>
-	<integer>86400</integer>
+	<integer>21600</integer>
 </dict>
 </plist>
