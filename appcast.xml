@@ -3,6 +3,24 @@
     <channel>
         <title>Halo Prayer</title>
         <item>
+            <title>0.2.4</title>
+            <pubDate>Sun, 20 Dec 2026 13:32:17 -0600</pubDate>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>0.2.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<style>body{font:13px -apple-system,sans-serif;line-height:1.45}ul{padding-left:1.1em}li{margin:0 0 .5em}b{font-weight:600}</style>
+<h3>What's new in Halo 0.2.4</h3>
+<ul>
+  <li><b>Lighter still</b> The water scene redraws less often, so your Mac does about a third less work while the notch is open.</li>
+  <li><b>Calmer for Reduce Motion</b> With Reduce Motion on, the scene holds still.</li>
+  <li><b>Tidier inside</b> Test-only switches and an unused setting are gone.</li>
+  <li><b>Original corners</b> The open notch keeps its rounder corners and softer cards.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.4/Halo-Prayer-0.2.4.zip" length="3270767" type="application/octet-stream" sparkle:edSignature="ugP8zvqQeN4xqTkhrJ6xVBBJr9vbFwQWyzDjFYlgxQCpuKtB0zCua1UhUzPg+Y8YSPGPkyf1vvXiW2R8KcERCQ=="/>
+        </item>
+        <item>
             <title>0.2.3</title>
             <pubDate>Sun, 20 Dec 2026 12:43:17 -0600</pubDate>
             <sparkle:version>6</sparkle:version>
@@ -41,18 +59,6 @@
 </ul>
 ]]></description>
             <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.2/Halo-Prayer-0.2.2.zip" length="3310637" type="application/octet-stream" sparkle:edSignature="BiejVNX1337s8O9HgkRSqX3vpvWZIZctn8LREUEaVHk8n50H242sYFjtsSSPuT2vc+33Cdw7sANQTBxBbYn8AA=="/>
-        </item>
-        <item>
-            <title>0.2.1</title>
-            <pubDate>Sat, 19 Dec 2026 23:01:16 -0600</pubDate>
-            <sparkle:version>4</sparkle:version>
-            <sparkle:shortVersionString>0.2.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<h3>Halo 0.2.1</h3>
-<p>Fixes Halo quitting on its own when a reminder sound played as the Mac went to sleep.</p>
-]]></description>
-            <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.1/Halo-Prayer-0.2.1.zip" length="3234508" type="application/octet-stream" sparkle:edSignature="PwjZvF/jQjSNWjY8bc9nkTdcAwbjEN304c1JyWqzw+O8kXHXvr3FV615e4cMAHGz+1nWTNPXlrx6WstYPsMlCw=="/>
         </item>
     </channel>
 </rss>
