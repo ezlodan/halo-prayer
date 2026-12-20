@@ -282,6 +282,7 @@ final class HaloUpdater: NSObject, ObservableObject, SPUUserDriver {
     }
 
     func showUpdateFound(with appcastItem: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        NSLog("Halo updater: found %@ (user initiated: %d, stage: %ld)", appcastItem.displayVersionString, state.userInitiated, state.stage.rawValue)
         self.reply = reply
         version = appcastItem.displayVersionString
         infoURL = appcastItem.infoURL
@@ -314,6 +315,7 @@ final class HaloUpdater: NSObject, ObservableObject, SPUUserDriver {
     }
 
     func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
+        NSLog("Halo updater error: %@", String(describing: error))
         acknowledge = acknowledgement
         // Errors from a background check stay quiet; Sparkle tries again tomorrow.
         guard window != nil else { acknowledgement(); acknowledge = nil; return }
