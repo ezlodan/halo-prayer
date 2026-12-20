@@ -6,6 +6,12 @@
   One line per item: "- Title: one short sentence." The part after ": " is optional.
 -->
 
+## 0.2.4 · 20 Dec 2026
+- Lighter still: The water scene redraws less often, so your Mac does about a third less work while the notch is open.
+- Calmer for Reduce Motion: With Reduce Motion on, the scene holds still.
+- Tidier inside: Test-only switches and an unused setting are gone.
+- Original corners: The open notch keeps its rounder corners and softer cards.
+
 ## 0.2.3 · 20 Dec 2026
 - Original corners: The open notch has its rounder corners and softer cards back.
 - Lighter on your Mac: With the notch open, Halo uses about half the CPU it did, and looks exactly the same.
