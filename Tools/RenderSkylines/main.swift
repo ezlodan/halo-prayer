@@ -21,7 +21,7 @@ struct Cell: View {
                            center: UnitPoint(x: 0.5, y: 0.7), startRadius: 4, endRadius: width * 0.55)
             Stars(amount: palette.stars, still: true)
             Landscape(palette: palette, seed: seed, horizon: headroom, city: city,
-                      orbX: width * 0.3, orbAbove: palette.stars < 0.5, waterfront: water, still: true)
+                      orbX: width * 0.3, orbAbove: palette.stars < 0.5, inDepth: !water, still: true)
                 .frame(width: width, height: headroom + below)
         }
         .frame(width: width, height: headroom + below)

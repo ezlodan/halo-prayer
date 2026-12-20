@@ -95,7 +95,7 @@ struct SceneGround: View, Animatable {
         let below: CGFloat = 90
         Landscape(palette: palette.mix(.niyyah(warmth: warmth), candle),
                   seed: UInt64(max(0, Int(schedule.day.timeIntervalSince1970 / 86_400))),
-                  horizon: rise, city: store.skylineCity, orbX: orbX + 20, orbAbove: orbAbove, waterfront: true,
+                  horizon: rise, city: store.skylineCity, orbX: orbX + 20, orbAbove: orbAbove,
                   wake: warmth, wakeAlpha: sleeps ? 1 : candle)
             // One skyline fades into another, as on the Mac.
             .id(store.skylineCity?.id)

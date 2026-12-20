@@ -12,7 +12,6 @@ struct WidgetSnapshot {
     var palette: Palette
     var dateLine: String
     var city: City?
-    var waterfront: Bool
     var cards: [Card]
     var week: [(letter: String, part: Double)]
     /// The prayer day the cards belong to, so a tick always lands on the day shown.
@@ -238,7 +237,7 @@ struct HaloWidget: View {
         let ground = p.hills[1].mix(p.skyBottom, 0.45).mix(RGB(0x8A8A96), 0.22).color
         return ZStack(alignment: .topLeading) {
             SkyBackground(palette: p, notchHeight: 14, reduceTransparency: false, highContrast: false, still: true)
-            Landscape(palette: p, seed: 1, horizon: rise, city: data.city, waterfront: data.waterfront, still: true)
+            Landscape(palette: p, seed: 1, horizon: rise, city: data.city, still: true)
                 // Beside cards the whole city fits the open part, so its landmark isn't behind them.
                 .frame(width: cityEnd.map { $0 + 20 } ?? full.width + 40, height: rise + full.height - horizon)
                 .mask(alignment: .leading) {

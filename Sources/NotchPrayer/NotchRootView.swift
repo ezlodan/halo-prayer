@@ -234,7 +234,7 @@ struct SystemGlass: NSViewRepresentable {
 
 /// Hosts the frosted glass under the open notch.
 ///
-/// Default: NSVisualEffectView blurring what's behind the window (WindowServer does the work,
+/// NSVisualEffectView blurring what's behind the window (WindowServer does the work,
 /// so it costs the app nothing), cut to the exact notch outline with `maskImage`. That keeps
 /// the corners identical to the notch's own curves; a plain rounded rect never matched them.
 /// `maskImage` is applied by the window server, unlike a CALayer mask, so the blur still sees
@@ -306,40 +306,38 @@ final class GlassHostView: NSView {
 
     override func layout() {
         super.layout()
-        do {
-            let v = effect
-            v.frame = bounds
-            light.frame = bounds
-            // Rebuilt only when the size or outline changes (during the open animation).
-            if bounds.size != maskedSize || shape.topRadius != maskedShape.topRadius
-                || shape.bottomRadius != maskedShape.bottomRadius {
-                maskedSize = bounds.size; maskedShape = shape
-                let s = shape, size = bounds.size
-                let fade = Self.fadeStart * outlines.openHeight
-                let ok = size.width > 0 && size.height > 0
-                // The light layer: the whole outline.
-                light.maskImage = ok ? NSImage(size: size, flipped: true) { rect in
-                    guard let cg = NSGraphicsContext.current?.cgContext else { return false }
-                    cg.addPath(s.path(in: rect).cgPath); cg.setFillColor(.black); cg.fillPath()
-                    return true
-                } : nil
-                // The strong frost: full under the sky, fading out to nothing at the bottom edge
-                // of the open notch (measured against the open height, so the fade doesn't move
-                // while the notch grows).
-                let openH = outlines.openHeight
-                v.maskImage = ok ? NSImage(size: size, flipped: true) { rect in
-                    guard let cg = NSGraphicsContext.current?.cgContext,
-                          let gradient = CGGradient(colorSpace: CGColorSpaceCreateDeviceGray(),
-                                                    colorComponents: [0, 1, 0, 1, 0, 0],
-                                                    locations: [0, fade / openH, 1], count: 3) else { return false }
-                    cg.addPath(s.path(in: rect).cgPath); cg.clip()
-                    cg.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: openH),
-                                          options: [.drawsAfterEndLocation])
-                    return true
-                } : nil
-            }
-            lighten()
+        let v = effect
+        v.frame = bounds
+        light.frame = bounds
+        // Rebuilt only when the size or outline changes (during the open animation).
+        if bounds.size != maskedSize || shape.topRadius != maskedShape.topRadius
+            || shape.bottomRadius != maskedShape.bottomRadius {
+            maskedSize = bounds.size; maskedShape = shape
+            let s = shape, size = bounds.size
+            let fade = Self.fadeStart * outlines.openHeight
+            let ok = size.width > 0 && size.height > 0
+            // The light layer: the whole outline.
+            light.maskImage = ok ? NSImage(size: size, flipped: true) { rect in
+                guard let cg = NSGraphicsContext.current?.cgContext else { return false }
+                cg.addPath(s.path(in: rect).cgPath); cg.setFillColor(.black); cg.fillPath()
+                return true
+            } : nil
+            // The strong frost: full under the sky, fading out to nothing at the bottom edge
+            // of the open notch (measured against the open height, so the fade doesn't move
+            // while the notch grows).
+            let openH = outlines.openHeight
+            v.maskImage = ok ? NSImage(size: size, flipped: true) { rect in
+                guard let cg = NSGraphicsContext.current?.cgContext,
+                      let gradient = CGGradient(colorSpace: CGColorSpaceCreateDeviceGray(),
+                                                colorComponents: [0, 1, 0, 1, 0, 0],
+                                                locations: [0, fade / openH, 1], count: 3) else { return false }
+                cg.addPath(s.path(in: rect).cgPath); cg.clip()
+                cg.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: openH),
+                                      options: [.drawsAfterEndLocation])
+                return true
+            } : nil
         }
+        lighten()
     }
 
     // MARK: Light blur

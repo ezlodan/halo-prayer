@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 func render(to folder: String) throws {
     var settings = HaloSettings(latitude: 40.7128, longitude: -74.006, place: "New York", country: "US",
-                                method: "auto", madhab: 2, waterfront: true)
+                                method: "auto", madhab: 2)
     // `--city paris`: with that skyline picked.
     if let i = CommandLine.arguments.firstIndex(of: "--city") { settings.skyline = CommandLine.arguments[i + 1] }
     let scratch = UserDefaults(suiteName: "halo.render.scratch")!
