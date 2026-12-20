@@ -393,9 +393,12 @@ final class HaloUpdater: NSObject, ObservableObject, SPUUserDriver {
         }
     }
 
+    /// Sized to its content: the window grows with the notes and shrinks for a short message.
     private func makeWindow() {
         let view = UpdateView(model: self, store: store)
-        let w = UpdateWindow(contentRect: NSRect(origin: .zero, size: UpdateView.size),
+        let host = NSHostingView(rootView: view)
+        let size = host.fittingSize
+        let w = UpdateWindow(contentRect: NSRect(origin: .zero, size: size),
                              styleMask: [.titled, .closable, .fullSizeContentView],
                              backing: .buffered, defer: false)
         w.titleVisibility = .hidden
@@ -407,10 +410,8 @@ final class HaloUpdater: NSObject, ObservableObject, SPUUserDriver {
         w.standardWindowButton(.miniaturizeButton)?.isHidden = true
         w.standardWindowButton(.zoomButton)?.isHidden = true
         w.onClose = { [weak self] in self?.windowClosed() }
-        let host = NSHostingView(rootView: view)
-        host.sizingOptions = []
         w.contentView = host
-        w.setFrame(NSRect(origin: .zero, size: UpdateView.size), display: false)
+        w.setContentSize(size)
         w.center()
         window = w
     }
@@ -444,8 +445,11 @@ private final class UpdateWindow: NSWindow {
 // MARK: - The window
 
 struct UpdateView: View {
-    static let size = CGSize(width: 440, height: 500)
-    static let sceneHeight: CGFloat = 176
+    static let width: CGFloat = 420
+    static let sceneHeight: CGFloat = 132
+    /// Long lists are cut here; the window grows with its notes and never scrolls.
+    static let maxNotes = 7
+    static let inset: CGFloat = 32
 
     @ObservedObject var model: HaloUpdater
     let store: PrayerStore?
@@ -459,32 +463,49 @@ struct UpdateView: View {
         return PrayerStore.palette(at: store.now, schedule: d)
     }
 
+    /// The skyline on top, fading into the window's black; the words below it, on black.
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            footer
-                .padding(.horizontal, 24)
-                .padding(.bottom, 20)
-                .padding(.top, 12)
+        VStack(alignment: .leading, spacing: 0) {
+            scene
+            VStack(alignment: .leading, spacing: 0) {
+                heading
+                content
+                footer.padding(.top, 26)
+            }
+            .padding(.horizontal, Self.inset)
+            .padding(.top, 2)
+            .padding(.bottom, 26)
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(width: Self.width, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
         .background(Color.black)
-        .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
+        .animation(Motion.standard, value: model.phase)
         .onAppear { withAnimation(Motion.slow) { appeared = true } }
     }
 
-    // MARK: Header
+    // MARK: Scene
 
-    private var kicker: String {
-        switch model.phase {
-        case .whatsNew: "Updated"
-        case .available, .downloading, .installing: "Update available"
-        case .checking, .upToDate, .failed: "Updates"
+    private var scene: some View {
+        let p = palette
+        let city = SkylineChoice.city(UserDefaults.standard.string(forKey: "style.skyline"), here: store?.city)
+        return ZStack(alignment: .bottom) {
+            SkyBackground(palette: p, notchHeight: 0, reduceTransparency: reduceTransparency,
+                          highContrast: contrast == .increased)
+            Landscape(palette: p, seed: 20807, horizon: 64, city: city)
+                .frame(width: Self.width + 40, height: 86)
+                .offset(x: -20, y: 10)
         }
+        .frame(width: Self.width, height: Self.sceneHeight)
+        .clipped()
+        // One soft fade from the city into black.
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
+                                     .init(color: .clear, location: 1)],
+                             startPoint: .top, endPoint: .bottom))
+        .allowsHitTesting(false)
     }
+
+    // MARK: Words
 
     private var title: String {
         switch model.phase {
@@ -511,64 +532,33 @@ struct UpdateView: View {
         }
     }
 
-    private var header: some View {
-        let p = palette
-        let city = SkylineChoice.city(UserDefaults.standard.string(forKey: "style.skyline"), here: store?.city)
-        return ZStack(alignment: .bottomLeading) {
-            SkyBackground(palette: p, notchHeight: 0, reduceTransparency: reduceTransparency,
-                          highContrast: contrast == .increased)
-            Landscape(palette: p, seed: 20807, horizon: 74, city: city)
-                .frame(width: Self.size.width + 40, height: 98)
-                .offset(x: -20)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-            // The scene sinks into the window's black, so the notes sit on night.
-            LinearGradient(colors: [.clear, .black.opacity(0.55), .black],
-                           startPoint: UnitPoint(x: 0.5, y: 0.45), endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(kicker.uppercased())
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .tracking(1.2)
-                    .foregroundStyle(p.accentColor)
-                Text(title)
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .contentTransition(.opacity)
-                Text(subtitle)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .lineLimit(2)
-                    .contentTransition(.opacity)
-            }
-            .shadow(color: .black.opacity(0.35), radius: 8)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 6)
-            .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 6)
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+            Text(subtitle)
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.6))
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(width: Self.size.width, height: Self.sceneHeight)
-        .clipped()
-        .animation(Motion.standard, value: model.phase)
+        .contentTransition(.opacity)
+        .opacity(appeared ? 1 : 0)
+        .offset(y: appeared ? 0 : 6)
     }
 
     // MARK: Notes
 
     @ViewBuilder private var content: some View {
         switch model.phase {
-        case .checking:
-            ProgressView()
-                .controlSize(.small)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .upToDate, .failed:
+        case .checking, .upToDate, .failed:
             EmptyView()
         default:
             if model.releases.isEmpty {
-                Text("Improvements and fixes.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .padding(.horizontal, 24)
-                    .padding(.top, 18)
+                NoteRow(note: ReleaseNote(title: "Improvements and fixes", detail: nil), accent: palette.accentColor)
+                    .padding(.top, 20)
             } else {
-                notes
+                notes.padding(.top, 20)
             }
         }
     }
@@ -577,47 +567,29 @@ struct UpdateView: View {
         let accent = palette.accentColor
         let several = model.releases.count > 1
         var index = 0
-        let rows: [(Release, [(Int, ReleaseNote)])] = model.releases.map { r in
-            (r, r.notes.map { n in defer { index += 1 }; return (index, n) })
+        let rows: [(Release, [(Int, ReleaseNote)])] = model.releases.compactMap { r in
+            let items = r.notes.compactMap { n -> (Int, ReleaseNote)? in
+                defer { index += 1 }
+                return index < Self.maxNotes ? (index, n) : nil
+            }
+            return items.isEmpty ? nil : (r, items)
         }
-        return ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 14) {
-                ForEach(rows, id: \.0) { release, items in
-                    if several {
-                        Text("Halo \(release.version)")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.45))
-                            .padding(.top, release == rows.first?.0 ? 0 : 6)
-                    }
-                    ForEach(items, id: \.0) { i, note in
-                        NoteRow(note: note, accent: accent)
-                            .opacity(appeared ? 1 : 0)
-                            .offset(y: appeared ? 0 : 8)
-                            .animation(Motion.slow.delay(0.12 + 0.06 * Double(min(i, 8))), value: appeared)
-                    }
+        return VStack(alignment: .leading, spacing: 12) {
+            ForEach(rows, id: \.0) { release, items in
+                if several {
+                    Text("Halo \(release.version)")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .padding(.top, release == rows.first?.0 ? 0 : 6)
+                }
+                ForEach(items, id: \.0) { i, note in
+                    NoteRow(note: note, accent: accent)
+                        .opacity(appeared ? 1 : 0)
+                        .offset(y: appeared ? 0 : 6)
+                        .animation(Motion.slow.delay(0.1 + 0.05 * Double(i)), value: appeared)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
         }
-        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.88),
-                                     .init(color: .clear, location: 1)],
-                             startPoint: .top, endPoint: .bottom))
-    }
-
-    /// `--update-preview [available|downloading|installing|uptodate]`: the window as it looks
-    /// at that step, with the newest notes, and no real update behind it.
-    func preview(_ what: String) {
-        version = ReleaseNotes.bundled.first?.version ?? Self.current
-        releases = Array(ReleaseNotes.bundled.prefix(1))
-        let p: Phase = switch what {
-        case "downloading": .downloading(0.42)
-        case "installing": .installing
-        case "uptodate": .upToDate
-        default: .available(stage: .notDownloaded, infoOnly: false)
-        }
-        show(p, activate: true)
     }
 
     // MARK: Buttons
@@ -659,9 +631,8 @@ struct UpdateView: View {
                     }
                 }
             }
-            .animation(Motion.quick, value: model.phase)
         case .checking:
-            HStack { Spacer() }
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
         case .whatsNew, .upToDate, .failed:
             HStack {
                 Spacer()
@@ -680,17 +651,17 @@ private struct NoteRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Circle()
                 .fill(accent)
-                .frame(width: 6, height: 6)
-                .shadow(color: accent.opacity(0.9), radius: 4)
+                .frame(width: 5, height: 5)
+                .shadow(color: accent.opacity(0.8), radius: 3)
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             VStack(alignment: .leading, spacing: 2) {
                 Text(note.title)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white)
                 if let d = note.detail {
                     Text(d)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.white.opacity(0.55))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
