@@ -307,12 +307,6 @@ enum CitySkyline {
         return (far, close, snow)
     }
 
-    /// The hills a city sits under, as one outline.
-    static func hills(city: City?, width w: CGFloat, ground g: CGFloat) -> Path {
-        let m = mountains(city: city, width: w, ground: g)
-        var p = m.far; p.addPath(m.close); return p
-    }
-
     /// The near rooftops: low and dark, with a small dome or two. Chicago gets the Bean.
     static func foreground(city: City?, rng: inout SeededRandom, width w: CGFloat, ground g: CGFloat,
                            water: [ClosedRange<CGFloat>]) -> SkylineDrawing {

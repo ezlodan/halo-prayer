@@ -199,11 +199,6 @@ enum Haptics {
     static func open() { play(3, fallback: .alignment) }
     /// A prayer begins and the notch opens for it.
     static func arrive() { play(5, fallback: .levelChange) }
-
-    static func confirm() {
-        play(6, fallback: .levelChange, minGap: 0)
-        later(0.1, 3, .generic)
-    }
 }
 
 /// The intro's one haptic: the click of a dial, always the same.

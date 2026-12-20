@@ -163,9 +163,6 @@ final class PrayerStore: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
     }
 
-    /// Lets the menu preview the arrival animation.
-    func previewArrival() { announce(nextPrayer?.kind ?? .maghrib) }
-
     // MARK: Location
 
     func useCurrentLocation() {
@@ -287,11 +284,6 @@ final class PrayerStore: ObservableObject {
             .filter { $0.time > a && $0.time < b }
     }
 
-    var currentPrayer: PrayerKind? {
-        guard let today else { return nil }
-        return PrayerKind.prayers.last { today[$0] <= now } ?? .isha
-    }
-
     /// The well-known city we're in, if any (for the skyline).
     var city: City? { hasLocation ? City.near(latitude: latitude, longitude: longitude) : nil }
 
@@ -334,20 +326,6 @@ final class PrayerStore: ObservableObject {
     }()
 
     func shortTimeString(_ d: Date) -> String { Self.shortFormatter.string(from: d) }
-
-    var gregorianLabel: String {
-        let f = DateFormatter()
-        f.setLocalizedDateFormatFromTemplate("EEE d")
-        return f.string(from: now).uppercased()
-    }
-
-    var hijriLabel: String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .islamicUmmAlQura)
-        f.locale = Locale(identifier: "en")
-        f.setLocalizedDateFormatFromTemplate("d MMMM")
-        return f.string(from: Ramadan.hijriDate(for: now))
-    }
 }
 
 // MARK: - Moon
