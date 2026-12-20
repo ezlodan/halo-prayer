@@ -138,7 +138,7 @@ final class HaloUpdater: NSObject, ObservableObject, SPUUserDriver {
     weak var store: PrayerStore?
 
     private var updater: SPUUpdater?
-    private var window: NSWindow?
+    private var window: UpdateWindow?
     private var reply: ((SPUUserUpdateChoice) -> Void)?
     private var acknowledge: (() -> Void)?
     private var cancelDownload: (() -> Void)?
@@ -190,7 +190,7 @@ final class HaloUpdater: NSObject, ObservableObject, SPUUserDriver {
     /// Releases newer than `since` (or the latest alone), at most three.
     func showWhatsNew(since: String?) {
         let all = ReleaseNotes.bundled
-        var list = all.filter { since.map { s in ReleaseNotes.isNewer($0.version, than: s) } ?? false }
+        var list = all.filter { r in since.map { s in ReleaseNotes.isNewer(r.version, than: s) } ?? false }
         if list.isEmpty { list = Array(all.prefix(1)) }
         guard !list.isEmpty else { return }
         releases = Array(list.prefix(3))
