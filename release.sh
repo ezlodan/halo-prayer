@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Ships a new version of Halo to everyone, in one command:
 #
-#   ./release.sh 0.2.1 "What's new, in a sentence or two."
+#   ./release.sh 0.2.2 "Twinkling stars: The night sky shimmers again." "Fewer surprises: Halo stays open."
+#
+# Each quoted item is one line in Halo's What's New window: "Title: one short sentence" (the part
+# after ": " is optional). Leave them out and it asks for them, one per line. They go at the top of
+# Support/WhatsNew.md, which ships inside the app, and into the update feed and the GitHub release.
 #
 # It bumps the version, builds the app, makes Halo-Prayer.dmg (what the website downloads) and the
 # signed zip Halo's updater installs, publishes both as the latest GitHub release, and puts the new
@@ -65,11 +69,45 @@ if [[ "${1:-}" == "feed" ]]; then
   exit 0
 fi
 
-VERSION="${1:?usage: ./release.sh <version> \"notes\", e.g. ./release.sh 0.2.1 \"Smoother night sky.\"}"
-NOTES="${2:-Improvements and fixes.}"
+VERSION="${1:?usage: ./release.sh <version> \"Title: detail\" [\"Title: detail\" ...]}"
+shift
 if gh api "repos/$REPO/releases/tags/v$VERSION" >/dev/null 2>&1; then
   echo "v$VERSION is already released. Pick a higher version."; exit 1
 fi
+
+# 0. What's new: from the command line, or asked for here.
+ITEMS=("$@")
+if [[ ${#ITEMS[@]} -eq 0 ]]; then
+  echo "What's new in Halo $VERSION? One item per line, like:"
+  echo "  Twinkling stars: The night sky shimmers again."
+  echo "Press Return on an empty line when you're done."
+  while IFS= read -r -p "  - " line && [[ -n "$line" ]]; do ITEMS+=("$line"); done
+fi
+[[ ${#ITEMS[@]} -gt 0 ]] || ITEMS=("Improvements and fixes")
+
+esc() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+SECTION="## $VERSION · $(date '+%-d %b %Y')"$'\n'
+HTML_ITEMS=""
+MD_ITEMS=""
+for item in "${ITEMS[@]}"; do
+  SECTION+="- $item"$'\n'
+  if [[ "$item" == *": "* ]]; then
+    title="${item%%: *}"; detail="${item#*: }"
+    HTML_ITEMS+="  <li><b>$(esc "$title")</b> $(esc "$detail")</li>"$'\n'
+    MD_ITEMS+="- **$title**: $detail"$'\n'
+  else
+    HTML_ITEMS+="  <li><b>$(esc "$item")</b></li>"$'\n'
+    MD_ITEMS+="- **$item**"$'\n'
+  fi
+done
+# Newest first, straight after the file's opening comment. A section left by an earlier try at
+# this same version is replaced.
+SECTION="$SECTION" V="$VERSION" awk '
+  /^## / { skip = ($2 == ENVIRON["V"]) }
+  skip { next }
+  { print }
+  /^-->/ && !done { print ""; printf "%s", ENVIRON["SECTION"]; done = 1 }
+' Support/WhatsNew.md | cat -s > Support/WhatsNew.md.new && mv Support/WhatsNew.md.new Support/WhatsNew.md
 
 # 1. Version and build number (the updater compares build numbers, which only ever go up).
 BUILD=$(( $(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Support/Info.plist) + 1 ))
@@ -83,7 +121,14 @@ OUT="build/release/$VERSION"
 rm -rf "$OUT"; mkdir -p "$OUT"
 ZIP="$OUT/Halo-Prayer-$VERSION.zip"
 ditto -c -k --sequesterRsrc --keepParent "build/Halo Prayer.app" "$ZIP"
-printf '<h3>Halo %s</h3>\n<p>%s</p>\n' "$VERSION" "$NOTES" > "$OUT/Halo-Prayer-$VERSION.html"
+# The feed's notes: Halo 0.2.2 and later read the list into their own window; 0.2.0 and 0.2.1
+# show this HTML as it is, so it's styled to read well there too.
+cat > "$OUT/Halo-Prayer-$VERSION.html" <<HTML
+<style>body{font:13px -apple-system,sans-serif;line-height:1.45}ul{padding-left:1.1em}li{margin:0 0 .5em}b{font-weight:600}</style>
+<h3>What's new in Halo $VERSION</h3>
+<ul>
+$HTML_ITEMS</ul>
+HTML
 
 STAGE="$(mktemp -d)"
 ditto "build/Halo Prayer.app" "$STAGE/Halo Prayer.app"
@@ -100,8 +145,9 @@ write_feed "$VERSION"
 # follows it), and only then the feed, so no installed Halo is told about files that aren't up yet.
 put_on_main Support/Info.plist "Halo $VERSION (build $BUILD)"
 put_on_main project.yml "Halo $VERSION (build $BUILD)"
+put_on_main Support/WhatsNew.md "Halo $VERSION (build $BUILD)"
 gh release create "v$VERSION" "$DMG" "$ZIP" --repo "$REPO" --target main --latest \
-  --title "Halo $VERSION" --notes "$NOTES
+  --title "Halo $VERSION" --notes "$MD_ITEMS
 
 Download **Halo-Prayer.dmg**, open it and drag Halo into Applications. Already have Halo 0.2.0 or later? It updates itself."
 put_on_main appcast.xml "Update feed for Halo $VERSION"
@@ -109,4 +155,4 @@ put_on_main appcast.xml "Update feed for Halo $VERSION"
 echo
 echo "Halo $VERSION (build $BUILD) is out: https://github.com/$REPO/releases/tag/v$VERSION"
 echo "Installed copies pick it up within a day, or at once from Check for Updates…"
-echo "This Mac's checkout now differs from main only by those three files: git pull when convenient."
+echo "This Mac's checkout now differs from main only by those four files: git pull when convenient."
