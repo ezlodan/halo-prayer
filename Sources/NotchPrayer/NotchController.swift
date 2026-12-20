@@ -81,14 +81,10 @@ final class NotchState: ObservableObject {
     /// Halo's own menu, where the pointer is.
     var showMenu: (() -> Void)?
 
-    /// Default style: from the horizon down, the open notch fades into Liquid Glass.
+    /// Default style (Frosted Glass): from the horizon down, the open notch fades into frosted glass.
     @Published var glassFade = UserDefaults.standard.object(forKey: "style.glassFade") as? Bool ?? true {
         didSet { UserDefaults.standard.set(glassFade, forKey: "style.glassFade") }
     }
-
-    /// Scenery: always the city on the water. (The city-in-depth option was removed; only the
-    /// welcome intro still raises the city in layers.)
-    let waterfront = true
 
     /// Whose skyline: where you are by default, or one picked in the menu.
     @Published var skyline = UserDefaults.standard.string(forKey: "style.skyline") ?? SkylineChoice.automatic {
@@ -309,7 +305,6 @@ final class NotchController {
     let state = NotchState()
     let pointer = PointerModel()
     let scrub = ScrubModel()
-    let backdrop = GlassBackdrop()
     let niyyah = NiyyahModel()
 
     private var panel: NotchPanel!
@@ -414,7 +409,6 @@ final class NotchController {
             .environmentObject(state)
             .environmentObject(pointer)
             .environmentObject(scrub)
-            .environmentObject(backdrop)
             .environmentObject(niyyah)
         let host = FirstMouseHostingView(rootView: root)
         host.onSecondaryClick = { [weak self] in self?.state.showMenu?() }
@@ -466,7 +460,7 @@ final class NotchController {
     }
 
     /// `--preview-open`: hold the notch open, going through the same path as a real arrival so
-    /// mouse events and the glass backdrop follow.
+    /// mouse events follow.
     func holdOpen() {
         withAnimation(Motion.open) { if niyyah.isShowing { state.isPreviewing = true } else { state.isArrival = true } }
         syncMouseEvents()
@@ -688,7 +682,17 @@ final class NotchController {
     }
 
     /// True while any app shows a menu on screen (menus live at the pop-up menu window level).
+    /// Asked of the window server at most 4 times a second (the poll can run at 60 Hz).
+    private static var menuCheckedAt: TimeInterval = 0
+    private static var menuWasOpen = false
     private static var isMenuOpen: Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - menuCheckedAt < 0.25 { return menuWasOpen }
+        menuCheckedAt = now
+        menuWasOpen = checkMenuOpen()
+        return menuWasOpen
+    }
+    private static func checkMenuOpen() -> Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
                 as? [[String: Any]] else { return false }
         let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
@@ -787,21 +791,7 @@ final class NotchController {
 
     private func syncMouseEvents() {
         panel?.ignoresMouseEvents = !state.isExpanded
-        updateBackdrop()
         scheduleTrim()
     }
 
-    /// The custom refracting glass is off by default: it needs Screen Recording and costs
-    /// ~18% CPU while open. Opt in with `defaults write com.weeklybuild.notchprayer glassBackend refract`.
-    func updateBackdrop() {
-        let refract = UserDefaults.standard.string(forKey: "glassBackend") == "refract"
-        guard state.isExpanded, state.glassFade, refract, let screen = targetScreen() else {
-            backdrop.stop(); return
-        }
-        let size = state.expandedSize
-        let w = size.width + 14 * 2
-        let rect = NSRect(x: screenFrame.midX - w / 2, y: screenFrame.maxY - size.height,
-                          width: w, height: size.height)
-        backdrop.start(rect: rect, screen: screen, flare: 14, bottomRadius: 30)
-    }
 }

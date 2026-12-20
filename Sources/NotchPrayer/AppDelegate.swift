@@ -332,10 +332,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Rows keep the menu open when clicked, so several options can be tried in one go.
         styles.addItem(.sectionHeader(title: "Open Notch Background"))
         styles.addItem(StayOpenMenuRow.item("Frosted Glass", isOn: { n.state.glassFade }, onHover: showOpen) {
-            withAnimation(Motion.standard) { n.state.glassFade = true }; n.updateBackdrop()
+            withAnimation(Motion.standard) { n.state.glassFade = true }
         })
         styles.addItem(StayOpenMenuRow.item("Solid", isOn: { !n.state.glassFade }, onHover: showOpen) {
-            withAnimation(Motion.standard) { n.state.glassFade = false }; n.updateBackdrop()
+            withAnimation(Motion.standard) { n.state.glassFade = false }
         })
 
         styles.addItem(.sectionHeader(title: "Scenery"))

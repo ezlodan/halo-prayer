@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds NotchPrayer.app (release) next to this script and optionally launches it.
+# Builds Halo Prayer.app (release) next to this script and optionally launches it.
 #   ./build.sh          build only
 #   ./build.sh run      build, then (re)launch
 set -euo pipefail

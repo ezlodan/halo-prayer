@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// The scenery under the sun path. By default, the city in depth: a hazy far city, the main
-/// skyline with its landmarks and mosques, and low dark rooftops in front, all on flat
-/// ground. The Waterfront style instead stands the skyline on water:
+/// The scenery under the sun path: the city on the water (the welcome intro alone raises the
+/// city in depth, layer by layer):
 /// today's skyline standing crisp on the waterline, mirrored in calm
 /// water below. The reflection is softened and broken into slowly drifting ripples, lit
 /// windows smear into the water at night, and the sun or moon lays a column of glints across
@@ -387,41 +386,8 @@ struct LitWindows {
     }
 }
 
-/// Generates a skyline of domes, minarets and low houses. Same seed, same skyline.
+/// Mosques, minarets and domes the city skylines and landmarks are built from.
 enum Skyline {
-    static func build(rng: inout SeededRandom, width: CGFloat, ground: CGFloat, lights: inout [CGPoint]) -> Path {
-        var p = Path()
-
-        // Low houses scattered along the hill.
-        var x = CGFloat(rng.range(0, 20))
-        while x < width {
-            if rng.chance(0.55) {
-                let w = CGFloat(rng.range(7, 16)), h = CGFloat(rng.range(4, 10))
-                p.addRect(CGRect(x: x, y: ground - h, width: w, height: h + 2))
-                if rng.chance(0.3) { dome(&p, cx: x + w / 2, base: ground - h, r: w * 0.32) }
-                if rng.chance(0.5) { lights.append(CGPoint(x: x + w * CGFloat(rng.range(0.25, 0.75)), y: ground - h * 0.5)) }
-            }
-            x += CGFloat(rng.range(10, 26))
-        }
-
-        // One or two mosques, kept away from the very edges.
-        let count = rng.chance(0.45) ? 2 : 1
-        var used: [CGFloat] = []
-        for _ in 0..<count {
-            var cx = CGFloat(rng.range(0.14, 0.86)) * width
-            if let other = used.first, abs(other - cx) < 90 { cx = other < width / 2 ? other + 110 : other - 110 }
-            used.append(cx)
-            mosque(&p, cx: cx, ground: ground, scale: CGFloat(rng.range(0.75, 1.15)), rng: &rng, lights: &lights)
-        }
-
-        // Sometimes a lone tower or minaret on its own.
-        if rng.chance(0.5) {
-            let tx = CGFloat(rng.range(0.05, 0.95)) * width
-            minaret(&p, x: tx, ground: ground, height: CGFloat(rng.range(20, 32)), width: 3.2, rng: &rng)
-        }
-        return p
-    }
-
     static func mosque(_ p: inout Path, cx: CGFloat, ground: CGFloat, scale s: CGFloat,
                                rng: inout SeededRandom, lights: inout [CGPoint]) {
         let hallW = CGFloat(rng.range(34, 52)) * s

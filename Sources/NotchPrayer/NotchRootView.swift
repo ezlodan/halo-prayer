@@ -29,8 +29,6 @@ struct NotchRootView: View {
         let shape = NotchShape(topRadius: flare, bottomRadius: radius)
         let glassStyle = state.glassFade && !reduceTransparency && !high
         let glassFade = expanded && glassStyle
-        let _ = GlassDebug.log(expanded: expanded, style: state.glassFade,
-                               reduceTransparency: reduceTransparency, highContrast: high)
         let outer = CGSize(width: size.width + flare * 2, height: size.height)
 
         ZStack(alignment: .top) {
@@ -170,12 +168,9 @@ struct NotchGlow: View {
     }
 }
 
-/// Real system Liquid Glass under the glass-fade style. AppKit's NSGlassEffectView blends
-/// with whatever is behind the window (the desktop, other apps), which SwiftUI's in-window
-/// glass can't do in a transparent panel, so the bottom of the notch is genuinely see-through.
-/// Tinted with the scene's own colour so the skyline carries on into the glass.
+/// The frosted glass under the open notch (the Frosted Glass style), tinted with the scene's
+/// own colour so the skyline carries on into the glass.
 struct GlassNotchBase: View {
-    @EnvironmentObject var backdrop: GlassBackdrop
     @EnvironmentObject var state: NotchState
     let shape: NotchShape
     let tint: RGB
@@ -186,19 +181,12 @@ struct GlassNotchBase: View {
     private var closedBare: Bool { state.closedStyle != .detailed || !state.hasNotch }
 
     var body: some View {
-        if let image = backdrop.image {
+        ZStack {
+            SystemGlass(closed: NotchShape(topRadius: closedBare ? 0 : 7, bottomRadius: closedBare ? 12 : NotchState.closedRadius),
+                        open: NotchShape(topRadius: 14, bottomRadius: NotchState.openRadius),
+                        closedHeight: state.collapsedSize.height, openHeight: state.expandedSize.height,
+                        visible: visible)
             if visible {
-                RefractedGlass(image: image, shape: shape, tint: tint.color,
-                               full: CGSize(width: state.expandedSize.width + 28, height: state.expandedSize.height))
-                    .transition(Motion.reveal)
-            }
-        } else {
-            ZStack {
-                SystemGlass(closed: NotchShape(topRadius: closedBare ? 0 : 7, bottomRadius: closedBare ? 12 : NotchState.closedRadius),
-                            open: NotchShape(topRadius: 14, bottomRadius: NotchState.openRadius),
-                            closedHeight: state.collapsedSize.height, openHeight: state.expandedSize.height,
-                            tint: tint, visible: visible)
-                if visible {
                 // The scene's colour carries on down through the frost, so it never settles
                 // into grey: strongest just under the skyline, still clearly tinted at the rim.
                 LinearGradient(stops: [
@@ -208,53 +196,7 @@ struct GlassNotchBase: View {
                 ], startPoint: .top, endPoint: .bottom)
                 .clipShape(shape)
                 .transition(Motion.reveal)
-                }
             }
-            .allowsHitTesting(false)
-        }
-    }
-}
-
-/// The custom glass: the live, lens-bent view of what's behind the notch (see GlassBackdrop),
-/// with the scene's colour washed in toward the bottom and light catching the rim.
-struct RefractedGlass: View {
-    let image: CGImage
-    let shape: NotchShape
-    let tint: Color
-    /// The fully open notch's size, which is what the capture covers.
-    let full: CGSize
-
-    var body: some View {
-        // Fills whatever size the (animating) notch is, with the capture pinned to the top centre.
-        Color.clear.overlay(alignment: .top) {
-          ZStack(alignment: .top) {
-            Image(decorative: image, scale: CGFloat(image.width) / max(1, full.width))
-                .resizable()
-                .frame(width: full.width, height: full.height)
-            // Frosted glass catches a little light; the clear part below is just tinted.
-            LinearGradient(stops: [
-                .init(color: .white.opacity(0.07), location: 0.45),
-                .init(color: .white.opacity(0.05), location: 0.62),
-                .init(color: .white.opacity(0), location: 0.76),
-            ], startPoint: .top, endPoint: .bottom)
-            .frame(width: full.width, height: full.height)
-            // The scene's colour carries on into the glass, evenly.
-            tint.opacity(0.16)
-                .frame(width: full.width, height: full.height)
-          }
-        }
-        .clipShape(shape)
-        .overlay {
-            // Specular rim along the lower edge, brightest at the bends.
-            shape.stroke(LinearGradient(colors: [.white.opacity(0.05), .white.opacity(0.6), .white.opacity(0.18),
-                                                 .white.opacity(0.6), .white.opacity(0.05)],
-                                        startPoint: .leading, endPoint: .trailing), lineWidth: 1)
-                .mask(LinearGradient(colors: [.clear, .white], startPoint: UnitPoint(x: 0.5, y: 0.45), endPoint: .bottom))
-            // Light gathering inside the thick edge.
-            shape.stroke(.white.opacity(0.22), lineWidth: 5)
-                .blur(radius: 4)
-                .clipShape(shape)
-                .mask(LinearGradient(colors: [.clear, .white], startPoint: UnitPoint(x: 0.5, y: 0.5), endPoint: .bottom))
         }
         .allowsHitTesting(false)
     }
@@ -269,7 +211,6 @@ struct SystemGlass: NSViewRepresentable {
     var open: NotchShape
     var closedHeight: CGFloat
     var openHeight: CGFloat
-    var tint: RGB
     var visible = true
 
     func makeNSView(context: Context) -> GlassHostView {
@@ -287,19 +228,7 @@ struct SystemGlass: NSViewRepresentable {
                 NSAnimationContext.runAnimationGroup { $0.duration = Motion.quickTime; view.animator().alphaValue = 0 }
             }
         }
-        view.outlines = (closed, open, closedHeight, openHeight)
-        view.setTint(NSColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: 0.22))
-    }
-}
-
-/// `--glass-debug`: prints why the glass is or isn't drawn, and what kind of glass it is.
-enum GlassDebug {
-    static let on = CommandLine.arguments.contains("--glass-debug")
-    @MainActor private static var last = ""
-    @MainActor static func log(expanded: Bool, style: Bool, reduceTransparency: Bool, highContrast: Bool) {
-        guard on else { return }
-        let line = "glass: expanded=\(expanded) style=\(style) reduceTransparency=\(reduceTransparency) increaseContrast=\(highContrast)"
-        if line != last { last = line; print(line); fflush(stdout) }
+        view.setOutlines(closed: closed, open: open, closedHeight: closedHeight, openHeight: openHeight)
     }
 }
 
@@ -310,12 +239,19 @@ enum GlassDebug {
 /// the corners identical to the notch's own curves; a plain rounded rect never matched them.
 /// `maskImage` is applied by the window server, unlike a CALayer mask, so the blur still sees
 /// past the window.
-///
-/// `defaults write com.weeklybuild.notchprayer glassBackend liquid` uses Apple's
-/// NSGlassEffectView instead (rounded rect, unmasked, for comparison).
 final class GlassHostView: NSView {
-    var outlines = (closed: NotchShape(topRadius: 0, bottomRadius: 12), open: NotchShape(topRadius: 14, bottomRadius: NotchState.openRadius),
-                    closedHeight: CGFloat(32), openHeight: CGFloat(300)) { didSet { needsLayout = true } }
+    private var outlines = (closed: NotchShape(topRadius: 0, bottomRadius: 12), open: NotchShape(topRadius: 14, bottomRadius: NotchState.openRadius),
+                            closedHeight: CGFloat(32), openHeight: CGFloat(300))
+
+    /// Lays out again only when an outline actually changed, not on every SwiftUI update.
+    func setOutlines(closed: NotchShape, open: NotchShape, closedHeight: CGFloat, openHeight: CGFloat) {
+        let o = outlines
+        guard closed.topRadius != o.closed.topRadius || closed.bottomRadius != o.closed.bottomRadius
+                || open.topRadius != o.open.topRadius || open.bottomRadius != o.open.bottomRadius
+                || closedHeight != o.closedHeight || openHeight != o.openHeight else { return }
+        outlines = (closed, open, closedHeight, openHeight)
+        needsLayout = true
+    }
     /// The outline for the current height: where the frame is between closed and open.
     private var shape: NotchShape {
         let o = outlines
@@ -324,13 +260,12 @@ final class GlassHostView: NSView {
         return NotchShape(topRadius: o.closed.topRadius + (o.open.topRadius - o.closed.topRadius) * t,
                           bottomRadius: o.closed.bottomRadius + (o.open.bottomRadius - o.closed.bottomRadius) * t)
     }
-    /// The strong frost (or Liquid Glass). With the default backend it fades out toward the
-    /// bottom over `light`.
-    private let effect: NSView
+    /// The strong frost. It fades out toward the bottom over `light`.
+    private let effect = GlassHostView.material()
     /// A light blur under the whole outline. Where the strong frost fades out, this is what
     /// shows: two blurs of the same backdrop mixed read as one blur getting gradually weaker,
     /// where fading a single blur out over nothing mixes in the sharp backdrop (a double image).
-    private let light: NSVisualEffectView?
+    private let light = GlassHostView.material()
     private var maskedSize: CGSize = .zero
     private var maskedShape = NotchShape(topRadius: -1, bottomRadius: -1)
 
@@ -338,70 +273,43 @@ final class GlassHostView: NSView {
     /// dissolving into the glass. It is gone by the bottom edge.
     static let fadeStart: CGFloat = 0.46
     /// Blur radius of the light layer, in points (the system's own is about 30).
-    static var lightRadius: Double {
-        let v = UserDefaults.standard.double(forKey: "glass.lightRadius")
-        return v > 0 ? v : 5
+    static let lightRadius = 5.0
+
+    private static func material() -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.blendingMode = .behindWindow
+        v.material = .hudWindow
+        v.state = .active
+        v.appearance = NSAppearance(named: .darkAqua)
+        return v
     }
 
-    private static var liquid: Bool { UserDefaults.standard.string(forKey: "glassBackend") == "liquid" }
-
     override init(frame: NSRect) {
-        if #available(macOS 26.0, *), Self.liquid {
-            let glass = NSGlassEffectView()
-            glass.style = .regular
-            effect = glass
-            light = nil
-        } else {
-            let v = NSVisualEffectView()
-            v.blendingMode = .behindWindow
-            v.material = .hudWindow
-            v.state = .active
-            v.appearance = NSAppearance(named: .darkAqua)
-            effect = v
-            let l = NSVisualEffectView()
-            l.blendingMode = .behindWindow
-            l.material = .hudWindow
-            l.state = .active
-            l.appearance = NSAppearance(named: .darkAqua)
-            light = l
-        }
         super.init(frame: frame)
-        if let light { addSubview(light) }
+        addSubview(light)
         addSubview(effect)
-        if GlassDebug.on { print("glass view: \(type(of: effect))"); fflush(stdout) }
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     override var isOpaque: Bool { false }
 
-    func setTint(_ color: NSColor) {
-        if #available(macOS 26.0, *), let glass = effect as? NSGlassEffectView {
-            glass.tintColor = color
-        }
-    }
-
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        lightened = false
         needsLayout = true
     }
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        lightened = false
         needsLayout = true
     }
 
     override func layout() {
         super.layout()
-        if #available(macOS 26.0, *), let glass = effect as? NSGlassEffectView {
-            let t = shape.topRadius
-            glass.frame = NSRect(x: t, y: 0, width: max(0, bounds.width - t * 2), height: bounds.height)
-            glass.cornerRadius = shape.bottomRadius
-        } else if let v = effect as? NSVisualEffectView {
+        do {
+            let v = effect
             v.frame = bounds
-            light?.frame = bounds
+            light.frame = bounds
             // Rebuilt only when the size or outline changes (during the open animation).
             if bounds.size != maskedSize || shape.topRadius != maskedShape.topRadius
                 || shape.bottomRadius != maskedShape.bottomRadius {
@@ -410,7 +318,7 @@ final class GlassHostView: NSView {
                 let fade = Self.fadeStart * outlines.openHeight
                 let ok = size.width > 0 && size.height > 0
                 // The light layer: the whole outline.
-                light?.maskImage = ok ? NSImage(size: size, flipped: true) { rect in
+                light.maskImage = ok ? NSImage(size: size, flipped: true) { rect in
                     guard let cg = NSGraphicsContext.current?.cgContext else { return false }
                     cg.addPath(s.path(in: rect).cgPath); cg.setFillColor(.black); cg.fillPath()
                     return true
@@ -432,21 +340,13 @@ final class GlassHostView: NSView {
             }
             lighten()
         }
-        if GlassDebug.on {
-            print("glass frame: \(effect.frame.integral) in \(bounds.size)"); fflush(stdout)
-        }
     }
 
     // MARK: Light blur
 
-    private var lightened = false
-
     /// How much of the material's own dark tint the light layer keeps (the scene tint on top
     /// still carries the colour down).
-    static var lightTint: Float {
-        let v = UserDefaults.standard.float(forKey: "glass.lightTint")
-        return v > 0 ? v : 0.4
-    }
+    static let lightTint: Float = 0.4
 
     /// Turns the light layer's blur down. NSVisualEffectView has no public radius, so this
     /// reaches the backdrop layer it draws with, lowers its blur filter's radius, neutralises
@@ -455,24 +355,23 @@ final class GlassHostView: NSView {
     /// layers. If the layer or filter isn't there (a future macOS), falls back to the least
     /// frosted public material.
     private func lighten() {
-        guard let light, window != nil, let root = light.layer else { return }
+        guard window != nil, let root = light.layer else { return }
         guard let backdrop = Self.find(in: root, where: { NSStringFromClass(type(of: $0)).contains("Backdrop") }) else {
-            if GlassDebug.on && !lightened { print("glass light: no backdrop layer"); Self.dump(root); fflush(stdout) }
             fallBack()
             return
         }
-        var touchedBlur = false, changed = false
+        var touchedBlur = false
         for f in (backdrop.filters ?? []) {
             guard let filter = f as? NSObject, let name = filter.value(forKey: "name") as? String else { continue }
             let kind = name.lowercased()
             if kind.contains("blur") {
                 touchedBlur = true
                 if (filter.value(forKey: "inputRadius") as? NSNumber)?.doubleValue != Self.lightRadius {
-                    backdrop.setValue(Self.lightRadius, forKeyPath: "filters.\(name).inputRadius"); changed = true
+                    backdrop.setValue(Self.lightRadius, forKeyPath: "filters.\(name).inputRadius")
                 }
             } else if kind.contains("saturate") {
                 if (filter.value(forKey: "inputAmount") as? NSNumber)?.doubleValue != 1 {
-                    backdrop.setValue(1.0, forKeyPath: "filters.\(name).inputAmount"); changed = true
+                    backdrop.setValue(1.0, forKeyPath: "filters.\(name).inputAmount")
                 }
             }
         }
@@ -480,20 +379,14 @@ final class GlassHostView: NSView {
         for layer in backdrop.superlayer?.sublayers ?? [] where layer !== backdrop
             && type(of: layer) == CALayer.self && layer.backgroundColor != nil
             && layer.compositingFilter == nil && layer.opacity != Self.lightTint {
-            layer.opacity = Self.lightTint; changed = true
+            layer.opacity = Self.lightTint
         }
-        if GlassDebug.on && (changed || !lightened) {
-            print("glass light: \(touchedBlur ? "radius \(Self.lightRadius) applied" : "no blur filter") changed=\(changed)")
-            Self.dump(root); fflush(stdout)
-        }
-        lightened = true
         if !touchedBlur { fallBack() }
     }
 
     private func fallBack() {
-        guard let light, light.material != .underWindowBackground else { return }
+        guard light.material != .underWindowBackground else { return }
         light.material = .underWindowBackground
-        if GlassDebug.on { print("glass light: fallback material .underWindowBackground"); fflush(stdout) }
     }
 
     private static func find(in layer: CALayer, where match: (CALayer) -> Bool) -> CALayer? {
@@ -502,21 +395,6 @@ final class GlassHostView: NSView {
         return nil
     }
 
-    private static func describe(_ layer: CALayer) -> String {
-        (layer.filters ?? []).compactMap { f -> String? in
-            guard let o = f as? NSObject else { return nil }
-            let name = (o.value(forKey: "name") as? String) ?? "?"
-            let r = (o.value(forKey: "inputRadius") as? NSNumber).map { " r=\($0)" } ?? ""
-            return name + r
-        }.joined(separator: ",")
-    }
-
-    private static func dump(_ layer: CALayer, depth: Int = 0) {
-        let bg = layer.backgroundColor.map { "\(NSColor(cgColor: $0) ?? .clear)" } ?? "nil"
-        print(String(repeating: "  ", count: depth) + NSStringFromClass(type(of: layer)) + " " + describe(layer)
-              + " opacity=\(layer.opacity) bg=\(bg) comp=\(String(describing: layer.compositingFilter)) hidden=\(layer.isHidden)")
-        for sub in layer.sublayers ?? [] { dump(sub, depth: depth + 1) }
-    }
 }
 
 // MARK: - Hover driven by the controller's pointer polling
