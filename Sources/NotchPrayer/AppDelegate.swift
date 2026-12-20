@@ -2,12 +2,18 @@ import AppKit
 import SwiftUI
 import ServiceManagement
 import Sparkle
+import Combine
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let store = PrayerStore()
     private var notch: NotchController!
     private var statusItem: NSStatusItem!
+    /// An empty, invisible menu bar item as wide as Detailed's right wing. Status items line up
+    /// from the notch outwards, so this keeps everyone else's icons clear of the wing instead of
+    /// hidden under it. Only there while Detailed is showing on a Mac with a notch.
+    private var spacer: NSStatusItem?
+    private var styleWatch: AnyCancellable?
     private let reminders = Reminders()
     private let onboarding = OnboardingWindow()
     private let widget = WidgetBridge()
@@ -22,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         notch = NotchController(store: store)
         notch.show()
         notch.state.showLocationMenu = { [weak self] in self?.popLocationMenu() }
+        notch.state.showMenu = { [weak self] in self?.openMenuAtPointer() }
         let firstRun = OnboardingWindow.needed
         notch.niyyah.restore()
         // `--niyyah <seconds in> <length> <text>`: one under way; `--niyyah-side`: its set-up.
@@ -103,7 +110,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
-    @objc private func screensChanged() { notch.reposition() }
+    @objc private func screensChanged() { notch.reposition(); updateSpacer() }
+
+    private func updateSpacer() {
+        let needed = notch.state.closedStyle == .detailed && notch.state.hasNotch
+        if needed, spacer == nil {
+            let item = NSStatusBar.system.statusItem(withLength: NotchState.wing + 4)
+            item.button?.isEnabled = false
+            item.button?.setAccessibilityElement(false)
+            spacer = item
+        } else if !needed, let item = spacer {
+            NSStatusBar.system.removeStatusItem(item)
+            spacer = nil
+        }
+    }
 
     // MARK: Menu bar item (settings live here so the notch stays clean)
 
@@ -115,6 +135,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.action = #selector(openMenu)
         statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         for p in [placement, stylePreview, regionPreview] { p.notch = notch }
+        // Made after Halo's own icon, so it sits nearest the notch, between the wing and the icons.
+        updateSpacer()
+        styleWatch = Publishers.CombineLatest(notch.state.$closedStyle, notch.state.$hasNotch)
+            .receive(on: RunLoop.main).sink { [weak self] _ in self?.updateSpacer() }
+    }
+
+    /// From a right-click on the open notch: the same menu, where the pointer is.
+    private func openMenuAtPointer() {
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
     private let menu = NSMenu()

@@ -71,6 +71,8 @@ final class NotchState: ObservableObject {
 
     /// Set by the app delegate: pops the location menu at the pointer.
     var showLocationMenu: (() -> Void)?
+    /// Halo's own menu, where the pointer is.
+    var showMenu: (() -> Void)?
 
     /// Default style: from the horizon down, the open notch fades into Liquid Glass.
     @Published var glassFade = UserDefaults.standard.object(forKey: "style.glassFade") as? Bool ?? true {
@@ -275,8 +277,16 @@ final class NotchPanel: NSPanel {
 }
 
 /// Lets clicks land on the first try even though the panel never becomes key.
+/// A right-click (or Control-click) anywhere on the open notch brings up Halo's menu, Quit included.
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    var onSecondaryClick: (() -> Void)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func rightMouseDown(with event: NSEvent) {
+        if let onSecondaryClick { onSecondaryClick() } else { super.rightMouseDown(with: event) }
+    }
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control), let onSecondaryClick { onSecondaryClick() } else { super.mouseDown(with: event) }
+    }
 }
 
 @MainActor
@@ -395,6 +405,7 @@ final class NotchController {
             .environmentObject(backdrop)
             .environmentObject(niyyah)
         let host = FirstMouseHostingView(rootView: root)
+        host.onSecondaryClick = { [weak self] in self?.state.showMenu?() }
         host.frame = NSRect(origin: .zero, size: Self.canvas)
         panel.contentView = host
     }
