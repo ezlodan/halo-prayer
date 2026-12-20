@@ -14,7 +14,7 @@ struct NotchRootView: View {
         let bare = state.isBare && !expanded
         let size = expanded ? state.expandedSize : state.collapsedSize
         let flare: CGFloat = expanded ? 14 : (bare ? 0 : 7)
-        let radius: CGFloat = expanded ? 30 : (bare ? 12 : NotchState.closedRadius)
+        let radius: CGFloat = expanded ? NotchState.openRadius : (bare ? 12 : NotchState.closedRadius)
         let high = contrast == .increased
         // While scrubbing, the whole notch takes on the colours of the moment under the cursor.
         // Outside a scrub the colours step once a minute, not every second: a colour change
@@ -186,7 +186,7 @@ struct GlassNotchBase: View {
         } else {
             ZStack {
                 SystemGlass(closed: NotchShape(topRadius: state.isBare ? 0 : 7, bottomRadius: state.isBare ? 12 : NotchState.closedRadius),
-                            open: NotchShape(topRadius: 14, bottomRadius: 30),
+                            open: NotchShape(topRadius: 14, bottomRadius: NotchState.openRadius),
                             closedHeight: state.collapsedSize.height, openHeight: state.expandedSize.height,
                             tint: tint, visible: visible)
                 if visible {
@@ -305,7 +305,7 @@ enum GlassDebug {
 /// `defaults write com.weeklybuild.notchprayer glassBackend liquid` uses Apple's
 /// NSGlassEffectView instead (rounded rect, unmasked, for comparison).
 final class GlassHostView: NSView {
-    var outlines = (closed: NotchShape(topRadius: 0, bottomRadius: 12), open: NotchShape(topRadius: 14, bottomRadius: 30),
+    var outlines = (closed: NotchShape(topRadius: 0, bottomRadius: 12), open: NotchShape(topRadius: 14, bottomRadius: NotchState.openRadius),
                     closedHeight: CGFloat(32), openHeight: CGFloat(300)) { didSet { needsLayout = true } }
     /// The outline for the current height: where the frame is between closed and open.
     private var shape: NotchShape {

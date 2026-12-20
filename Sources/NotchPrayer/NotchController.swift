@@ -51,6 +51,13 @@ final class NotchState: ObservableObject {
     static let chin: CGFloat = 5
     /// Bottom corner radius of the closed (detailed) shape, in step with the slim chin.
     static let closedRadius: CGFloat = 9.5
+    /// Open: the bottom corner radius, the same as a macOS window's. Everything inside that
+    /// sits near those corners is concentric with them: inner radius = outer radius - inset.
+    static let openRadius: CGFloat = 26
+    /// Open: the gap between the cards and the outline, the same at the sides and the bottom.
+    static let openInset: CGFloat = 12
+    /// Open: the corner radius of the cards (prayer times, Niyyah).
+    static let cardRadius: CGFloat = openRadius - openInset
     /// The name and countdown sit this far below the menu-bar band's centre, so they look
     /// centred in the whole black shape (notch + chin).
     static let textDrop: CGFloat = 1
@@ -66,7 +73,7 @@ final class NotchState: ObservableObject {
     }
 
     var expandedSize: CGSize {
-        CGSize(width: max(408, notchSize.width + Self.openWing * 2 + 20), height: notchSize.height + 216)
+        CGSize(width: max(408, notchSize.width + Self.openWing * 2 + 20), height: notchSize.height + 221)
     }
 
     /// Set by the app delegate: pops the location menu at the pointer.

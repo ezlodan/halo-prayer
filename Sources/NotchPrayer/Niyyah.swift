@@ -384,8 +384,8 @@ struct NiyyahView: View {
                 if niyyah.finished != nil { endCards } else { HoldCard() }
             }
             .transition(.opacity)
-            .frame(height: 57)
-            .padding(.horizontal, 12)
+            .frame(height: ExpandedView.cards)
+            .padding(.horizontal, NotchState.openInset)
             .padding(.top, 8)
         }
     }
@@ -468,7 +468,7 @@ private struct EndButton: View {
 private struct NiyyahCard: View {
     var lit = false
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous), amber = Palette.niyyah.accentColor
+        let shape = RoundedRectangle(cornerRadius: NotchState.cardRadius, style: .continuous), amber = Palette.niyyah.accentColor
         ZStack {
             shape.fill(.black.opacity(0.22))
             GlassSurface(shape: shape, tint: lit ? amber : nil)
@@ -524,7 +524,7 @@ private struct HoldCard: View {
                     let time = tl.date.timeIntervalSinceReferenceDate
                     Canvas { ctx, size in Molten.draw(&ctx, size, level: niyyah.level, time: time) }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: NotchState.cardRadius, style: .continuous))
             }
             label(isRunning, .white)
                 .shadow(color: Color(hex: 0x6A2204).opacity(0.35), radius: 2.5)
