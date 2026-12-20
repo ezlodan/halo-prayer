@@ -692,6 +692,8 @@ final class NotchController {
         // A fullscreen app is in front: the notch is away, so the pointer at the top of the
         // screen (reaching for that app's menu bar) mustn't open it or tap the trackpad.
         guard isOnScreen else {
+            wingsBackAt = nil
+            if state.wingsAside { state.wingsAside = false }
             openWork?.cancel(); openWork = nil
             closeWork?.cancel(); closeWork = nil
             if state.isHovering {

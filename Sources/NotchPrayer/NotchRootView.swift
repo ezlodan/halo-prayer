@@ -112,9 +112,13 @@ struct NotchRootView: View {
                 } else if !expanded {
                     switch state.closedStyle {
                     case .detailed:
-                        // Stepped aside for the menu bar: only the line around the notch stays.
-                        if state.wingsAside { MinimalCollapsedView(palette: palette).transition(Motion.collapsedLayer) }
-                        else { CollapsedView(palette: palette).transition(Motion.collapsedLayer) }
+                        // Stepped aside for the menu bar: the wings fade and the black shrinks to
+                        // the hardware notch. Faded, never swapped for another view, so nothing
+                        // can be left behind mid-transition.
+                        CollapsedView(palette: palette)
+                            .opacity(state.wingsAside ? 0 : 1)
+                            .animation(Motion.quick, value: state.wingsAside)
+                            .transition(Motion.collapsedLayer)
                     case .minimal: MinimalCollapsedView(palette: palette).transition(Motion.collapsedLayer)
                     case .tiny: TinyCollapsedView(palette: palette).transition(Motion.collapsedLayer)
                     }
