@@ -12,15 +12,17 @@ settings:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_IDENTITY: Apple Development
-    MARKETING_VERSION: 0.2.0
-    CURRENT_PROJECT_VERSION: 3
+    MARKETING_VERSION: 0.2.1
+    CURRENT_PROJECT_VERSION: 4
     HALO_APP_GROUP: $(DEVELOPMENT_TEAM).com.weeklybuild.halo
 targets:
   Halo:
     type: application
     platform: macOS
-    sources: [Sources/NotchPrayer, Sources/Shared, { path: Support/AppIcon.icns, buildPhase: resources }]
+    sources: [Sources/NotchPrayer, Sources/Shared, Sources/HaloCatch, { path: Support/AppIcon.icns, buildPhase: resources }]
     settings:
+      # The Objective-C exception catcher (a module of its own in the Swift package build).
+      SWIFT_OBJC_BRIDGING_HEADER: Sources/HaloCatch/include/HaloCatch.h
       PRODUCT_BUNDLE_IDENTIFIER: com.weeklybuild.notchprayer
       PRODUCT_NAME: Halo Prayer
       PRODUCT_MODULE_NAME: NotchPrayer

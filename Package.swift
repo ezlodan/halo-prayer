@@ -9,9 +9,12 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.6.0")
     ],
     targets: [
+        // Turns an Objective-C exception (which Swift can't catch) into a failed call.
+        .target(name: "HaloCatch", path: "Sources/HaloCatch", publicHeadersPath: "include"),
         .executableTarget(
             name: "NotchPrayer",
-            dependencies: [.product(name: "Adhan", package: "adhan-swift"),
+            dependencies: ["HaloCatch",
+                           .product(name: "Adhan", package: "adhan-swift"),
                            .product(name: "Sparkle", package: "Sparkle")],
             path: "Sources",
             sources: ["NotchPrayer", "Shared"],
