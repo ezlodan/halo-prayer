@@ -89,7 +89,7 @@ struct HaloIcon: View {
                 // cropped to the downtown around Willis and the Hancock so it reads at Dock size.
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    Landscape(palette: palette, seed: daySeed, horizon: 62, city: chicago)
+                    Landscape(palette: palette, seed: daySeed, horizon: 62, city: chicago, inDepth: true)
                         .frame(width: notchWidth + 40, height: 62 + 22)
                         .offset(x: (notchWidth + 40) / 2 - cropCentre)
                         .frame(width: cropWidth, height: 84)

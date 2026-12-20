@@ -6,7 +6,6 @@ import SwiftUI
 struct GlassSurface<S: InsettableShape>: View {
     let shape: S
     var tint: Color? = nil
-    var interactive = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -19,7 +18,7 @@ struct GlassSurface<S: InsettableShape>: View {
         } else if #available(macOS 26.0, *) {
             let glass = Glass.regular.tint(tint?.opacity(0.35))
             Color.clear
-                .glassEffect(interactive ? glass.interactive() : glass, in: shape)
+                .glassEffect(glass, in: shape)
         } else {
             shape
                 .fill(.ultraThinMaterial)
@@ -33,6 +32,5 @@ struct GlassSurface<S: InsettableShape>: View {
 
 struct GlassCapsule: View {
     var tint: Color? = nil
-    var interactive = false
-    var body: some View { GlassSurface(shape: Capsule(), tint: tint, interactive: interactive) }
+    var body: some View { GlassSurface(shape: Capsule(), tint: tint) }
 }

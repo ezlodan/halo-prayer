@@ -38,8 +38,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = args.firstIndex(of: "--niyyah"), i + 3 < args.count, let a = Double(args[i + 1]), let b = Double(args[i + 2]) {
             notch.niyyah.preview(elapsed: a, length: b, text: args[i + 3])
         }
-        // `--toggle-ramadan`: the same as its menu item.
-        if args.contains("--toggle-ramadan") { DispatchQueue.main.async { self.toggleRamadan() } }
         if args.contains("--niyyah-side") { notch.niyyah.isShowing = true }
         if let i = args.firstIndex(of: "--niyyah-minutes"), i + 1 < args.count, let m = Int(args[i + 1]) { notch.niyyah.preset(minutes: m) }
         // `--niyyah-type`: puts the cursor in the intention field for half a second.
@@ -80,18 +78,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        // `--run-setup`: choose Run Setup Again from the menu, for checking the opening's log.
-        if CommandLine.arguments.contains("--run-setup") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    let menu = self.menu
-                    self.menuNeedsUpdate(menu)
-                    guard let i = menu.items.firstIndex(where: { $0.action == #selector(self.showWelcome) }) else { return }
-                    menu.performActionForItem(at: i)
-                }
-            }
-        }
         // `--menu-test <item> [<item>]`: opens the menu and walks into those submenus with the
         // arrow keys, then prints where every window is. For checking nothing covers the notch.
         if let i = CommandLine.arguments.firstIndex(of: "--menu-test") {

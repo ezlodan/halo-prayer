@@ -16,7 +16,9 @@ struct Landscape: View {
     /// The sun's (or moon's) x in this view, and whether it is above the horizon.
     var orbX: CGFloat? = nil
     var orbAbove = true
-    var waterfront = false
+    /// The welcome intro's city in depth (far haze, skyline, near roofs, raised layer by layer)
+    /// in place of the city on the water everyone else sees.
+    var inDepth = false
     /// The welcome intro raises the three city layers from below the horizon, each with its
     /// own offset (pt, downwards) and opacity. Settled is all zero and fully opaque.
     var rise: LayerRise = .settled
@@ -34,10 +36,12 @@ struct Landscape: View {
 
     var body: some View {
         Group {
-            if waterfront && still {
+            if !inDepth && still {
                 Canvas { ctx, size in draw(&ctx, size: size, time: 0) }
-            } else if waterfront {
-                TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { tl in
+            } else if !inDepth {
+                // 15 fps, the same clock as the stars: the ripples and glints move a fraction of a
+                // point a frame, and every frame is also the window server recompositing the glass.
+                TimelineView(.animation(minimumInterval: 1.0 / 15.0)) { tl in
                     let time = tl.date.timeIntervalSinceReferenceDate
                     Canvas { ctx, size in
                         draw(&ctx, size: size, time: time)
@@ -288,9 +292,7 @@ struct Landscape: View {
 
         // Reflection: the skyline flipped about the waterline and slightly squashed, then cut
         // into thin horizontal ripples that drift sideways.
-        let flip = CGAffineTransform(translationX: 0, y: water)
-            .scaledBy(x: 1, y: -0.72)
-            .translatedBy(x: 0, y: -water)
+        let flip = SkylineCache.flip(about: water)
         ctx.drawLayer { layer in
             var ripples = Path()
             var y = water + 0.6
@@ -306,7 +308,7 @@ struct Landscape: View {
             layer.clip(to: ripples)
             layer.addFilter(.blur(radius: 0.5))
             layer.opacity = 0.55
-            layer.fill(skyline.path.applying(flip), with: .color(building.mix(surface, 0.25).color))
+            layer.fill(layers.reflection, with: .color(building.mix(surface, 0.25).color))
             if night > 0 {
                 // Each window becomes a short vertical smear of light.
                 var smears = Path()
@@ -476,7 +478,16 @@ enum Skyline {
 /// Skylines are generated once per day/city/width and reused; the scene redraws often
 /// (scrubbing changes the colours every frame) but the shapes never change within a day.
 enum SkylineCache {
-    struct Layers { let hills, closeHills: Path; let snow: [(Path, CGFloat)]; let far, mid, near: SkylineDrawing }
+    struct Layers {
+        let hills, closeHills: Path; let snow: [(Path, CGFloat)]; let far, mid, near: SkylineDrawing
+        /// The main skyline mirrored in the water, worked out once instead of every frame.
+        let reflection: Path
+    }
+
+    /// The reflection: flipped about the waterline and slightly squashed.
+    static func flip(about water: CGFloat) -> CGAffineTransform {
+        CGAffineTransform(translationX: 0, y: water).scaledBy(x: 1, y: -0.72).translatedBy(x: 0, y: -water)
+    }
     private static let lock = NSLock()
     nonisolated(unsafe) private static var store: [String: Layers] = [:]
 
@@ -492,11 +503,13 @@ enum SkylineCache {
         var nearRng = SeededRandom(seed: seed &+ 4242)
         let mid = CitySkyline.build(city: city, rng: &rng, width: w, ground: g)
         let ranges = CitySkyline.mountains(city: city, width: w, ground: g)
+        let flatMid = flat(mid)
         let layers = Layers(hills: flat(ranges.far), closeHills: flat(ranges.close),
                             snow: ranges.snow.map { (flat($0.0), $0.1) },
                             far: flat(CitySkyline.backdrop(city: city, rng: &farRng, width: w, ground: g - 2)),
-                            mid: flat(mid),
-                            near: flat(CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9, water: mid.water)))
+                            mid: flatMid,
+                            near: flat(CitySkyline.foreground(city: city, rng: &nearRng, width: w, ground: g + 9, water: mid.water)),
+                            reflection: flatMid.path.applying(flip(about: g)))
         if store.count > 8 { store.removeAll() }
         store[key] = layers
         return layers

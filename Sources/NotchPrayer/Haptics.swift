@@ -206,18 +206,12 @@ enum Haptics {
 enum IntroHaptics {
     private static let queue = DispatchQueue(label: "intro.haptics", qos: .userInteractive)
 
-    /// Set by `--haptic-test` to print what fires, and at what system uptime.
-    static var log: (@Sendable (TimeInterval, String) -> Void)?
-
     /// Short and crisp, about 30% under the strongest the trackpad makes (strength 2 is clamped
     /// to amplitude 70; 1 plays 48). Fires off the main thread, so drawing can't delay it.
     static func click(_ n: Int) {
-        let log = log
         queue.async {
-            let at = ProcessInfo.processInfo.systemUptime
             let fired = TrackpadActuator.shared.fire(6, strength: 0.45, length: 1)
             HapticLog.note("intro click \(n)", fired ? "id 6, strength 0.45" : "public API fallback")
-            log?(at, "click \(n)")
             guard !fired else { return }
             DispatchQueue.main.async {
                 NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)

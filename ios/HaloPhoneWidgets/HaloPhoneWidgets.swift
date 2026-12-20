@@ -205,7 +205,6 @@ struct NextPrayerEntry: TimelineEntry {
         let window: PrayerWindow
         let place: String
         let city: City?
-        let waterfront: Bool
         let times: [Slot]
         let zone: TimeZone
     }
@@ -236,7 +235,7 @@ struct NextPrayerProvider: TimelineProvider {
         guard let s = loadSettings(), let today = s.schedule(for: date) else { return NextPrayerEntry(date: date, info: nil) }
         return NextPrayerEntry(date: date, info: .init(
             palette: Palette.at(date, schedule: today), window: today.window(at: date),
-            place: s.place, city: SkylineChoice.city(s.skyline, here: City.near(latitude: s.latitude, longitude: s.longitude)), waterfront: s.waterfront,
+            place: s.place, city: SkylineChoice.city(s.skyline, here: City.near(latitude: s.latitude, longitude: s.longitude)),
             times: PrayerKind.allCases.map { NextPrayerEntry.Slot(kind: $0, time: today[$0]) }, zone: s.zone))
     }
 }
@@ -378,7 +377,7 @@ struct NextPrayerView: View {
             let rise: CGFloat = 60
             ZStack(alignment: .topLeading) {
                 SkyBackground(palette: i.palette, notchHeight: 0, reduceTransparency: false, highContrast: false, still: true)
-                Landscape(palette: i.palette, seed: 1, horizon: rise, city: i.city, waterfront: i.waterfront, still: true)
+                Landscape(palette: i.palette, seed: 1, horizon: rise, city: i.city, still: true)
                     .frame(width: g.size.width + 40, height: g.size.height - y + rise)
                     .offset(x: -20, y: y - rise)
                 LinearGradient(colors: [.clear, .black.opacity(0.3)], startPoint: .center, endPoint: .bottom)

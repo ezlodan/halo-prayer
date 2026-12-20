@@ -509,7 +509,7 @@ struct UpdateView: View {
         return ZStack(alignment: .bottom) {
             SkyBackground(palette: p, notchHeight: 0, reduceTransparency: reduceTransparency,
                           highContrast: contrast == .increased)
-            Landscape(palette: p, seed: 20807, horizon: 64, city: city, waterfront: true, still: true)
+            Landscape(palette: p, seed: 20807, horizon: 64, city: city, still: true)
                 .frame(width: Self.width + 40, height: 86)
                 .offset(x: -20, y: 10)
         }

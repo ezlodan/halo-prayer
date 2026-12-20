@@ -77,15 +77,18 @@ struct ExpandedView: View {
         let heat = showsNiyyah ? niyyah.heat : 0
         return ZStack(alignment: .top) {
             // Light spreading up the sky from behind the city.
-            RadialGradient(colors: [Color(hex: 0xFFC068), Color(hex: 0xFF7A22).opacity(0.55), Color(hex: 0xD04A14).opacity(0.22), .clear],
-                           center: .center, startRadius: 0, endRadius: 210)
-                .frame(width: 440, height: 440)
-                .scaleEffect(x: 1.15, y: 0.5 + 0.25 * heat)
-                .offset(y: size.height * SunPath.horizonRatio - 220)
-                .opacity(heat)
-                .blendMode(.plusLighter)
-                .frame(width: size.width, height: size.height, alignment: .top)
-                .allowsHitTesting(false)
+            // Only there while it shows: at zero it would still be blended every frame.
+            if heat > 0.001 {
+                RadialGradient(colors: [Color(hex: 0xFFC068), Color(hex: 0xFF7A22).opacity(0.55), Color(hex: 0xD04A14).opacity(0.22), .clear],
+                               center: .center, startRadius: 0, endRadius: 210)
+                    .frame(width: 440, height: 440)
+                    .scaleEffect(x: 1.15, y: 0.5 + 0.25 * heat)
+                    .offset(y: size.height * SunPath.horizonRatio - 220)
+                    .opacity(heat)
+                    .blendMode(.plusLighter)
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .allowsHitTesting(false)
+            }
             SceneGround(palette: prayerPalette, schedule: today, size: size,
                         orbX: showsNiyyah ? NiyyahArc.point(niyyah.sun(at: store.now), size).x : sun.x,
                         orbAbove: showsNiyyah || sun.y < path.horizonY,

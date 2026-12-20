@@ -78,7 +78,7 @@ final class NiyyahModel: ObservableObject {
     // MARK: Running
 
     private let defaults = UserDefaults.standard
-    private static var key: String { UserDefaults.standard.string(forKey: "niyyah.store") ?? "niyyah.session" }
+    private static let key = "niyyah.session"
 
     /// Picks up the one that was running when Halo last quit.
     func restore() {
