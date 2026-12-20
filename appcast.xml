@@ -3,6 +3,25 @@
     <channel>
         <title>Halo Prayer</title>
         <item>
+            <title>0.2.3</title>
+            <pubDate>Sun, 20 Dec 2026 12:43:17 -0600</pubDate>
+            <sparkle:version>6</sparkle:version>
+            <sparkle:shortVersionString>0.2.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<style>body{font:13px -apple-system,sans-serif;line-height:1.45}ul{padding-left:1.1em}li{margin:0 0 .5em}b{font-weight:600}</style>
+<h3>What's new in Halo 0.2.3</h3>
+<ul>
+  <li><b>Original corners</b> The open notch has its rounder corners and softer cards back.</li>
+  <li><b>Lighter on your Mac</b> With the notch open, Halo uses about half the CPU it did, and looks exactly the same.</li>
+  <li><b>Updates right away</b> Halo looks for a new version every time it opens, and every few hours after that.</li>
+  <li><b>Tidier inside</b> Old experiments and unused code are gone, and What's New reads more clearly.</li>
+  <li><b>Fixes from 0.2.2</b> No late alerts for prayers that passed while your Mac slept, location retries when the network isn't up yet and never overrides a city you picked, copy and paste work in text fields, and Hide no longer hides the notch.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.3/Halo-Prayer-0.2.3.zip" length="3281007" type="application/octet-stream" sparkle:edSignature="SP9aGHH0FCmTsL167jF5nj+RMcDYsAmhcUdE0ejeHoj5yE7amuSuowXOvM7HlY3j8+s3RPONT2yxPxxi7EK8Cw=="/>
+        </item>
+        <item>
             <title>0.2.2</title>
             <pubDate>Sun, 20 Dec 2026 12:16:20 -0600</pubDate>
             <sparkle:version>5</sparkle:version>
@@ -34,15 +53,6 @@
 <p>Fixes Halo quitting on its own when a reminder sound played as the Mac went to sleep.</p>
 ]]></description>
             <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.1/Halo-Prayer-0.2.1.zip" length="3234508" type="application/octet-stream" sparkle:edSignature="PwjZvF/jQjSNWjY8bc9nkTdcAwbjEN304c1JyWqzw+O8kXHXvr3FV615e4cMAHGz+1nWTNPXlrx6WstYPsMlCw=="/>
-        </item>
-        <item>
-            <title>0.2.0</title>
-            <pubDate>Sat, 19 Dec 2026 12:16:19 -0600</pubDate>
-            <sparkle:version>3</sparkle:version>
-            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.0/Halo-Prayer-0.2.0.zip" length="3230580" type="application/octet-stream" sparkle:edSignature="QIfJOQFaKGUfZsW4z5OgZ9+WlSq0RO3XNOZStin9yJVi/40IVSONWY6cGe8dfQbAnX3OaXx01b9V8Mv5DHnPBQ=="/>
         </item>
     </channel>
 </rss>
