@@ -6,9 +6,8 @@
      have a path bar or a taller title bar. Finder draws the two icons and their names on top:
      Halo at (170, 184), Applications at (490, 184), 128 pt, names around y 262.
 
-     Finder picks the names' colour itself: black on macOS 27, even in Dark Mode, but not promised
-     on every version. So the sky behind them sits at the one brightness (luminance about 0.18)
-     where black and white both read. -->
+     Finder writes the names in black over a picture (seen on macOS 27, even in Dark Mode), so the
+     brightest part of the sunset sits behind them, y 245 to 280: about 11 to 1 contrast. -->
 <meta charset="utf-8">
 <style>html,body{margin:0;background:#000}canvas{display:block;width:660px;height:480px}</style>
 <canvas id="c"></canvas>
@@ -25,7 +24,7 @@ function draw(city, scale) {
   const grad = (x0, y0, x1, y1, stops) => { const g = c.createLinearGradient(x0, y0, x1, y1); for (const [o, k] of stops) g.addColorStop(o, k); return g }
 
   // Sky: night overhead (Theme.swift's Maghrib), the last light on the water.
-  c.fillStyle = grad(0, 0, 0, WATER, [[0, '#1D1233'], [.2, '#35193F'], [.42, '#66304A'], [.6, '#97473F'], [.73, '#B65C40'], [.83, '#C96C46'], [1, '#EFA06C']])
+  c.fillStyle = grad(0, 0, 0, WATER, [[0, '#1D1233'], [.2, '#35193F'], [.38, '#66304A'], [.52, '#A04C42'], [.62, '#D9804F'], [.7, '#F2A870'], [.8, '#F9BC86'], [1, '#FFD9A8']])
   c.fillRect(0, 0, W, WATER)
 
   // Stars, only where it is dark enough for them, and never behind the headline.
@@ -40,14 +39,14 @@ function draw(city, scale) {
   // The city, as the notch draws it, and its reflection broken into ripples.
   const place = flip => { c.translate(-6, WATER); c.scale(S, flip ? -S * .72 : S); c.translate(0, -64) }
   const far = new Path2D(city.far), mid = new Path2D(city.mid)
-  c.fillStyle = grad(0, WATER, 0, H, [[0, '#D98A5E'], [.12, '#9A5148'], [.4, '#4A2338'], [1, '#200E19']])
+  c.fillStyle = grad(0, WATER, 0, H, [[0, '#F0AE7C'], [.14, '#A85A4C'], [.4, '#4A2338'], [1, '#200E19']])
   c.fillRect(0, WATER, W, H - WATER)
   c.save(); c.beginPath()
   for (let y = WATER + .8, i = 0; y < WATER + 90; i++) { const d = (y - WATER) / 90, h = 2 - d * .8, dx = Math.sin(i * .7) * (.8 + 3 * d); c.rect(dx - 6, y, W + 12, h); y += h + .7 + d * 2.2 }
   c.clip(); c.globalAlpha = .5; c.filter = `blur(${px(.6)}px)`; place(true); c.fillStyle = '#4A2036'; c.fill(mid); c.restore()
 
   c.save(); c.beginPath(); c.rect(0, 0, W, WATER); c.clip(); place(false)
-  c.fillStyle = '#A9563F'; c.fill(far)
+  c.fillStyle = '#C9785A'; c.fill(far)
   c.fillStyle = '#4C2138'; c.fill(mid)
   c.clip(mid); const w = rng(77)
   for (const [x, y, bw, bh] of city.midBodies) for (let yy = Math.ceil((y + 1.6) / 3) * 3; yy < y + bh - 3; yy += 3) for (let xx = Math.ceil((x + .8) / 2.4) * 2.4; xx < x + bw - 1.8; xx += 2.4)
@@ -63,7 +62,7 @@ function draw(city, scale) {
 
   // The halo, around the place to drop it.
   const ring = new Path2D(); ring.arc(APPS.x, APPS.y + 6, RING, 0, 7)
-  light(ring, 4, grad(0, APPS.y - RING, 0, APPS.y + RING, [[0, '#FFE2C2'], [.5, '#FFBE8A'], [1, '#FFD9B0']]))
+  light(ring, 4, grad(0, APPS.y - RING, 0, APPS.y + RING, [[0, '#FFE2C2'], [.5, '#FFB47C'], [.8, '#F07A3E'], [1, '#DE5A2C']]))
 
   // The way there: a low arc, like the sun's path, brightening as it goes.
   const y = HALO.y - 2, x0 = HALO.x + 82, x1 = APPS.x - RING - 20
