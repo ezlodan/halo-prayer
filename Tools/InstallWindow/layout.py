@@ -17,7 +17,8 @@ import sys
 from ds_store import DSStore
 from mac_alias import Alias
 
-WIDTH, HEIGHT, TITLE_BAR = 660, 400, 28
+# 32 is the title bar on macOS 27. Older ones are a few points shorter and show a little more water.
+WIDTH, HEIGHT, TITLE_BAR = 660, 400, 32
 volume = sys.argv[1]
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../Support/InstallWindow/DS_Store")
 picture = Alias.for_file(os.path.join(volume, ".background/background.tiff"))
