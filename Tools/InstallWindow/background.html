@@ -6,8 +6,9 @@
      have a path bar or a taller title bar. Finder draws the two icons and their names on top:
      Halo at (170, 184), Applications at (490, 184), 128 pt, names around y 262.
 
-     Finder writes the names in black in Light Mode and white in Dark Mode, whatever the picture,
-     so the sky behind them sits at the one brightness (luminance about 0.18) where both read. -->
+     Finder picks the names' colour itself: black on macOS 27, even in Dark Mode, but not promised
+     on every version. So the sky behind them sits at the one brightness (luminance about 0.18)
+     where black and white both read. -->
 <meta charset="utf-8">
 <style>html,body{margin:0;background:#000}canvas{display:block;width:660px;height:480px}</style>
 <canvas id="c"></canvas>
