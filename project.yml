@@ -12,8 +12,8 @@ settings:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_IDENTITY: Apple Development
-    MARKETING_VERSION: 0.2.5
-    CURRENT_PROJECT_VERSION: 8
+    MARKETING_VERSION: 0.2.6
+    CURRENT_PROJECT_VERSION: 9
     HALO_APP_GROUP: $(DEVELOPMENT_TEAM).com.weeklybuild.halo
 targets:
   Halo:
