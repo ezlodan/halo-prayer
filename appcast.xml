@@ -3,6 +3,25 @@
     <channel>
         <title>Halo Prayer</title>
         <item>
+            <title>0.2.6</title>
+            <pubDate>Tue, 22 Dec 2026 23:40:44 -0600</pubDate>
+            <sparkle:version>9</sparkle:version>
+            <sparkle:shortVersionString>0.2.6</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<style>body{font:13px -apple-system,sans-serif;line-height:1.45}ul{padding-left:1.1em}li{margin:0 0 .5em}b{font-weight:600}</style>
+<h3>What's new in Halo 0.2.6</h3>
+<ul>
+  <li><b>Solid</b> Switching to Solid while the notch is open no longer leaves a black strip down the side.</li>
+  <li><b>Damascus</b> The Damascus Sword now stands beside the Umayyad Mosque.</li>
+  <li><b>Makkah</b> The Kaaba is easier to see, with its kiswa band.</li>
+  <li><b>Haptics</b> Opening the notch gives a firmer tap, and the welcome intro's clicks are a little stronger.</li>
+  <li><b>Install</b> The download opens on a new window that shows you to drag Halo into Applications.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.6/Halo-Prayer-0.2.6.zip" length="3272128" type="application/octet-stream" sparkle:edSignature="whKes2HXS6FhD7MepzjEAUIVCzGPa0dG6ArnhWM9/kXtthWeB3lJjb3K+/tax//iwu7zr6hYmtD+VtOUqf+zAA=="/>
+        </item>
+        <item>
             <title>0.2.5</title>
             <pubDate>Sun, 20 Dec 2026 13:47:02 -0600</pubDate>
             <sparkle:version>8</sparkle:version>
@@ -35,25 +54,6 @@
 </ul>
 ]]></description>
             <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.4/Halo-Prayer-0.2.4.zip" length="3270767" type="application/octet-stream" sparkle:edSignature="ugP8zvqQeN4xqTkhrJ6xVBBJr9vbFwQWyzDjFYlgxQCpuKtB0zCua1UhUzPg+Y8YSPGPkyf1vvXiW2R8KcERCQ=="/>
-        </item>
-        <item>
-            <title>0.2.3</title>
-            <pubDate>Sun, 20 Dec 2026 12:43:17 -0600</pubDate>
-            <sparkle:version>6</sparkle:version>
-            <sparkle:shortVersionString>0.2.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<style>body{font:13px -apple-system,sans-serif;line-height:1.45}ul{padding-left:1.1em}li{margin:0 0 .5em}b{font-weight:600}</style>
-<h3>What's new in Halo 0.2.3</h3>
-<ul>
-  <li><b>Original corners</b> The open notch has its rounder corners and softer cards back.</li>
-  <li><b>Lighter on your Mac</b> With the notch open, Halo uses about half the CPU it did, and looks exactly the same.</li>
-  <li><b>Updates right away</b> Halo looks for a new version every time it opens, and every few hours after that.</li>
-  <li><b>Tidier inside</b> Old experiments and unused code are gone, and What's New reads more clearly.</li>
-  <li><b>Fixes from 0.2.2</b> No late alerts for prayers that passed while your Mac slept, location retries when the network isn't up yet and never overrides a city you picked, copy and paste work in text fields, and Hide no longer hides the notch.</li>
-</ul>
-]]></description>
-            <enclosure url="https://github.com/ezlodan/halo-prayer/releases/download/v0.2.3/Halo-Prayer-0.2.3.zip" length="3281007" type="application/octet-stream" sparkle:edSignature="SP9aGHH0FCmTsL167jF5nj+RMcDYsAmhcUdE0ejeHoj5yE7amuSuowXOvM7HlY3j8+s3RPONT2yxPxxi7EK8Cw=="/>
         </item>
     </channel>
 </rss>
