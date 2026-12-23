@@ -640,6 +640,12 @@ struct Sight {
         for i in 0..<8 { let x = CGFloat(i) * 6.8 - 23.8; s.hole(x, 3.4, 5.6) }
         s.box(-28, 5.4, 24); s.box(-28, 3.4, 31); s.onion(-28, 2, at: 31); s.box(28, 5.4, 22); s.box(28, 3, 30); s.tri(28, 3.4, 30, 38)
     } }
+    /// The Damascus Sword in Umayyad Square: a long blade pointing up from its hilt and
+    /// crossguard, on a stepped plinth.
+    static func damascusSword(_ at: CGFloat) -> Sight { Sight(at, 6, skirt: 8) { s in
+        s.taper(0, 11, 8, 0, 3); s.box(0, 5, 6, from: 3); s.box(0, 1.6, 10, from: 6)
+        s.box(0, 9, 11.2, from: 10); s.oval(0, 6.4, 2.6, 2.6); s.taper(0, 2.6, 0.3, 11, 46)
+    } }
     static func splitDome(_ at: CGFloat) -> Sight { Sight(at, 20) { s in
         s.box(0, 38, 2.4)
         s.shape((-13, 2), [((-17, 12), (-9, 20)), ((-3, 25), (-2, 33)), ((-2, 14), (-2, 2))])
@@ -945,12 +951,13 @@ extension Sight {
         s.taper(0, 12, 7, 47.5, 51.5); s.taper(0, 7, 2.4, 51.5, 56); s.spire(0, 56, 62, w: 0.9)
         s.oval(0, 63.6, 3.2, 3.2); s.eye(0.9, 64.2, 2.6, 2.6)
     }.joined() }
-    /// Masjid al-Haram from outside: the long arcade, a gate's low dome, and its slim minarets
-    /// with two balconies each.
+    /// Masjid al-Haram: the long arcade and its slim minarets with two balconies each, and the
+    /// Kaaba at its heart, a cube standing clear of the arcade with the band of its kiswa cut
+    /// across near the top so it reads as the Kaaba and not as one more building.
     static func haram(_ at: CGFloat) -> Sight { Sight(at, 30) { s in
         s.box(0, 62, 7); for i in 0..<10 { s.hole(CGFloat(i) * 6 - 27, 3.2, 5) }
-        s.box(0, 22, 10); s.dome(0, 4, at: 10, tall: 0.9)
-        for (x, h) in [(-27, 34), (-22, 34), (-2.6, 30), (2.6, 30), (22, 34), (27, 34)] as [Sketch.P] { s.haramMinaret(x, h) }
+        for (x, h) in [(-27, 34), (-22, 34), (-9.5, 30), (9.5, 30), (22, 34), (27, 34)] as [Sketch.P] { s.haramMinaret(x, h) }
+        s.box(0, 12, 17); s.gap([(-5.2, 12.6), (5.2, 12.6), (5.2, 14), (-5.2, 14)])
     }.joined() }
     /// Al-Masjid an-Nabawi: the long hall, the dome over the Prophet's resting place ﷺ, the
     /// courtyard umbrellas, and seven of its minarets.

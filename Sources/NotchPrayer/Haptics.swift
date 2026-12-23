@@ -196,7 +196,8 @@ enum Haptics {
     }
 
     static func flip() { play(4, fallback: .alignment) }
-    static func open() { play(3, fallback: .alignment) }
+    /// The notch opening: a medium tap (it was the weak one, which iz found too faint).
+    static func open() { play(4, fallback: .alignment) }
     /// A prayer begins and the notch opens for it.
     static func arrive() { play(5, fallback: .levelChange) }
 }
@@ -206,12 +207,12 @@ enum Haptics {
 enum IntroHaptics {
     private static let queue = DispatchQueue(label: "intro.haptics", qos: .userInteractive)
 
-    /// Short and crisp, about 30% under the strongest the trackpad makes (strength 2 is clamped
+    /// Short and crisp, a little under the strongest the trackpad makes (strength 2 is clamped
     /// to amplitude 70; 1 plays 48). Fires off the main thread, so drawing can't delay it.
     static func click(_ n: Int) {
         queue.async {
-            let fired = TrackpadActuator.shared.fire(6, strength: 0.45, length: 1)
-            HapticLog.note("intro click \(n)", fired ? "id 6, strength 0.45" : "public API fallback")
+            let fired = TrackpadActuator.shared.fire(6, strength: 0.6, length: 1)
+            HapticLog.note("intro click \(n)", fired ? "id 6, strength 0.6" : "public API fallback")
             guard !fired else { return }
             DispatchQueue.main.async {
                 NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
