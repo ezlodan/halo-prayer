@@ -37,6 +37,8 @@ Needs Xcode signed in to an Apple ID (a free one works) and [XcodeGen](https://g
 
 One command bumps the version, builds, makes `Halo-Prayer.dmg` (the website's download) and the signed update, publishes them as the latest GitHub release and puts the update feed (`appcast.xml`) on `main`. Every copy of Halo from 0.2.0 on finds it within a day (or at once from **Check for Updates…**) and updates itself in place. Updates are signed with a key kept in the login Keychain of the Mac that made them; back it up with `.build/artifacts/sparkle/Sparkle/bin/generate_keys -x <file>` and keep that file private.
 
+The disk image opens on Halo's own install window (drag Halo into Applications). `Tools/InstallWindow` packs it and holds the drawing; `Support/InstallWindow` holds what ships.
+
 ## Prayer times
 
 Calculated on-device with [adhan-swift](https://github.com/batoulapps/adhan-swift) (high-precision astronomical equations from Jean Meeus).
