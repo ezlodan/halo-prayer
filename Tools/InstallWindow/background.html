@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- The picture behind Halo-Prayer.dmg's window: Maghrib over the app's own Chicago, on the water.
+     render.mjs turns it into Support/InstallWindow/background.png and background@2x.png.
+
+     The window shows the top 660 x 400. The rest is spare water, for people whose Finder windows
+     have a path bar or a taller title bar. Finder draws the two icons and their names on top:
+     Halo at (170, 184), Applications at (490, 184), 128 pt, names around y 262.
+
+     Finder writes the names in black in Light Mode and white in Dark Mode, whatever the picture,
+     so the sky behind them sits at the one brightness (luminance about 0.18) where both read. -->
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block;width:660px;height:480px}</style>
+<canvas id="c"></canvas>
+<script>
+const W = 660, H = 480, WATER = 352, S = 1.5
+const HALO = { x: 170, y: 184 }, APPS = { x: 490, y: 184 }, RING = 101
+
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+
+function draw(city, scale) {
+  const el = document.getElementById('c'); el.width = W * scale; el.height = H * scale
+  const c = el.getContext('2d'); c.scale(scale, scale)
+  const px = v => v * scale              // blurs ignore the canvas transform
+  const grad = (x0, y0, x1, y1, stops) => { const g = c.createLinearGradient(x0, y0, x1, y1); for (const [o, k] of stops) g.addColorStop(o, k); return g }
+
+  // Sky: night overhead (Theme.swift's Maghrib), the last light on the water.
+  c.fillStyle = grad(0, 0, 0, WATER, [[0, '#1D1233'], [.2, '#35193F'], [.42, '#66304A'], [.6, '#97473F'], [.73, '#B65C40'], [.83, '#C96C46'], [1, '#EFA06C']])
+  c.fillRect(0, 0, W, WATER)
+
+  // Stars, only where it is dark enough for them, and never behind the headline.
+  const r = rng(29)
+  for (let i = 0; i < 120; i++) {
+    const x = r() * W, y = r() * 170, big = r() > .93, a = (1 - y / 170) * (.25 + r() * .5), s = big ? 1.1 : .35 + r() * .45
+    if (y > 34 && y < 72 && x > 170 && x < 490) continue
+    if (big) { const g = c.createRadialGradient(x, y, 0, x, y, 8); g.addColorStop(0, `rgba(255,236,214,${.4 * a})`); g.addColorStop(1, 'rgba(255,236,214,0)'); c.fillStyle = g; c.fillRect(x - 8, y - 8, 16, 16) }
+    c.fillStyle = `rgba(255,255,255,${big ? Math.min(1, a + .25) : a})`; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill()
+  }
+
+  // The city, as the notch draws it, and its reflection broken into ripples.
+  const place = flip => { c.translate(-6, WATER); c.scale(S, flip ? -S * .72 : S); c.translate(0, -64) }
+  const far = new Path2D(city.far), mid = new Path2D(city.mid)
+  c.fillStyle = grad(0, WATER, 0, H, [[0, '#D98A5E'], [.12, '#9A5148'], [.4, '#4A2338'], [1, '#200E19']])
+  c.fillRect(0, WATER, W, H - WATER)
+  c.save(); c.beginPath()
+  for (let y = WATER + .8, i = 0; y < WATER + 90; i++) { const d = (y - WATER) / 90, h = 2 - d * .8, dx = Math.sin(i * .7) * (.8 + 3 * d); c.rect(dx - 6, y, W + 12, h); y += h + .7 + d * 2.2 }
+  c.clip(); c.globalAlpha = .5; c.filter = `blur(${px(.6)}px)`; place(true); c.fillStyle = '#4A2036'; c.fill(mid); c.restore()
+
+  c.save(); c.beginPath(); c.rect(0, 0, W, WATER); c.clip(); place(false)
+  c.fillStyle = '#A9563F'; c.fill(far)
+  c.fillStyle = '#4C2138'; c.fill(mid)
+  c.clip(mid); const w = rng(77)
+  for (const [x, y, bw, bh] of city.midBodies) for (let yy = Math.ceil((y + 1.6) / 3) * 3; yy < y + bh - 3; yy += 3) for (let xx = Math.ceil((x + .8) / 2.4) * 2.4; xx < x + bw - 1.8; xx += 2.4)
+    if (w() < .2) { c.fillStyle = `rgba(255,208,138,${.55 + w() * .4})`; c.fillRect(xx, yy, 1, 1.3) }
+  c.restore()
+  c.fillStyle = 'rgba(255,214,170,.5)'; c.fillRect(0, WATER - .4, W, .8)
+
+  // A line of light, lit like the notch's progress bar: a wide bloom, a tight glow, the line.
+  const light = (path, width, style) => {
+    for (const [blur, a] of [[22, .5], [7, .7]]) { c.save(); c.globalAlpha = a; c.filter = `blur(${px(blur)}px)`; c.strokeStyle = '#FF9A55'; c.lineWidth = width * 1.6; c.lineCap = c.lineJoin = 'round'; c.stroke(path); c.restore() }
+    c.save(); c.strokeStyle = style; c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.stroke(path); c.restore()
+  }
+
+  // The halo, around the place to drop it.
+  const ring = new Path2D(); ring.arc(APPS.x, APPS.y + 6, RING, 0, 7)
+  light(ring, 4, grad(0, APPS.y - RING, 0, APPS.y + RING, [[0, '#FFE2C2'], [.5, '#FFBE8A'], [1, '#FFD9B0']]))
+
+  // The way there: a low arc, like the sun's path, brightening as it goes.
+  const y = HALO.y - 2, x0 = HALO.x + 82, x1 = APPS.x - RING - 20
+  const arc = new Path2D(); arc.moveTo(x0, y + 6); arc.quadraticCurveTo((x0 + x1) / 2, y - 26, x1, y + 6)
+  const ang = Math.atan2(32, (x1 - x0) / 2), head = new Path2D()
+  const tip = a => [x1 - 15 * Math.cos(ang + a), y + 6 - 15 * Math.sin(ang + a)]
+  head.moveTo(...tip(.68)); head.lineTo(x1, y + 6); head.lineTo(...tip(-.68))
+  const bright = grad(x0, 0, x1, 0, [[0, 'rgba(255,226,194,.12)'], [.55, 'rgba(255,232,206,.85)'], [1, '#FFF1E0']])
+  c.save(); c.globalAlpha = .55; c.filter = `blur(${px(8)}px)`; c.strokeStyle = grad(x0, 0, x1, 0, [[0, 'rgba(255,154,85,0)'], [1, '#FF9A55']]); c.lineWidth = 8; c.stroke(arc); c.stroke(head); c.restore()
+  c.save(); c.lineWidth = 4; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = bright; c.stroke(arc); c.stroke(head); c.restore()
+
+  c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '600 22px -apple-system, "SF Pro Display", "Inter Display", Inter, sans-serif'; c.letterSpacing = '-0.2px'
+  c.fillText('Drag Halo into Applications', W / 2, 54)
+}
+</script>

@@ -130,13 +130,9 @@ cat > "$OUT/Halo-Prayer-$VERSION.html" <<HTML
 $HTML_ITEMS</ul>
 HTML
 
-STAGE="$(mktemp -d)"
-ditto "build/Halo Prayer.app" "$STAGE/Halo Prayer.app"
-ln -s /Applications "$STAGE/Applications"
+# The DMG opens on Halo's own install window: drag Halo into Applications.
 DMG="build/release/Halo-Prayer.dmg"
-rm -f "$DMG"
-hdiutil create -quiet -volname "Halo Prayer" -srcfolder "$STAGE" -format UDZO "$DMG"
-rm -rf "$STAGE"
+Tools/InstallWindow/make-dmg.sh "build/Halo Prayer.app" "$DMG"
 
 # 3. The signed update feed (first time only: allow the Keychain prompt).
 write_feed "$VERSION"

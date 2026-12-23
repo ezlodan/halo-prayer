@@ -26,3 +26,6 @@ xcuserdata/
 # The moon map is a real asset too (NASA, public domain, near side).
 !ios/HaloPhone/Assets.xcassets/MoonMap.imageset/moon.jpg
 !site/img/*.jpg
+
+# The install window's picture is a real asset.
+!Support/InstallWindow/*.png
