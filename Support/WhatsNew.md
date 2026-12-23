@@ -6,6 +6,13 @@
   One line per item: "- Title: one short sentence." The part after ": " is optional.
 -->
 
+## 0.2.6 · 22 Dec 2026
+- Solid: Switching to Solid while the notch is open no longer leaves a black strip down the side.
+- Damascus: The Damascus Sword now stands beside the Umayyad Mosque.
+- Makkah: The Kaaba is easier to see, with its kiswa band.
+- Haptics: Opening the notch gives a firmer tap, and the welcome intro's clicks are a little stronger.
+- Install: The download opens on a new window that shows you to drag Halo into Applications.
+
 ## 0.2.5 · 20 Dec 2026
 - Balanced corners: The open notch and its cards now share concentric corners, with even space all round.
 - Updates you can trust: Halo keeps a record if an update check ever fails, so problems get fixed fast.
